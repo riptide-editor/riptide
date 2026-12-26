@@ -141,7 +141,7 @@ pub fn build(self: *Lister, ui: *State, ctx: Context, content: Bounds, window: B
     const row_h = fs * @as(f32, if (self.big_rows) 5 else 3);
     const search_h = ui.topPxHeight();
     const footer_h = fs * 4;
-    const rect = widgets.insideWindow(queryRect(content, row_h * @as(f32, @floatFromInt(count)) + search_h + footer_h), window);
+    const rect = widgets.insideWindow(queryRect(content, row_h * @as(f32, @floatFromInt(count)) + search_h + footer_h, fs), window);
     const slow_rate = 1 - std.math.pow(f32, 2, -50 * ui.dt());
     const open_t = try ui.animate(.fromString(.zero, "floating_view_open_lister"), 1, .{ .rate = slow_rate, .reset = self.reset_open });
     self.reset_open = false;
@@ -221,10 +221,12 @@ pub fn build(self: *Lister, ui: *State, ctx: Context, content: Bounds, window: B
 
 /// The query view's rectangle: 35% of `content`'s width, centered, its top
 /// where a view 80% as tall would start, `height` tall but no taller.
-pub fn queryRect(content: Bounds, height: f32) Bounds {
+/// Unlike the reference, at least as wide as the footer, 38 times `font_size`,
+/// where `content` is.
+pub fn queryRect(content: Bounds, height: f32, font_size: f32) Bounds {
     const c = content.center();
     const dim = content.size();
-    const w = @floor(dim.x * 0.35);
+    const w = @floor(@max(dim.x * 0.35, @min(dim.x, font_size * 38)));
     const max_h = dim.y * 0.8;
     const h = @min(height, max_h);
     return .{

@@ -391,6 +391,7 @@ fn buildFrame(self: *Interface, in: *const line.FrameIn, out: *line.FrameOut) co
     const fr = &self.frame;
     owner = in.hwnd;
     // the events become commands, which run with those asked for last frame
+    try self.input.hold();
     const events_arena = self.input.events_arena.allocator();
     try fr.beginFrame(&self.input.events, events_arena);
     if (fr.close_asked) |closing| {
@@ -445,7 +446,7 @@ fn draw(handle: *Handle, painter: line.Painter, bucket: **const rgl.drawlist.Buc
 fn next(handle: *Handle, out: *line.Next) callconv(.c) void {
     const self = of(handle);
     out.* = .{
-        .again = self.state.animating() or self.frame.queue.pending(),
+        .again = self.state.animating() or self.frame.queue.pending() or self.input.pending(),
         .redraw_in_us = self.frame.redraw_in_us,
         .cursor = if (self.state.output.cursor) |c| messages.cursorName(c) else null,
     };
