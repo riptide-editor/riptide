@@ -471,6 +471,7 @@ fn handleMsg(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
         .launch => try ops.launch(c, arena, m),
         .connect => try ops.connect(c, arena, m),
         .attach => try ops.attach(c, arena, m),
+        .list_processes => try ops.listProcesses(c, arena, m),
         .open_crash_dump => try open_dump.open(c, arena, m),
         .write_crash_dump => try write_dump.write(c, arena, m),
         .kill => try ops.kill(c, arena, m),

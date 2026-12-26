@@ -14,6 +14,7 @@ const std = @import("std");
 const navigate = @import("assist/navigate.zig");
 const palette_settings = @import("palette_settings.zig");
 const attach_commands = @import("debugger/attach.zig");
+const stub_attach = @import("debugger/stub_attach.zig");
 const step_into_function = @import("debugger/step_into_function.zig");
 const path_map_commands = @import("debugger/path_map_commands.zig");
 const target_commands = @import("debugger/target_commands.zig");
@@ -53,6 +54,7 @@ pub fn of(fr: *Frame, arena: Allocator) Allocator.Error![]const Item {
         if (std.mem.eql(u8, l.filter_tag, git_commands.branches_tag) or std.mem.eql(u8, l.filter_tag, git_commands.delete_tag)) return git_commands.branchItems(fr, arena, l.filter_tag);
         if (std.mem.eql(u8, l.filter_tag, attach_commands.processes_tag)) return attach_commands.items(fr, arena);
         if (std.mem.eql(u8, l.filter_tag, attach_commands.debuggees_tag)) return attach_commands.debuggeeItems(fr, arena);
+        if (std.mem.eql(u8, l.filter_tag, stub_attach.tag)) return stub_attach.items(fr, arena);
         if (std.mem.startsWith(u8, l.filter_tag, target_commands.tag_prefix)) return target_commands.items(fr, arena, l.filter_tag);
         if (std.mem.eql(u8, l.filter_tag, step_into_function.calls_tag)) return step_into_function.items(fr, arena);
         if (std.mem.eql(u8, l.filter_tag, path_map_commands.folders_tag)) return path_map_commands.items(fr, arena);

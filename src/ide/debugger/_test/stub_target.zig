@@ -47,7 +47,8 @@ test "ide debugger: a target with an address is launched with that machine's pat
     try testing.expectEqualStrings("in.txt", m.stdin_path);
     try testing.expectEqualStrings("127.0.0.1:7274", m.stub);
     try testing.expectEqual(stub_host.secret, m.stub_secret);
-    try testing.expect(Io.Dir.path.isAbsolute(m.local_image) and std.ascii.endsWithIgnoreCase(m.local_image, "app.exe"));
+    try testing.expectEqual(1, m.local_images.len);
+    try testing.expect(Io.Dir.path.isAbsolute(m.local_images[0]) and std.ascii.endsWithIgnoreCase(m.local_images[0], "app.exe"));
 }
 
 test "ide debugger: a target's stub is asked for its secret, and the program debugged through it" {

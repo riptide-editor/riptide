@@ -6,6 +6,7 @@
 const std = @import("std");
 const rstd = @import("rstd");
 const commands = @import("commands.zig");
+const stub_attach = @import("stub_attach.zig");
 const popup = @import("../popup.zig");
 const ui = @import("../../ui/__root__.zig");
 const Debugger = @import("Debugger.zig");
@@ -34,6 +35,10 @@ edit: ui.widgets.Edit = .{ .buffer = &.{} },
 last: ?Launch = null,
 /// Its stub, one of `known`'s until that is forgotten.
 last_address: []const u8 = "",
+/// What Attach asks of a stub (#952).
+wanted: ?stub_attach.Wanted = null,
+/// The processes last listed, for the lister.
+listed: stub_attach.Listed = .{},
 
 pub fn init(gpa: Allocator) StubSecrets {
     return .{ .gpa = gpa };
@@ -43,6 +48,13 @@ pub fn deinit(self: *StubSecrets) void {
     while (self.known.items.len != 0) self.forgetAt(0);
     self.known.deinit(self.gpa);
     self.endQuestion();
+    self.dropWanted();
+    self.listed.deinit(self.gpa);
+}
+
+pub fn dropWanted(self: *StubSecrets) void {
+    if (self.wanted) |w| w.deinit(self.gpa);
+    self.wanted = null;
 }
 
 fn endQuestion(self: *StubSecrets) void {
@@ -104,6 +116,14 @@ pub fn waits(fr: *Frame, arena: Allocator) Allocator.Error!bool {
     const d = &fr.debugger;
     const self = &d.stubs;
     if (self.asked != null) return true;
+    if (self.wanted) |*w| if (w.id == 0) {
+        if (self.indexOf(w.address) == null) {
+            try self.ask(fr, w.address);
+            return true;
+        }
+        try w.send(fr, arena);
+        return false;
+    };
     const cmd = launchOf(d) orelse return false;
     const p = if (fr.projects.current) |*p| p else return false;
     const list = Debugger.launchable(try commands.targetsOf(fr, arena, p.settings.debugging.targets.items));
@@ -125,6 +145,12 @@ pub fn waits(fr: *Frame, arena: Allocator) Allocator.Error!bool {
 pub fn refused(fr: *Frame) Allocator.Error!void {
     const d = &fr.debugger;
     const self = &d.stubs;
+    if (self.wanted) |*w| if (w.id != 0) {
+        w.id = 0;
+        if (self.indexOf(w.address)) |i| self.forgetAt(i);
+        self.why = .refused;
+        return;
+    };
     const last = self.last orelse return;
     const i = self.indexOf(self.last_address) orelse return;
     self.last = null;
@@ -158,7 +184,9 @@ pub fn build(fr: *Frame, s: *core.State, window: core.Bounds) core.Error!void {
         };
         try self.put(address, secret);
     } else {
-        fr.setStatus(try arena.print("Not started: the secret of the stub at {s} was not given", .{address}));
+        const what = if (self.wanted != null) "Not connected" else "Not started";
+        fr.setStatus(try arena.print("{s}: the secret of the stub at {s} was not given", .{ what, address }));
+        self.dropWanted();
         d.cmds.clearRetainingCapacity();
         d.launch_only = null;
         d.endRunTo();
