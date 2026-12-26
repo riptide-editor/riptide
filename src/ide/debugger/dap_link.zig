@@ -421,7 +421,8 @@ fn fillStack(d: *Debugger, s: *Session) Allocator.Error!void {
     }
     d.stack.rows = rows;
     d.stack.done = true;
-    d.stack.selected = 0;
+    // the first, but after a reload (#842)
+    d.stack.selected = @min(s.selected, rows.len -| 1);
     d.tables.evaluator.invalidate();
     if (rows.len != 0) st.vaddr = rows[0].vaddr;
     if (!d.place_pending) return;

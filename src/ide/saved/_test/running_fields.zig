@@ -5,6 +5,7 @@ const std = @import("std");
 const rstd = @import("rstd");
 const agents = @import("../../agents/__root__.zig");
 const expectFields = @import("fields.zig").expect;
+const debug = @import("../../../debug/__root__.zig");
 const language_servers = @import("../../language_servers.zig");
 const lsp = @import("../../../lsp/__root__.zig");
 const running = @import("../running.zig");
@@ -65,6 +66,8 @@ test "ide saved running: every field of the debugger is written or begun again" 
         "into_call",
         // `places.zig`
                  "lines",
+        // `dap.zig`
+              "dap",
     }, &.{
         // read from the engine again
         "disasm",        "entities",         "rich_hover",
@@ -78,8 +81,7 @@ test "ide saved running: every field of the debugger is written or begun again" 
         // asked for again, since a secret is written nowhere
         "stubs",
         // waited for, or found again by asking
-        "memory_search", "dap",              "gpa",
-        "stop_arena",
+        "memory_search", "gpa",              "stop_arena",
     });
     try expectFields(running.Handles, &.{ "processes", "terminals", "endpoints", "engine", "exe", "symbols_dir", "session_lock" }, &.{});
     try expectFields(@import("../../session/Session.zig"), &.{ "store", "failed" }, &.{
@@ -88,4 +90,24 @@ test "ide saved running: every field of the debugger is written or begun again" 
         "changed_us", "not_before_us", "good_in", "closed",
     });
     try expectFields(@import("../../session/Store.zig"), &.{ "root", "path", "lock", "blocked" }, &.{"gpa"});
+}
+
+test "ide saved running: every field of a debug adapter's sessions is written or begun again" {
+    const Link = @FieldType(Debugger, "dap");
+    const Session = debug.dap.Session;
+    // what the lists show is listed again, and how RIPTIDE's own adapter is started is the host's
+    try expectFields(Link, &.{ "session", "members", "last_number", "holding", "relaunch", "detached", "dumps", "run_to" }, &.{ "gpa", "own", "arena" });
+    try expectFields(Item(Link, "members"), &.{ "session", "held", "unseen" }, &.{});
+    try expectFields(Session, &.{
+        "adapter",          "number", "state",  "caps",         "names",            "program",  "arguments",          "attached", "dump",        "process_id", "arch",
+        "killed",           "let_go", "asked",  "events",       "configured",       "launched", "configuration_done", "begun",    "finished",    "exit_code",  "bps",
+        "threads",          "thread", "frames", "frames_done",  "frames_thread",    "selected", "stop_waits",         "stop",     "pause_waits", "pausing",    "entry_waits",
+        "disconnect_asked", "values", "memory", "step_targets", "step_targets_new", "stops",    "watch_texts",        "modules",
+    }, &.{ "gpa", "io", "launch_arena", "purpose_arena", "events_arena", "stop_arena", "module_arena" });
+    try expectFields(debug.dap.Adapter, &.{ "process", "client", "reader", "log", "heard", "end", "broken" }, &.{ "gpa", "io", "output" });
+    try expectFields(rstd.dap.Client, &.{ "next_seq", "pending" }, &.{"gpa"});
+    try expectFields(@FieldType(Session, "bps"), &.{ "list", "files", "functions_sent", "addresses_sent", "ids" }, &.{ "gpa", "arena" });
+    try expectFields(@FieldType(Session, "values"), &.{ "gen", "entries", "locals", "registers", "watches", "scopes", "hovers", "set_variable", "set_expression", "wanted" }, &.{"arena"});
+    // the pages are asked for again
+    try expectFields(@FieldType(Session, "memory"), &.{ "gen", "version", "writes", "can_read", "can_write" }, &.{ "gpa", "pages", "wanted" });
 }

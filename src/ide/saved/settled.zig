@@ -27,7 +27,5 @@ pub fn waitsUntil(fr: *const Frame) ?[]const u8 {
     const d = &fr.debugger;
     if (d.memory_search) |j| if (!j.finished()) return "the search of the program's memory has ended";
     if (d.cmds.items.len != 0 or d.deferred.items.len != 0 or d.msgs.items.len != 0) return "the debugger has its commands";
-    // its sessions have no written form yet (#842)
-    if (d.dap.members.items.len != 0) return "the debug adapter's session has ended";
     return null;
 }
