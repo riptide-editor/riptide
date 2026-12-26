@@ -149,7 +149,8 @@ pub fn exit(self: *const Held) ?u32 {
 /// Whether nothing runs in it.
 pub fn isIdle(self: *const Held) Allocator.Error!bool {
     if (self.exit() != null) return true;
-    if (self.kept.keep.agent != null) return false;
+    // an agent, or a command of one, which is no shell
+    if (self.kept.keep.agent != null or !self.kept.keep.rerun) return false;
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
     defer arena_state.deinit();
     const now = try self.programs(arena_state.allocator()) orelse return false;

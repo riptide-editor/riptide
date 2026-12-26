@@ -1,7 +1,7 @@
-//! The keepers this window has terminals in (#772): the one of its project's
-//! session, which the first terminal starts, and those of the projects it had
-//! before. It starts the interface's terminals: in a keeper what is to
-//! outlive the window, where that can be, and anything else in the window
+//! The keepers this window has something in (#772): the one of its project's
+//! session, which what is first to be kept starts, and those of the projects
+//! it had before. It starts the interface's terminals, and its builds and
+//! agents (`beginProcess`): in a keeper what is to outlive the window, where that can be, and anything else in the window
 //! itself (`shell_pty.zig`).
 
 const std = @import("std");
@@ -9,6 +9,7 @@ const rstd = @import("rstd");
 const sysinfo = @import("builtin");
 const Client = @import("Client.zig");
 const Keeping = @import("../../ide/terminal/Keeping.zig");
+const Process = @import("../../project/Process.zig");
 const Pty = @import("../../ide/terminal/Pty.zig");
 const place = @import("place.zig");
 const shell_pty = @import("../../ide/terminal/shell_pty.zig");
@@ -17,7 +18,7 @@ const wire = @import("wire.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const Wake = @import("../../project/Process.zig").Wake;
+const Wake = Process.Wake;
 const replay = rstd.vt.replay;
 const windows = rstd.windows;
 
@@ -68,7 +69,7 @@ pub fn keeping(self: *Keepers) Keeping {
     return .{ .ctx = self, .vtable = &vtable };
 }
 
-const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .staying = staying, .leave = leave, .trouble = takeTrouble };
+const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .take_process = takeProcess, .drop = drop, .staying = staying, .leave = leave, .trouble = takeTrouble };
 
 fn of(ctx: *anyopaque) *Keepers {
     return @ptrCast(@alignCast(ctx));
@@ -92,7 +93,7 @@ fn alive(self: *Keepers, path: []const u8) ?*Client {
     const c = self.client(path) orelse return null;
     if (!c.gone.load(.acquire)) return c;
     // its terminals still show their last text, and have it
-    if (c.remotes.items.len != 0) {
+    if (c.remotes.items.len != 0 or c.processes.items.len != 0) {
         self.gpa.free(c.path);
         c.path = "";
         return null;
@@ -102,11 +103,11 @@ fn alive(self: *Keepers, path: []const u8) ?*Client {
     return null;
 }
 
-fn use(ctx: *anyopaque, arena: Allocator, path: []const u8, root: []const u8, out: *[]const Keeping.Kept) Keeping.Found {
+fn use(ctx: *anyopaque, arena: Allocator, path: []const u8, root: []const u8, out: *Keeping.Has) Keeping.Found {
     return of(ctx).useProject(arena, path, root, out) catch .out_of_memory;
 }
 
-fn useProject(self: *Keepers, arena: Allocator, path: []const u8, root: []const u8, out: *[]const Keeping.Kept) Allocator.Error!Keeping.Found {
+fn useProject(self: *Keepers, arena: Allocator, path: []const u8, root: []const u8, out: *Keeping.Has) Allocator.Error!Keeping.Found {
     self.forgetProject();
     const found = try self.find(arena, path, out);
     switch (found) {
@@ -119,7 +120,7 @@ fn useProject(self: *Keepers, arena: Allocator, path: []const u8, root: []const 
     return found;
 }
 
-fn find(self: *Keepers, arena: Allocator, path: []const u8, out: *[]const Keeping.Kept) Allocator.Error!Keeping.Found {
+fn find(self: *Keepers, arena: Allocator, path: []const u8, out: *Keeping.Has) Allocator.Error!Keeping.Found {
     if (self.alive(path) != null) return .kept;
     const c = place.connect(self.gpa, self.io, try place.pathOf(arena, path)) catch |err| return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
@@ -154,6 +155,54 @@ fn take(ctx: *anyopaque, _: Allocator, number: u32, tab: u64, screen: *rstd.vt.S
     return .of(c.follow(number, tab, screen, wake));
 }
 
+fn takeProcess(ctx: *anyopaque, gpa: Allocator, number: u32, out: u64, errors: u64, wake: ?Wake) ?*Process {
+    const self = of(ctx);
+    const p = self.project orelse return null;
+    const c = self.alive(p.path) orelse return null;
+    const process = Process.adopt(gpa, self.io, wake) catch return null;
+    c.takeOver(process, number, .{ .out = out, .errors = errors }) catch {
+        gpa.destroy(process);
+        return null;
+    };
+    return process;
+}
+
+fn drop(ctx: *anyopaque, number: u32) void {
+    const self = of(ctx);
+    const p = self.project orelse return;
+    const c = self.alive(p.path) orelse return;
+    c.drop(number) catch {};
+}
+
+/// Starts `p` in the project's keeper; false where it is to run in the
+/// window.
+pub fn beginProcess(self: *Keepers, p: *Process) bool {
+    const keep = p.keep orelse return false;
+    const project = self.project orelse return false;
+    self.startProcess(project, p, keep) catch {
+        p.number = 0;
+        p.keeper = 0;
+        self.trouble = "The keeper could not be started: what runs ends with the window";
+        return false;
+    };
+    return true;
+}
+
+fn startProcess(self: *Keepers, project: Project, p: *Process, keep: Process.Keep) !void {
+    var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const c = self.alive(project.path) orelse try self.begin(arena, project);
+    try c.run(p, keep, p.env orelse try self.variables(arena));
+}
+
+/// The window's own environment, in `arena`.
+fn variables(self: *const Keepers, arena: Allocator) Allocator.Error![]const Process.Variable {
+    const out = try arena.alloc(Process.Variable, self.environ.count());
+    for (out, self.environ.keys(), self.environ.values()) |*to, name, value| to.* = .{ .name = name, .value = value };
+    return out;
+}
+
 fn staying(ctx: *anyopaque, arena: Allocator, out: *[]const u64) bool {
     var tabs: std.ArrayList(u64) = .empty;
     for (of(ctx).clients.items) |c| c.staying(arena, &tabs) catch return false;
@@ -161,8 +210,13 @@ fn staying(ctx: *anyopaque, arena: Allocator, out: *[]const u64) bool {
     return true;
 }
 
-fn leave(ctx: *anyopaque, tabs: []const u64) void {
-    for (of(ctx).clients.items) |c| c.leave(tabs);
+fn leave(ctx: *anyopaque, tabs: []const u64, notes: []const Keeping.Note) void {
+    for (of(ctx).clients.items) |c| {
+        const n: Keeping.Note = for (notes) |n| {
+            if (n.keeper == @intFromPtr(c)) break n;
+        } else .{};
+        c.leave(tabs, n.text, n.processes);
+    }
 }
 
 fn takeTrouble(ctx: *anyopaque) []const u8 {
@@ -235,7 +289,7 @@ fn begin(self: *Keepers, arena: Allocator, p: Project) (Allocator.Error || error
         if (!windows.process.isRunning(pid)) return error.NoKeeper;
         self.io.sleep(.fromMilliseconds(10), .awake) catch {};
     }
-    var kept: []const Keeping.Kept = &.{};
+    var kept: Keeping.Has = .{};
     return switch (try self.find(arena, p.path, &kept)) {
         .kept => self.client(p.path) orelse error.NoKeeper,
         else => error.NoKeeper,
@@ -243,5 +297,8 @@ fn begin(self: *Keepers, arena: Allocator, p: Project) (Allocator.Error || error
 }
 
 test {
-    if (sysinfo.target.os.tag == .windows) _ = @import("_test/keepers.zig");
+    if (sysinfo.target.os.tag == .windows) {
+        _ = @import("_test/keepers.zig");
+        _ = @import("_test/processes.zig");
+    }
 }

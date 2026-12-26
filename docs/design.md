@@ -1438,10 +1438,12 @@ It is one process since a console cannot be handed over: Windows takes `ConsoleC
 Each message is its length (4 bytes), its kind (1), the number of what it is about (4), and its content: ZON of a plain struct, as in a session's file, or bytes as they are.
 
 - **What never changes**, so that any window can deal with any keeper: the greeting (each side says its protocol's number, its version and its process ID), the question what is kept (kind, title, command, folder, since when), and ending one or all of it.
-- **Everything else** is as the protocol's number says. A field that is missing is at its default and one that is not known is passed over, so a new field needs no new number; a new message, or another meaning, does.
+- **Everything else** is as the protocol's number says, 2 now (1 had terminals alone, and was in no release). A field that is missing is at its default and one that is not known is passed over, so a new field needs no new number; a new message, or another meaning, does.
 - **A newer window and an older keeper.** The window speaks the older protocols it names; with those the keeper is used as it is, and goes on until nothing is left in it. An older one it does not speak, or a newer one, it leaves alone: the status bar says so, the list shows what is in it and can end it, and what this window starts meanwhile is its own and is not kept.
 
 **A terminal's output** goes over as what was done to the keeper's screen: the VT text, a mode or title set by the console's host, a new size, in order (`rstd.vt.replay`). The window does the same to its own, so the two are alike whatever is on them. A window that comes later is first sent the screen as VT text, with the history, the main screen under an alternate one, the modes and the cursor. A window that does not read holds nothing up: past 4 MB waiting for a terminal, what waits is dropped and the screen is sent anew.
+
+**A build or an agent** has no screen: the keeper keeps what it wrote, on each of its two outputs, up to 64 MB, past which the oldest goes, and gives a window what comes after the byte it asks from. What the window makes of it, the Output view's text or an agent's conversation, stays the window's (`src/ide/KeptProcesses.zig`): at a close it leaves the keeper a note with that, in the forms a reload uses, and how far it had read. The next window begins with the note and reads on, so that an agent in the middle of a turn, or one that asked something, does not notice. The note is in the keeper's memory alone.
 
 **Keys, sizes and colors** go the other way. A resize waits for its answer, some milliseconds, so that no text is laid out for a size the other side does not have.
 
@@ -1451,11 +1453,12 @@ Each message is its length (4 bytes), its kind (1), the number of what it is abo
 2. **Nothing runs in a shell** when no program is in its job but those that were there when it was first typed into, with the shell's own name (Git's `bash` is started by another `bash`), and, for a shell that reads the console by the call that waits (`cmd`, PowerShell), it is waiting for a key: a command that PowerShell runs in itself is work too. A batch file that waits for a line in `cmd` cannot be told from the prompt, and ends. Where this cannot be said, the shell stays.
 3. A program that is started by its profile and is no shell, as an agent, stays as long as it runs.
 4. **The next window** connects before it draws its first terminal. What is kept goes to the tab it was in, by the tab's number; what has no tab any more gets a new one, so that nothing runs unseen. A tab whose shell was ended gets a new one in the folder the old one last named (`OSC 7`), else the one it was started in (`cmd` names none), with the old text above it.
-5. **A program that ended meanwhile** has its last screen, and its tab says that it ended. The keeper has it until a window has seen it.
+5. **Builds, runs of the program and agents** of the Agent tabs go on in the same way, and the commands an agent has running in terminals with it. Runs of the tests end with the window, as their results come from several programs the window talks with.
+6. **A program that ended meanwhile** has its last screen, and its tab says that it ended. The keeper has it until a window has seen it.
 
 #### Crashes
 
-- **The window's:** the pipe breaks; the keeper goes on with everything, idle shells too, as nobody said that they may end. The next window takes them up.
+- **The window's:** the pipe breaks; the keeper goes on with everything, idle shells too, as nobody said that they may end. The next window takes them up. There is no note then: a build's output is read again from its beginning, and an agent, whose conversation is lost with the window, is ended, and its tab offers its session again.
 - **The keeper's**, or its end from outside: its jobs end what ran in them, so nothing is left without an owner. The window's tabs keep their last text, say that the shell ended, and Return starts a new one, with a new keeper.
 - **Windows' own end of the session** ends both, and the texts come back as after a close.
 
@@ -1477,7 +1480,7 @@ The steps, each landing by itself:
 
 1. An empty keeper, tried against Defender from the excluded build folder: done.
 2. The terminals, behind the user setting `keep_running`, off until the whole works: done, for terminals on rstd's console server (`terminal_host: server`, the default). Those of the other hosts, and the agents', end with the window.
-3. Agents and running builds: not begun.
+3. Builds, runs and agents of the Agent tabs: done.
 4. The list of what is kept: not begun. Until then a keeper is seen in the Task Manager, and what it has in the tabs of the project's next window.
 
 ## Dependencies and licenses

@@ -69,8 +69,9 @@ pub fn starters(self: *Lasting) line.Starters {
 }
 
 fn beginProcess(ctx: ?*anyopaque, process: *Process) bool {
-    const self: *const Lasting = @ptrCast(@alignCast(ctx orelse return false));
+    const self: *Lasting = @ptrCast(@alignCast(ctx orelse return false));
     process.io = self.io;
+    if (self.keepers.beginProcess(process)) return true;
     process.group = process_group.group;
     process.begin() catch return false;
     return true;

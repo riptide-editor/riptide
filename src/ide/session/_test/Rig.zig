@@ -5,6 +5,7 @@ const std = @import("std");
 const frame_test = @import("../../_test/frame.zig");
 const Frame = @import("../../Frame.zig");
 const Keeping = @import("../../terminal/Keeping.zig");
+const Process = @import("../../../project/Process.zig");
 const Pty = @import("../../terminal/Pty.zig");
 const Session = @import("../Session.zig");
 const Store = @import("../Store.zig");
@@ -27,6 +28,8 @@ saving: ?[]const u8 = null,
 /// What a window's terminals are started with, and what keeps them.
 starter: ?Pty.Starter = null,
 link: ?Keeping = null,
+/// What runs its processes.
+runner: ?Process.Runner = null,
 
 /// With the projects `p` and `q`, each with an `a.zig` and a `b.txt`.
 pub fn init(r: *Rig, io: std.Io) !void {
@@ -66,6 +69,7 @@ pub fn openUser(r: *Rig, f: *Fixture, project: ?[]const u8, user: ?[]const u8) !
     f.frame.bind(r.io);
     if (r.starter) |s| f.frame.terminals.starter = s;
     f.frame.kept_terminals.link = r.link;
+    f.frame.projects.process_options.runner = r.runner;
     try Session.begin(&f.frame, r.sessions, if (project) |p| try r.path(p) else null, false);
     if (r.saving) |folder| {
         f.frame.keepCopiesIn(folder);
