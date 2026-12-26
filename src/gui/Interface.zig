@@ -533,7 +533,7 @@ fn save(handle: *Handle, unsaved: *?[]const u8) callconv(.c) Result {
         ide.KeptTerminals.closing(&self.frame) catch |err| return self.failed(err);
         written = ide.Session.keep(&self.frame) catch |err| return self.failed(err);
     }
-    self.frame.kept_terminals.leave(written);
+    ide.KeptTerminals.leave(&self.frame, written) catch |err| return self.failed(err);
     if (self.frame.session.closed) ide.unfinished.forget(&self.frame) catch |err| return self.failed(err);
     self.takePlace();
     const path = self.frame.user_path orelse return .ok;

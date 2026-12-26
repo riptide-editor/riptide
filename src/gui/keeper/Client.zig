@@ -1,18 +1,20 @@
-//! The window's connection to a keeper (#772; `Keeper.zig`), and the
-//! terminals it shows of it: each a `Pty` to the interface, whose screen the
+//! The window's connection to a keeper (#772; `Keeper.zig`), its processes
+//! (`RemoteProcess.zig`), and the terminals it shows of it: each a `Pty` to the interface, whose screen the
 //! thread that reads the connection makes follow the keeper's. Another
 //! thread writes, so that a keeper that does not read holds up no one. When
-//! the keeper goes, its terminals have ended.
+//! the keeper goes, what it had has ended.
 
 const std = @import("std");
 const rstd = @import("rstd");
 const Keeping = @import("../../ide/terminal/Keeping.zig");
+const Process = @import("../../project/Process.zig");
 const Pty = @import("../../ide/terminal/Pty.zig");
+const RemoteProcess = @import("RemoteProcess.zig");
 const wire = @import("wire.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const Wake = @import("../../project/Process.zig").Wake;
+const Wake = Process.Wake;
 const pipe = rstd.windows.pipe;
 const replay = rstd.vt.replay;
 const kernel32 = rstd.win32.kernel32;
@@ -70,10 +72,11 @@ pid: u32 = 0,
 reader: std.Thread,
 writer: std.Thread,
 
-/// Held while the list is used, and while what came for one is done to its
-/// screen.
+/// Held while the lists are used, and while what came for one is given to it.
 list_mutex: Io.Mutex = .init,
 remotes: std.ArrayList(*Remote) = .empty,
+/// Each freed by its own thread, once its process is finished with.
+processes: std.ArrayList(*RemoteProcess) = .empty,
 
 /// Of what follows, up to the next empty line.
 mutex: Io.Mutex = .init,
@@ -129,6 +132,8 @@ pub fn close(self: *Client) void {
     self.closeThreads();
     for (self.remotes.items) |r| gpa.destroy(r);
     self.remotes.deinit(gpa);
+    std.debug.assert(self.processes.items.len == 0);
+    self.processes.deinit(gpa);
     if (self.answer) |a| gpa.free(a.bytes);
     self.out.deinit(gpa);
     gpa.free(self.version);
@@ -200,6 +205,7 @@ fn readAll(self: *Client) void {
         self.list_mutex.lockUncancelable(self.io);
         defer self.list_mutex.unlock(self.io);
         if (!self.leaving) for (self.remotes.items) |x| x.end(lost_code);
+        for (self.processes.items) |p| p.ended(.killed);
     }
     self.reader_done.store(true, .release);
     self.answered.set(self.io);
@@ -209,6 +215,7 @@ fn readAll(self: *Client) void {
 fn takeIn(self: *Client, f: wire.Frame) !void {
     switch (f.kind) {
         .screen, .output, .sized, .ended => {},
+        .out, .errors, .finished => return self.takeProcess(f),
         else => return self.takeAnswer(f),
     }
     self.list_mutex.lockUncancelable(self.io);
@@ -239,6 +246,18 @@ fn takeIn(self: *Client, f: wire.Frame) !void {
         },
         else => unreachable,
     }
+}
+
+fn takeProcess(self: *Client, f: wire.Frame) !void {
+    self.list_mutex.lockUncancelable(self.io);
+    defer self.list_mutex.unlock(self.io);
+    const p = for (self.processes.items) |p| {
+        if (p.number == f.number) break p;
+    } else return;
+    if (f.kind != .finished) return p.took(f.bytes, f.kind == .errors);
+    // its strings are the process's
+    const e = try f.read(wire.Finished, p.process.arena.allocator()) orelse return error.Closed;
+    p.ended(e.end);
 }
 
 fn takeAnswer(self: *Client, f: wire.Frame) Allocator.Error!void {
@@ -281,7 +300,7 @@ fn ask(self: *Client, kind: wire.Kind, value: anytype, answer_kind: wire.Kind, c
     return self.wait(answer_kind, self.ticket, T, arena);
 }
 
-fn push(self: *Client, kind: wire.Kind, number: u32, bytes: []const u8) Allocator.Error!void {
+pub fn push(self: *Client, kind: wire.Kind, number: u32, bytes: []const u8) Allocator.Error!void {
     if (self.gone.load(.acquire)) return;
     self.mutex.lockUncancelable(self.io);
     defer self.mutex.unlock(self.io);
@@ -304,9 +323,69 @@ pub fn speaks(self: *const Client) bool {
 
 /// Becomes the project's window; what is kept, in `arena`, or null where
 /// another window is there.
-pub fn attach(self: *Client, arena: Allocator) Allocator.Error!?[]const Keeping.Kept {
-    const got = try self.ask(.attach, .{}, .kept, wire.Kept, arena) orelse return null;
-    return got.list;
+pub fn attach(self: *Client, arena: Allocator) Allocator.Error!?Keeping.Has {
+    return self.ask(.attach, .{}, .kept, wire.Kept, arena);
+}
+
+/// Starts `p`, which has no thread yet, in the keeper with the variables
+/// `env`.
+pub fn run(self: *Client, p: *Process, keep: Process.Keep, env: []const Process.Variable) (Allocator.Error || std.Thread.SpawnError)!void {
+    var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
+    defer arena_state.deinit();
+    const got = try self.ask(.run, wire.Run{
+        .kind = keep.kind,
+        .title = keep.title,
+        .state = keep.state,
+        .argv = p.argv,
+        .cwd = p.cwd,
+        .env = env,
+        .input = p.takes_input,
+        .split_errors = p.split_errors,
+    }, .started, wire.Started, arena_state.allocator()) orelse return error.SystemResources;
+    try self.takeOver(p, got.number, .{});
+}
+
+/// Gives `p` a thread that has the keeper's process `number`, but for what
+/// it wrote already up to `from`.
+pub fn takeOver(self: *Client, p: *Process, number: u32, from: wire.From) (Allocator.Error || std.Thread.SpawnError)!void {
+    const r = try self.gpa.create(RemoteProcess);
+    errdefer self.gpa.destroy(r);
+    r.* = .{ .client = self, .number = number, .process = p };
+    p.number = number;
+    p.keeper = @intFromPtr(self);
+    p.taken = from.out;
+    p.taken_errors = from.errors;
+    {
+        self.list_mutex.lockUncancelable(self.io);
+        defer self.list_mutex.unlock(self.io);
+        try self.processes.append(self.gpa, r);
+    }
+    errdefer self.forgetProcess(r);
+    try self.pushValue(.take, number, from);
+    if (self.isDone()) r.ended(.killed);
+    p.thread = try std.Thread.spawn(.{}, RemoteProcess.run, .{r});
+}
+
+pub fn forgetProcess(self: *Client, r: *RemoteProcess) void {
+    self.list_mutex.lockUncancelable(self.io);
+    defer self.list_mutex.unlock(self.io);
+    if (std.mem.findScalar(*RemoteProcess, self.processes.items, r)) |i| _ = self.processes.swapRemove(i);
+}
+
+/// Lets go of `p`, which the keeper goes on with, and frees it, once all it
+/// was given is on its way.
+fn leaveProcess(self: *Client, p: *Process) void {
+    {
+        self.list_mutex.lockUncancelable(self.io);
+        defer self.list_mutex.unlock(self.io);
+        for (self.processes.items) |r| if (r.process == p) r.leave();
+    }
+    p.finish();
+}
+
+/// Ends the process `number`, which no one here has.
+pub fn drop(self: *Client, number: u32) Allocator.Error!void {
+    try self.push(.close, number, "");
 }
 
 /// Starts `s` on `on.screen`.
@@ -361,13 +440,15 @@ pub fn staying(self: *Client, arena: Allocator, out: *std.ArrayList(u64)) Alloca
     }
 }
 
-/// The window closes: what is in `tabs` may end. From here on the
-/// terminals are let go of as they are closed.
-pub fn leave(self: *Client, tabs: []const u64) void {
+/// The window closes: what is in `tabs` may end, and `processes` are the
+/// next window's, for which `note` is. From here on the terminals are let go
+/// of as they are closed.
+pub fn leave(self: *Client, tabs: []const u64, note: []const u8, processes: []const *Process) void {
+    for (processes) |p| self.leaveProcess(p);
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
     defer arena_state.deinit();
     // without an answer all stays
-    _ = self.ask(.leave, wire.Tabs{ .list = tabs }, .left, wire.Tabs, arena_state.allocator()) catch {};
+    _ = self.ask(.leave, wire.Leave{ .tabs = tabs, .note = note }, .left, wire.Tabs, arena_state.allocator()) catch {};
     self.list_mutex.lockUncancelable(self.io);
     defer self.list_mutex.unlock(self.io);
     self.leaving = true;

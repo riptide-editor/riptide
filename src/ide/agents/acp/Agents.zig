@@ -165,7 +165,9 @@ pub fn connect(self: *Agents, fr: *Frame, arena: Allocator, name: []const u8, us
     if (argv.len == 0) return .{ .why = try arena.print("The agent {s} has no command line.", .{name}) };
     var servers: std.ArrayList(types.McpServer) = .empty;
     if (use == .session) try self.prepare(fr, io, arena, root, &servers);
-    const c = Connection.start(self.gpa, io, argv, root, servers.items, fr.projects.process_options) catch |err| switch (err) {
+    var options = fr.projects.process_options;
+    if (use == .session) options.keep = .{ .kind = "agent", .title = name };
+    const c = Connection.start(self.gpa, io, argv, root, servers.items, options) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return .{ .why = try arena.print("{s} could not be started: {t}", .{ argv[0], err }) },
     };
@@ -177,13 +179,24 @@ pub fn connect(self: *Agents, fr: *Frame, arena: Allocator, name: []const u8, us
 /// Before a session in `root`: the files as they are before the first agent
 /// of this folder, and RIPTIDE's MCP server for it, into `servers`.
 fn prepare(_: *Agents, fr: *Frame, io: std.Io, arena: Allocator, root: []const u8, servers: *std.ArrayList(types.McpServer)) Allocator.Error!void {
-    const ch = &fr.agent_changes;
-    if (!ch.started or !std.mem.eql(u8, ch.root, root)) try ch.begin(io, root);
+    try watchFiles(fr, io, root);
     if (!try fr.mcp.ensure(fr.io) or fr.mcp.exe.len == 0) return;
     const vars = try fr.mcp.env(arena);
     const env = try arena.alloc(types.EnvVariable, vars.len);
     for (vars, env) |v, *e| e.* = .{ .name = v.name, .value = v.value };
     try servers.append(arena, .{ .name = "riptide", .command = fr.mcp.exe, .args = &.{"mcp"}, .env = env });
+}
+
+/// Notes the files of `root` as they are, before its first agent.
+pub fn watchFiles(fr: *Frame, io: std.Io, root: []const u8) Allocator.Error!void {
+    const ch = &fr.agent_changes;
+    if (!ch.started or !std.mem.eql(u8, ch.root, root)) try ch.begin(io, root);
+}
+
+/// Ends the agent of the tab `tab`, which has none then.
+pub fn end(self: *Agents, tab: u64) void {
+    const t = self.of(tab) orelse return;
+    self.freeTab(null, t);
 }
 
 /// Handles what each agent sent and answers its files; ends those whose

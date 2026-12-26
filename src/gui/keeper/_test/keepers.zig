@@ -24,12 +24,12 @@ test "keepers: a terminal goes on without its window, and the next shows it" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var kept: []const Keeping.Kept = &.{};
+    var kept: Keeping.Has = .{};
     {
         var k = f.keepers();
         defer k.deinit();
         try testing.expectEqual(.kept, try k.keeping().use(arena, f.session, "C:\\project", &kept));
-        try testing.expectEqual(0, kept.len);
+        try testing.expectEqual(0, kept.terminals.len);
         var t: Shown = undefined;
         try t.open(&k, 7, asks);
         defer t.close();
@@ -40,18 +40,18 @@ test "keepers: a terminal goes on without its window, and the next shows it" {
         try testing.expectEqual(50, t.screen.columns);
         // a shell stays with the program in it
         try testing.expectEqualSlices(u64, &.{}, try endingOf(&k, arena, &.{7}));
-        k.keeping().leave(&.{7});
+        k.keeping().leave(&.{7}, &.{});
     }
     {
         var k = f.keepers();
         defer k.deinit();
         try testing.expectEqual(.kept, try k.keeping().use(arena, f.session, "C:\\project", &kept));
-        try testing.expectEqual(1, kept.len);
-        try testing.expectEqual(7, kept[0].keep.tab);
-        try testing.expectEqualStrings("a profile", kept[0].keep.expr);
-        try testing.expectEqualStrings(asks, kept[0].command);
+        try testing.expectEqual(1, kept.terminals.len);
+        try testing.expectEqual(7, kept.terminals[0].keep.tab);
+        try testing.expectEqualStrings("a profile", kept.terminals[0].keep.expr);
+        try testing.expectEqualStrings(asks, kept.terminals[0].command);
         var t: Shown = undefined;
-        try t.take(&k, kept[0].number, 9);
+        try t.take(&k, kept.terminals[0].number, 9);
         defer t.close();
         try t.waitFor("first?");
         try testing.expectEqual(50, t.screen.columns);
@@ -61,7 +61,7 @@ test "keepers: a terminal goes on without its window, and the next shows it" {
         try testing.expectEqual(3, try t.waitForEnd());
         // its end was seen
         try testing.expectEqualSlices(u64, &.{}, try k.keeping().staying(arena));
-        k.keeping().leave(&.{9});
+        k.keeping().leave(&.{9}, &.{});
     }
 }
 
@@ -81,7 +81,7 @@ test "keepers: a shell at its prompt ends with the window, and one at work does 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var kept: []const Keeping.Kept = &.{};
+    var kept: Keeping.Has = .{};
     {
         var k = f.keepers();
         defer k.deinit();
@@ -103,15 +103,15 @@ test "keepers: a shell at its prompt ends with the window, and one at work does 
         }
         try testing.expectEqualSlices(u64, &.{1}, try endingOf(&k, arena, &.{ 1, 2 }));
         // though asked to end both, it looks again
-        k.keeping().leave(&.{ 1, 2 });
+        k.keeping().leave(&.{ 1, 2 }, &.{});
     }
     var k = f.keepers();
     defer k.deinit();
     _ = try k.keeping().use(arena, f.session, "", &kept);
-    try testing.expectEqual(1, kept.len);
-    try testing.expectEqual(2, kept[0].keep.tab);
+    try testing.expectEqual(1, kept.terminals.len);
+    try testing.expectEqual(2, kept.terminals[0].keep.tab);
     var t: Shown = undefined;
-    try t.take(&k, kept[0].number, 2);
+    try t.take(&k, kept.terminals[0].number, 2);
     try t.waitFor("working?");
     // its tab is closed: it ends, and the keeper with it
     t.close();
@@ -125,7 +125,7 @@ test "keepers: after a window that crashed all is there, and one window at a tim
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var kept: []const Keeping.Kept = &.{};
+    var kept: Keeping.Has = .{};
     var first = f.keepers();
     _ = try first.keeping().use(arena, f.session, "", &kept);
     var t: Shown = undefined;
@@ -167,7 +167,7 @@ test "keepers: a flood does not wait for a window, whose screen is right at its 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var kept: []const Keeping.Kept = &.{};
+    var kept: Keeping.Has = .{};
     var k = f.keepers();
     defer k.deinit();
     _ = try k.keeping().use(arena, f.session, "", &kept);
@@ -190,7 +190,7 @@ test "keepers: a keeper that is gone is no keeper, and its file goes" {
     defer arena_state.deinit();
     var k = f.keepers();
     defer k.deinit();
-    var kept: []const Keeping.Kept = &.{};
+    var kept: Keeping.Has = .{};
     try testing.expectEqual(.none, try k.keeping().use(arena_state.allocator(), f.session, "", &kept));
     try testing.expect(!f.there());
 }

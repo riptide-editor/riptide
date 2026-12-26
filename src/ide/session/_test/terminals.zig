@@ -12,7 +12,8 @@ const Pty = @import("../../terminal/Pty.zig");
 const Session = @import("../Session.zig");
 const terminal_view = @import("../../terminal_view.zig");
 const view_tabs = @import("../../view_tabs.zig");
-const Wake = @import("../../../project/Process.zig").Wake;
+const Process = @import("../../../project/Process.zig");
+const Wake = Process.Wake;
 
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
@@ -30,7 +31,7 @@ const FakeKeeper = struct {
     took: [4]u64 = @splat(0),
     left: ?usize = null,
 
-    const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .staying = staying, .leave = leave, .trouble = trouble };
+    const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .take_process = takeProcess, .drop = drop, .staying = staying, .leave = leave, .trouble = trouble };
 
     fn link(self: *FakeKeeper) Keeping {
         return .{ .ctx = self, .vtable = &vtable };
@@ -40,10 +41,10 @@ const FakeKeeper = struct {
         return @ptrCast(@alignCast(ctx));
     }
 
-    fn use(ctx: *anyopaque, _: Allocator, _: []const u8, _: []const u8, out: *[]const Keeping.Kept) Keeping.Found {
+    fn use(ctx: *anyopaque, _: Allocator, _: []const u8, _: []const u8, out: *Keeping.Has) Keeping.Found {
         const self = of(ctx);
         self.used += 1;
-        out.* = self.list;
+        out.* = .{ .terminals = self.list };
         return if (self.list.len == 0) .none else .kept;
     }
 
@@ -57,12 +58,18 @@ const FakeKeeper = struct {
         return Fake.start(self.fake, gpa, "", "", &.{}, .{ .size = .{ .columns = 80, .rows = 24 }, .host = .server, .screen = screen }, wake);
     }
 
+    fn takeProcess(_: *anyopaque, _: Allocator, _: u32, _: u64, _: u64, _: ?Wake) ?*Process {
+        return null;
+    }
+
+    fn drop(_: *anyopaque, _: u32) void {}
+
     fn staying(ctx: *anyopaque, _: Allocator, out: *[]const u64) bool {
         out.* = of(ctx).stays;
         return true;
     }
 
-    fn leave(ctx: *anyopaque, tabs: []const u64) void {
+    fn leave(ctx: *anyopaque, tabs: []const u64, _: []const Keeping.Note) void {
         of(ctx).left = tabs.len;
     }
 
@@ -74,7 +81,7 @@ const FakeKeeper = struct {
 /// The window closes, as `Interface` has it.
 fn close(f: *Fixture) !void {
     try KeptTerminals.closing(&f.frame);
-    f.frame.kept_terminals.leave(try Session.keep(&f.frame));
+    try KeptTerminals.leave(&f.frame, try Session.keep(&f.frame));
     f.deinit();
 }
 

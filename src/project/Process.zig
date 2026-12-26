@@ -59,6 +59,15 @@ pub const Runner = struct {
     begin: *const fn (ctx: ?*anyopaque, process: *Process) bool,
 };
 
+/// What a process that is to outlive the window is kept as (#772).
+pub const Keep = struct {
+    /// `build` or `agent`.
+    kind: []const u8,
+    title: []const u8 = "",
+    /// For the window that comes after one that could not say more.
+    state: []const u8 = "",
+};
+
 gpa: Allocator,
 io: Io,
 arena: std.heap.ArenaAllocator,
@@ -69,6 +78,14 @@ wake: ?Wake,
 group: ?Group,
 takes_input: bool,
 split_errors: bool,
+keep: ?Keep = null,
+/// Its number in the keeper that has it, and that keeper, set by the
+/// `Runner`; 0 for a process of the window's own.
+number: u32 = 0,
+keeper: usize = 0,
+/// How much `take` and `takeErrors` gave.
+taken: u64 = 0,
+taken_errors: u64 = 0,
 thread: std.Thread = undefined,
 stop_asked: std.atomic.Value(bool) = .init(false),
 mutex: Io.Mutex = .init,
@@ -102,6 +119,8 @@ pub const Options = struct {
     /// with standard output; together, they are in order where `group` can
     /// give the process one pipe.
     split_errors: bool = false,
+    /// Set where it is to outlive the window, if the user has that on.
+    keep: ?Keep = null,
 };
 
 /// Starts `argv` on a thread of its own; the job copies what it is given.
@@ -131,9 +150,17 @@ pub fn start(gpa: Allocator, io: Io, argv: []const []const u8, options: Options)
         for (env, vars) |v, *d| d.* = .{ .name = try a.dupe(u8, v.name), .value = try a.dupe(u8, v.value) };
         self.env = vars;
     }
+    if (options.keep) |k| self.keep = .{ .kind = try a.dupe(u8, k.kind), .title = try a.dupe(u8, k.title), .state = try a.dupe(u8, k.state) };
     if (options.runner) |r| {
         if (!r.begin(r.ctx, self)) return error.SystemResources;
     } else try self.begin();
+    return self;
+}
+
+/// One that a keeper has already, whose thread the window starts.
+pub fn adopt(gpa: Allocator, io: Io, wake: ?Wake) Allocator.Error!*Process {
+    const self = try gpa.create(Process);
+    self.* = .{ .gpa = gpa, .io = io, .arena = .init(gpa), .argv = &.{}, .cwd = "", .env = null, .wake = wake, .group = null, .takes_input = true, .split_errors = true };
     return self;
 }
 
@@ -175,6 +202,7 @@ pub fn take(self: *Process, gpa: Allocator, out: *std.ArrayList(u8)) Allocator.E
     self.mutex.lockUncancelable(self.io);
     defer self.mutex.unlock(self.io);
     try out.appendSlice(gpa, self.output.items);
+    self.taken += self.output.items.len;
     self.output.clearRetainingCapacity();
     return self.end;
 }
@@ -185,6 +213,7 @@ pub fn takeErrors(self: *Process, gpa: Allocator, out: *std.ArrayList(u8)) Alloc
     self.mutex.lockUncancelable(self.io);
     defer self.mutex.unlock(self.io);
     try out.appendSlice(gpa, self.errors.items);
+    self.taken_errors += self.errors.items.len;
     self.errors.clearRetainingCapacity();
 }
 
@@ -209,7 +238,7 @@ fn run(self: *Process) void {
     self.callWake();
 }
 
-fn callWake(self: *Process) void {
+pub fn callWake(self: *Process) void {
     if (self.wake) |w| w.func(w.ctx);
 }
 
@@ -256,7 +285,7 @@ fn runChild(self: *Process) End {
             error.Timeout => continue,
             else => break,
         };
-        self.keep(&reader, count) catch break;
+        self.takeIn(&reader, count) catch break;
     }
     // ended first: letting go of reads still waiting waits for one of them
     // to finish (std 0.17.1 on Windows), which a live process may never do
@@ -264,7 +293,7 @@ fn runChild(self: *Process) End {
         if (group) |h| if (self.group) |g| g.kill(g.ctx, h);
         child.kill(io);
     }
-    self.keep(&reader, count) catch {};
+    self.takeIn(&reader, count) catch {};
     reader.deinit();
     if (stopped) {
         self.endInput(writer);
@@ -319,7 +348,7 @@ fn writeInput(self: *Process, file: Io.File) void {
 
 /// Moves what the reader holds of its `count` files to `output`, and
 /// `errors` when standard error is apart, and wakes the interface.
-fn keep(self: *Process, reader: *Io.File.MultiReader, count: usize) Allocator.Error!void {
+fn takeIn(self: *Process, reader: *Io.File.MultiReader, count: usize) Allocator.Error!void {
     var any = false;
     self.mutex.lockUncancelable(self.io);
     for (0..count) |i| {

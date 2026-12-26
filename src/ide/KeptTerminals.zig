@@ -1,13 +1,15 @@
 //! The terminals over a restart (#772, #892; `docs/design.md`, "At a close,
 //! and after"): with the user file's `keep_running`, those in which
-//! something runs go on in the project's keeper when the window closes, and
-//! the next window shows them again. A shell in which nothing runs ends, and
+//! something runs go on in the project's keeper when the window closes, as do
+//! its builds and agents (`KeptProcesses.zig`), and the next window shows
+//! them again. A shell in which nothing runs ends, and
 //! its tab gets a new one in the same folder, under the old text, which the
 //! session has.
 
 const std = @import("std");
 const rstd = @import("rstd");
 const Frame = @import("Frame.zig");
+const KeptProcesses = @import("KeptProcesses.zig");
 const Keeping = @import("terminal/Keeping.zig");
 const Terminals = @import("terminal/Terminals.zig");
 const kept = @import("session/kept.zig");
@@ -72,21 +74,24 @@ pub fn begin(fr: *Frame, how: kept.How) Allocator.Error!void {
     if (!self.on) return link.stop();
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
     defer arena_state.deinit();
-    var list: []const Keeping.Kept = &.{};
-    switch (try link.use(arena_state.allocator(), store.path, store.root, &list)) {
+    const arena = arena_state.allocator();
+    var has: Keeping.Has = .{};
+    switch (try link.use(arena, store.path, store.root, &has)) {
         .none, .kept => {},
         .in_use => fr.setStatus("Another window has what runs in this project's terminals: what this one starts ends with it"),
         .other_version => fr.setStatus("What runs in this project's terminals was started by another version of RIPTIDE, and stays with it: what this one starts ends with it"),
         .no_answer => fr.setStatus("The keeper of this project's terminals does not answer: what this window starts ends with it"),
         .out_of_memory => return error.OutOfMemory,
     }
-    for (list) |*k| try show(fr, link, k, how);
+    const moves = try arena.alloc(KeptProcesses.Move, has.terminals.len);
+    for (moves, has.terminals) |*m, *k| m.* = .{ .from = k.keep.tab, .to = try show(fr, link, k, how) };
+    try KeptProcesses.show(fr, link, arena, &has, moves, how);
 }
 
-/// Shows `k` in its tab, or in a new one.
-fn show(fr: *Frame, link: Keeping, k: *const Keeping.Kept, how: kept.How) Allocator.Error!void {
+/// Shows `k` in its tab, or in a new one, whose number it returns.
+fn show(fr: *Frame, link: Keeping, k: *const Keeping.Kept, how: kept.How) Allocator.Error!u64 {
     const t = tabOf(fr, k, how) orelse new: {
-        const t = try fr.tree.openTab(try terminal_panel.get(fr), terminal_view.name);
+        const t = try fr.tree.openTab(try terminal_panel.get(fr), viewOf(k));
         try fr.tree.setTabExpr(t, k.keep.expr);
         break :new t;
     };
@@ -118,12 +123,18 @@ fn show(fr: *Frame, link: Keeping, k: *const Keeping.Kept, how: kept.How) Alloca
     };
     s.failed = s.pty == null;
     s.setKeys();
+    return t.id;
+}
+
+/// An agent's command is no shell, and its view starts none.
+fn viewOf(k: *const Keeping.Kept) []const u8 {
+    return if (k.keep.rerun) terminal_view.name else terminal_view.command_name;
 }
 
 fn tabOf(fr: *const Frame, k: *const Keeping.Kept, how: kept.How) ?*panels.Tab {
     if (how != .window) return null;
     const t = fr.tree.tabFromId(k.keep.tab) orelse return null;
-    return if (std.mem.eql(u8, t.view, terminal_view.name) and fr.terminals.of(t.id) == null) t else null;
+    return if (std.mem.eql(u8, t.view, viewOf(k)) and fr.terminals.of(t.id) == null) t else null;
 }
 
 /// What the tab `tab` showed when the window was last closed.
@@ -184,7 +195,7 @@ pub fn closing(fr: *Frame) Allocator.Error!void {
     const arena = arena_state.allocator();
     const staying: []const u64 = if (self.link) |l| try l.staying(arena) else &.{};
     for (fr.terminals.list.items) |s| {
-        if (std.mem.findScalar(u64, staying, s.tab) != null) continue;
+        if (std.mem.findScalar(u64, staying, s.tab) != null or KeptProcesses.isWanted(fr, s.tab)) continue;
         try self.ends.append(self.gpa, s.tab);
         const tab = fr.tree.tabFromId(s.tab) orelse continue;
         if (!std.mem.eql(u8, tab.view, terminal_view.name) or s.agent != null) continue;
@@ -212,11 +223,18 @@ fn folderOf(arena: Allocator, s: *const Terminals.Session) Allocator.Error![]con
 }
 
 /// The window closes, `written` saying whether the session has what
-/// `closing` noted; without it no shell ends that a keeper has.
-pub fn leave(self: *KeptTerminals, written: bool) void {
+/// `closing` noted; without it no shell ends that a keeper has. What goes on
+/// is no longer the frame's, which is to be ended next.
+pub fn leave(fr: *Frame, written: bool) Allocator.Error!void {
+    const self = &fr.kept_terminals;
     // once the setting is off all end with their tabs
     if (!self.on) return;
-    if (self.link) |l| l.leave(if (written) self.ends.items else &.{});
+    const link = self.link orelse return;
+    var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
+    defer arena_state.deinit();
+    const notes = try KeptProcesses.notes(fr, arena_state.allocator());
+    link.leave(if (written) self.ends.items else &.{}, notes);
+    KeptProcesses.letGo(fr, notes);
 }
 
 /// Says what went wrong with a keeper.

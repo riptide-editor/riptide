@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const Process = @import("../../project/Process.zig");
 const Keeping = @import("../../ide/terminal/Keeping.zig");
 const written = @import("../../ide/saved/written.zig");
 
@@ -11,7 +12,7 @@ const Allocator = std.mem.Allocator;
 const Connection = rstd.windows.pipe.Connection;
 
 /// Of all kinds but those that never change.
-pub const protocol = 1;
+pub const protocol = 2;
 
 pub const Kind = enum(u8) {
     // What never changes, so that any window can deal with any keeper.
@@ -24,7 +25,7 @@ pub const Kind = enum(u8) {
     end = 3,
 
     // From the window. One that asks has a number of its own, which the
-    // answer has too; the others have the number of a terminal.
+    // answer has too; the others have the number of a terminal or process.
 
     /// This is the project's window: answered by `kept`, or `refused`.
     attach = 16,
@@ -41,13 +42,18 @@ pub const Kind = enum(u8) {
     colors = 21,
     /// Ends the program, whose end is told.
     kill = 22,
-    /// Ends the program and forgets the terminal.
+    /// Ends the program and forgets it.
     close = 23,
     /// Asks for the terminals that would end now if the window closed.
     ending = 24,
-    /// `Tabs`: the window closes, and what is in these may end if still
-    /// nothing runs in it; answered by `left`.
+    /// `Leave`: the window closes; answered by `left`.
     leave = 25,
+    /// `Run`; answered by `started`, or `refused`.
+    run = 26,
+    /// No more is to come for the process.
+    close_input = 27,
+    /// `From`: the window has the process, and what it wrote is to come.
+    take = 28,
 
     // From the keeper.
 
@@ -65,6 +71,11 @@ pub const Kind = enum(u8) {
     /// `Tabs`, for `ending`.
     tabs = 71,
     left = 72,
+    /// What a process wrote, and on its error output where that is apart.
+    out = 73,
+    errors = 74,
+    /// `Finished`; its last output came before.
+    finished = 75,
     _,
 };
 
@@ -73,7 +84,7 @@ pub const Greeting = struct { protocol: u32 = 0, version: []const u8 = "", pid: 
 /// One thing kept, for people.
 pub const Item = struct {
     number: u32 = 0,
-    /// `terminal`; others may come.
+    /// `terminal`, `build` or `agent`; others may come.
     kind: []const u8 = "",
     title: []const u8 = "",
     command: []const u8 = "",
@@ -104,7 +115,28 @@ pub const Follow = struct { tab: u64 = 0 };
 pub const Started = struct { number: u32 = 0 };
 pub const Ended = struct { code: u32 = 0 };
 pub const Tabs = struct { list: []const u64 = &.{} };
-pub const Kept = struct { list: []const Keeping.Kept = &.{} };
+pub const Kept = Keeping.Has;
+
+/// A process without a terminal, as `Process.start` has it.
+pub const Run = struct {
+    kind: []const u8 = "",
+    title: []const u8 = "",
+    state: []const u8 = "",
+    argv: []const []const u8 = &.{},
+    cwd: []const u8 = "",
+    env: []const Process.Variable = &.{},
+    input: bool = false,
+    split_errors: bool = false,
+};
+/// What the window has already of what a process wrote.
+pub const From = struct { out: u64 = 0, errors: u64 = 0 };
+pub const Finished = struct { end: Process.End = .killed };
+pub const Leave = struct {
+    /// The tabs whose terminals may end if still nothing runs in them.
+    tabs: []const u64 = &.{},
+    /// For the next window (`Keeping.Has.note`).
+    note: []const u8 = "",
+};
 
 pub const Frame = struct {
     kind: Kind,
