@@ -137,3 +137,15 @@ test "lister: items match by their name or their detail, at most as many as aske
     try testing.expectEqual(@as(usize, 1), by_detail.len);
     try testing.expectEqualStrings("demo", by_detail[0].name);
 }
+
+test "lister: 35% of the content's width, but as wide as its footer where there is room" {
+    const queryRect = commands.Lister.queryRect;
+    const of = struct {
+        fn width(content: f32) f32 {
+            return queryRect(.{ .max = .{ .x = content, .y = 1000 } }, 100, 10).size().x;
+        }
+    }.width;
+    try testing.expectEqual(700, of(2000));
+    try testing.expectEqual(380, of(800));
+    try testing.expectEqual(300, of(300));
+}
