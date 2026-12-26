@@ -15,6 +15,7 @@ const module_info = @import("module_info.zig");
 const info = @import("../info/__root__.zig");
 const ops = @import("ops.zig");
 const run = @import("run.zig");
+const call = @import("call.zig");
 const step = @import("step.zig");
 const regs = @import("regs.zig");
 const memory = @import("memory.zig");
@@ -69,6 +70,8 @@ machines: Machines,
 images: ImageFetcher,
 /// The exception the debuggees are stopped at, for a crash dump of them.
 exception: ?write_dump.Exception = null,
+/// The thread whose last call still waits in Windows.
+waiting: ?call.Waiting = null,
 /// The next demon run gives the program that exception.
 give_exception: bool = false,
 thread: std.Thread = undefined,
@@ -457,6 +460,7 @@ fn handleMsg(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
         .end => try ops.end(c, arena, m),
         .run => try run.run(c, arena, m),
         .single_step => try step.singleStep(c, arena, m),
+        .call_function => try call.make(c, arena, m),
         .set_user_entry_points => {
             _ = c.user_entry_points_arena.reset(.retain_capacity);
             const a = c.user_entry_points_arena.allocator();

@@ -83,8 +83,9 @@ pub const Options = struct {
     explicit_root: bool = false,
 };
 
-/// An edit ended with `text`: of a watch row, or of a value.
-pub const Committed = struct { watch: ?u64 = null, value: eval.core.Eval = .nil, text: []const u8 };
+/// An edit ended with `text`, by Return or a click elsewhere: of a watch
+/// row, or of a value.
+pub const Committed = struct { by_return: bool = false, watch: ?u64 = null, value: eval.core.Eval = .nil, text: []const u8 };
 
 /// A switch flipped: the boolean's space, and its new state.
 pub const Toggled = struct { space: eval.core.Space, on: bool };
@@ -296,6 +297,7 @@ pub fn build(ctx: Context, c: *eval.Ctx, view: *View, opts: Options) core.Error!
                 out.text_input = true;
                 if (try editCell(s, st, c, if (takesNames(cell)) opts.offers else null, Offers.idOf(ctx.tab.id, try a.print("{x}_{d}", .{ row_hash, x })))) |done| {
                     if (done) out.committed = try commit(a, st, cell);
+                    if (out.committed) |*made| made.by_return = done;
                 }
             } else if (cell.flags.toggle) {
                 const on = try cells.toggled(c, cell);

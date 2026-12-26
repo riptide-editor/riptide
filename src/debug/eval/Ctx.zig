@@ -14,6 +14,7 @@ const match_ = @import("match.zig");
 const maps = @import("maps.zig");
 const interpret_ = @import("interpret.zig");
 const lens_links = @import("types/lens_links.zig");
+const calls_ = @import("calls.zig");
 
 const Allocator = std.mem.Allocator;
 const Ctx = @This();
@@ -61,6 +62,8 @@ pub const Base = struct {
     /// `di_match_from_string`); `match.zig`'s over `dbg_infos` where null.
     match: ?match_.MatchFn = null,
     match_user: ?*anyopaque = null,
+    /// The calls of functions made for expressions (`calls.zig`).
+    calls: ?*calls_.Table = null,
 };
 
 /// `e_dbg_info_nil`.
@@ -114,6 +117,8 @@ interp: interpret_.InterpretCtx = .{},
 disallow_autohooks: bool = false,
 disallow_chained_fastpaths: bool = false,
 wildcard_insts: []const maps.AutoHookWildcardInst = &.{},
+/// [ir] not 0 inside of what may not be evaluated, where nothing is called
+unsure_calls: u32 = 0,
 // [ir] expressions being expanded, and the hooks of each type
 used_exprs: std.AutoHashMapUnmanaged(*const core.Expr, u32) = .empty,
 type_auto_hooks: std.AutoHashMapUnmanaged(TypeKey, []const maps.AutoHookMatch) = .empty,
@@ -230,6 +235,7 @@ pub fn selectBase(c: *Ctx, base: Base) void {
     c.disallow_autohooks = false;
     c.disallow_chained_fastpaths = false;
     c.wildcard_insts = &.{};
+    c.unsure_calls = 0;
     c.used_exprs = .empty;
     c.type_auto_hooks = .empty;
     c.string_id_gen = 0;

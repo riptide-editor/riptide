@@ -15,6 +15,7 @@ const hits = @import("hits.zig");
 const entry = @import("entry.zig");
 const exception_codes = @import("exception_codes.zig");
 const next_event = @import("next_event.zig");
+const call = @import("call.zig");
 const step = @import("step.zig");
 const Ctrl = @import("Ctrl.zig");
 
@@ -40,6 +41,7 @@ fn sayBound(c: *Ctrl, m: *const Msg, traps: []const demon.Trap) Allocator.Error!
 pub fn run(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     // a crash dump stays as it is while the others run
     const target_thread: Handle = if (types.isDump(m.entity)) .zero else m.entity;
+    try call.settle(c, arena, m);
     var stop_event: ?demon.Event = null;
     var stop_cause: EventCause = .null;
     var hit: hits.Hit = .{};

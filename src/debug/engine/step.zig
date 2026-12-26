@@ -8,6 +8,7 @@ const std = @import("std");
 const rstd = @import("rstd");
 const types = @import("types.zig");
 const hits = @import("hits.zig");
+const call = @import("call.zig");
 const thrown = @import("thrown.zig");
 const next_event = @import("next_event.zig");
 const output_pipe = @import("output_pipe.zig");
@@ -48,6 +49,7 @@ pub fn past(c: *Ctrl, arena: Allocator, m: *const Msg, thread: Handle, stuck: bo
 /// instruction; a breakpoint there stops it as a user breakpoint.
 pub fn singleStep(c: *Ctrl, arena: Allocator, m: *const Msg) Allocator.Error!void {
     c.exception = null;
+    try call.settle(c, arena, m);
     try c.pushEvents(&.{.{ .kind = .started, .msg_id = m.msg_id }});
     const thread: Handle = if (types.isDump(m.entity)) .zero else m.entity;
     var stop: ?demon.Event = null;

@@ -9,6 +9,7 @@ const std = @import("std");
 const returned = @import("returned.zig");
 const rstd = @import("rstd");
 const exception_codes = @import("exception_codes.zig");
+const call_ = @import("call.zig");
 const Thrown = @import("thrown.zig").Thrown;
 
 const demon = rstd.demon;
@@ -212,6 +213,9 @@ pub const MsgKind = enum(u8) {
     /// RIPTIDE's (#752): the image at `path`, fetched, is that of `entity`, a
     /// crash dump's module.
     set_dump_image,
+    /// RIPTIDE's (#870): the function `call` is of is called on the thread
+    /// `entity` of the process `parent`.
+    call_function,
     /// RIPTIDE's: the engine's last, which lets go what was attached to
     /// and kills the rest.
     end,
@@ -256,6 +260,8 @@ pub const Msg = struct {
     /// the image is loaded there.
     gdb: []const u8 = "",
     load_offset: u64 = 0,
+    /// The sender's, who waits for it.
+    call: ?*call_.Call = null,
     /// A crash dump has all the process's memory.
     full_memory: bool = false,
     /// `stdin_path`: the file a launched program reads as its standard
