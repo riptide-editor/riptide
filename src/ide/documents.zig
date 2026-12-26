@@ -469,14 +469,22 @@ pub const Documents = struct {
     /// Whether `d`'s file holds the text `d` does; false where it cannot be
     /// read.
     pub fn sameOnDisk(self: *const Documents, io: Io, d: *const Document) bool {
-        var fresh = Load.read(self.gpa, io, d.path) catch return false;
-        defer fresh.deinit();
-        if (fresh.len() != d.buf.len()) return false;
-        const now = fresh.slice(self.gpa, .{ .max = fresh.len() }) catch return false;
+        const now = (self.textOnDisk(self.gpa, io, d) catch return false) orelse return false;
         defer self.gpa.free(now);
+        if (now.len != d.buf.len()) return false;
         const here = d.buf.slice(self.gpa, .{ .max = d.buf.len() }) catch return false;
         defer self.gpa.free(here);
         return std.mem.eql(u8, now, here);
+    }
+
+    /// The text `d`'s file has, in `gpa`; null where it cannot be read.
+    pub fn textOnDisk(self: *const Documents, gpa: Allocator, io: Io, d: *const Document) Allocator.Error!?[]u8 {
+        var fresh = Load.read(self.gpa, io, d.path) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return null,
+        };
+        defer fresh.deinit();
+        return try fresh.slice(gpa, .{ .max = fresh.len() });
     }
 
     /// Keeps `d`'s text over its file's as it is now, until the file changes

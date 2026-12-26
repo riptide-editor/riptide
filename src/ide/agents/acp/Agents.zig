@@ -41,6 +41,9 @@ pub const Tab = struct {
     texts: markdown.Cache,
     /// What its next prompt carries besides its text (#539).
     attachments: attachments.List,
+    /// What `UnsavedQuestion.textKey` makes of the files' texts here
+    /// the user lets an accepted edit replace, not asked about again.
+    replaceable: std.ArrayList(u64) = .empty,
 };
 
 gpa: Allocator,
@@ -67,6 +70,7 @@ pub fn deinit(self: *Agents) void {
         t.diffs.deinit();
         t.texts.deinit();
         t.attachments.deinit();
+        t.replaceable.deinit(self.gpa);
     }
     self.asking_sessions.end(self.gpa);
     self.tabs.deinit(self.gpa);
@@ -97,6 +101,7 @@ fn freeTab(self: *Agents, fr: ?*Frame, t: *Tab) void {
     t.texts.deinit();
     t.texts = .init(self.gpa);
     t.attachments.dropNotes();
+    t.replaceable.clearRetainingCapacity();
 }
 
 /// Forgets the agents, whose processes another interface has now (#787).
@@ -204,7 +209,7 @@ pub fn poll(self: *Agents, fr: *Frame, arena: Allocator) Allocator.Error!bool {
         if (fr.tree.tabFromId(t.tab)) |at| try again.remember(fr, at, c);
         // a permission asked is said where the tab may not be seen
         if (c.session.asked.items.len > before) fr.setStatus("An agent asks for permission in its Agent tab");
-        if (try files.answer(fr, self, c, arena)) changed = true;
+        if (try files.answer(fr, self, t, c, arena)) changed = true;
         if (try terminals.answer(fr, self, c, t.tab, arena)) changed = true;
         // last, as it may start the agent again
         if (try logins.poll(fr, self, c, t.tab, arena) != .none) changed = true;

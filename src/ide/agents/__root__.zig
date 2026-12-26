@@ -18,6 +18,7 @@ pub const Changes = @import("Changes.zig");
 pub const changes_view = @import("changes_view.zig");
 pub const control_tools = @import("control_tools.zig");
 pub const file_writes = @import("file_writes.zig");
+pub const UnsavedQuestion = @import("UnsavedQuestion.zig");
 pub const acp = @import("acp/__root__.zig");
 
 test {
@@ -31,5 +32,6 @@ test {
     _ = debug_tools;
     _ = control_tools;
     _ = Changes;
+    _ = @import("unsaved_lines.zig");
     _ = acp;
 }
