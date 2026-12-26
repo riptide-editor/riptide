@@ -72,6 +72,7 @@ const target = [_]Member{
     .{ .name = "address", .kind = .string },
     .{ .name = "remote_executable", .kind = .string },
     .{ .name = "gdb", .kind = .string },
+    .{ .name = "start", .kind = .string },
     .{ .name = "load_offset", .kind = .string },
     .{ .name = "enabled", .kind = .bool, .no_expand = true },
 };

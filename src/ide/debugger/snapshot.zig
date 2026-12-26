@@ -128,6 +128,7 @@ pub fn cfgsOf(a: Allocator, entries: Entries) Allocator.Error![]const Cfg {
             .{ "address", t.address },
             .{ "remote_executable", t.remote_executable },
             .{ "gdb", t.gdb },
+            .{ "start", t.start },
             .{ "load_offset", if (t.load_offset != 0) try a.print("0x{x}", .{t.load_offset}) else "" },
         }) });
     }

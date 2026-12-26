@@ -152,7 +152,7 @@ test "project debugging: a target's console and launch arguments, and the except
         \\target: { executable: "a.exe", console: new, debug_subprocesses: 1 }
         \\target: { executable: "b.exe", console: what }
         \\target: { executable: "c.exe" }
-        \\target: { executable: "kernel.elf", gdb: "127.0.0.1:1234", load_offset: 0x200000 }
+        \\target: { executable: "kernel.elf", gdb: "127.0.0.1:1234", load_offset: 0x200000, start: "vm -kernel \"a b.elf\" -S" }
         \\target: { executable: "d.exe", address: "127.0.0.1:7274" }
         \\win32_integer_division_by_zero: 1
         \\win32_access_violation: 0
@@ -187,6 +187,7 @@ test "project debugging: a target's console and launch arguments, and the except
     try testing.expectEqual(debugging.Console.none, b.targets.items[2].console);
     try testing.expect(b.targets.items[0].debug_subprocesses and !b.targets.items[1].debug_subprocesses and b.targets.items[2].debug_subprocesses);
     try testing.expectEqualStrings(":1234", b.targets.items[3].gdb);
+    try testing.expectEqualStrings("vm -kernel \"a b.elf\" -S", b.targets.items[3].start);
     try testing.expectEqual(0x200000, b.targets.items[3].load_offset);
     try testing.expectEqualStrings("127.0.0.1:7274", b.targets.items[4].address);
     try testing.expectEqualStrings("D:/d.exe", b.targets.items[4].remote_executable);

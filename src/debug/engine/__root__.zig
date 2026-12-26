@@ -61,6 +61,7 @@ test {
     _ = leaving;
     _ = step_targets;
     _ = @import("_test/remote.zig");
+    _ = @import("_test/remote_start.zig");
     _ = @import("_test/stub.zig");
     _ = @import("_test/engine.zig");
     _ = @import("_test/embedded.zig");

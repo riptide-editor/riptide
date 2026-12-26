@@ -244,7 +244,7 @@ test "engine remote: what cannot be connected to says why" {
     };
     for ([_]struct { []const u8, []const u8, []const u8 }{
         .{ "nowhere", elf, "is no address" },
-        .{ "192.0.2.7:1234", elf, "is not on this machine" },
+        .{ "192.0.2.7:1234", elf, "is on another machine, which the user has not allowed" },
         .{ closed, elf, "nothing listens at" },
         .{ closed, harness.c_program.exe, "is no ELF image" },
         .{ closed, "no/such.elf", "could not be read" },

@@ -7,6 +7,7 @@ const rstd = @import("rstd");
 const types = @import("../types.zig");
 const Access = @import("../Access.zig");
 const Conn = @import("Conn.zig");
+const Start = @import("Start.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -24,6 +25,8 @@ gpa: Allocator,
 io: Io,
 access: Access,
 conn: ?*Conn = null,
+/// The command that started its server, if one did; the control thread's.
+start: ?Start = null,
 /// The connections made so far.
 count: u32 = 0,
 halt_asked: std.atomic.Value(bool) = .init(false),
@@ -34,6 +37,13 @@ pub fn init(gpa: Allocator, io: Io) Remote {
 
 pub fn deinit(r: *Remote) void {
     if (r.conn) |c| c.close();
+    r.endStart();
+}
+
+/// The command ends with what it started.
+fn endStart(r: *Remote) void {
+    if (r.start) |s| s.end();
+    r.start = null;
 }
 
 pub fn accessBegin(r: *Remote) void {
@@ -51,14 +61,20 @@ pub fn has(r: *const Remote) bool {
 }
 
 /// The process of a new connection; null where there is none, `why` saying
-/// what for, in `arena`.
+/// what for, in `arena`. `p.start` is its own from then on.
 pub fn connect(r: *Remote, arena: Allocator, p: Params, why: *[]const u8) Allocator.Error!?Handle {
     if (r.conn != null) {
         why.* = "another gdb target is debugged";
+        if (p.start) |s| s.end();
         return null;
     }
     r.count += 1;
-    const c = try Conn.open(r.gpa, r.io, arena, r.count, p, why) orelse return null;
+    r.start = p.start;
+    errdefer r.endStart();
+    const c = try Conn.open(r.gpa, r.io, arena, r.count, p, why) orelse {
+        r.endStart();
+        return null;
+    };
     r.access.lock.lockUncancelable(r.io);
     defer r.access.lock.unlock(r.io);
     r.conn = c;
@@ -80,6 +96,8 @@ pub fn kill(r: *Remote, process: Handle) bool {
 pub fn detach(r: *Remote, process: Handle) bool {
     const c = r.of(process) orelse return false;
     c.detach();
+    if (r.start) |s| s.letGo();
+    r.start = null;
     return true;
 }
 
@@ -92,6 +110,7 @@ pub fn run(r: *Remote, arena: Allocator, ctrls: demon.RunCtrls) Allocator.Error!
         defer r.access.lock.unlock(r.io);
         r.conn = null;
         c.close();
+        r.endStart();
     }
     return evs;
 }
@@ -102,6 +121,11 @@ pub fn halt(r: *Remote) bool {
     if (!r.access.isTaken()) return false;
     r.halt_asked.store(true, .release);
     return true;
+}
+
+/// Whether a halt was asked for, which is then answered.
+pub fn takeHalt(r: *Remote) bool {
+    return r.halt_asked.swap(false, .acq_rel);
 }
 
 pub fn read(r: *Remote, process: Handle, vaddr: u64, dst: []u8) u64 {
