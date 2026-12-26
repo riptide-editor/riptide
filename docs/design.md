@@ -1482,7 +1482,9 @@ The steps, each landing by itself:
 1. An empty keeper, tried against Defender from the excluded build folder: done.
 2. The terminals, behind the user setting `keep_running`, off until the whole works: done, for terminals on rstd's console server (`terminal_host: server`, the default). Those of the other hosts end with the window.
 3. Builds, runs and agents of the Agent tabs: done; so are the agents in terminals, with their way back to the window.
-4. The list of what is kept: not begun. Until then a keeper is seen in the Task Manager, and what it has in the tabs of the project's next window.
+4. The list of what is kept: done, in the Sessions view (`src/ide/going_rows.zig`): each project's keeper with its process ID and version, what it has, and a button that ends each or all, after a question. The window asks each keeper that has a file in the sessions' folder, on a connection of its own (`src/gui/keeper/all.zig`), whether the setting is on or not.
+
+What is left is the setting's default, which is emanspeaks's, after a trial of a signed build outside the excluded folder.
 
 ## Dependencies and licenses
 

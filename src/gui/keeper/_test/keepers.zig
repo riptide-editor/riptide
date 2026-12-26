@@ -143,20 +143,20 @@ test "keepers: after a window that crashed all is there, and one window at a tim
     first.deinit();
 
     // any window can ask what there is, and end it
-    const c = try Client.open(gpa, io, f.session, try place.connect(gpa, io, f.path), "9.9.9");
+    const c = try Client.open(gpa, io, f.session, try place.connect(gpa, io, f.path), "9.9.9", Client.patience_ms);
     defer c.close();
     try testing.expectEqualStrings("1.2.3", c.version);
-    var listed = try c.list(arena);
+    var listed = try c.list(arena) orelse return error.TestUnexpectedResult;
     for (0..500) |_| {
         if (listed.len == 1) break;
         try io.sleep(.fromMilliseconds(5), .awake);
-        listed = try c.list(arena);
+        listed = try c.list(arena) orelse return error.TestUnexpectedResult;
     }
     try testing.expectEqual(1, listed.len);
     try testing.expectEqualStrings("a profile", listed[0].title);
     try testing.expectEqualStrings("terminal", listed[0].kind);
-    try c.end(0);
-    try testing.expectEqual(0, (try c.list(arena)).len);
+    try testing.expect(try c.end(0));
+    try testing.expectEqual(0, (try c.list(arena) orelse return error.TestUnexpectedResult).len);
 }
 
 test "keepers: a flood does not wait for a window, whose screen is right at its end" {
@@ -193,4 +193,41 @@ test "keepers: a keeper that is gone is no keeper, and its file goes" {
     var kept: Keeping.Has = .{};
     try testing.expectEqual(.none, try k.keeping().use(arena_state.allocator(), f.session, "", &kept));
     try testing.expect(!f.there());
+}
+
+test "keepers: any window finds what is kept in any project, and ends it" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try f.start();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const folder = std.Io.Dir.path.dirname(f.path) orelse return error.TestUnexpectedResult;
+    // one that was killed is passed over, and its file goes
+    const dead = try std.Io.Dir.path.join(arena, &.{ folder, "dead" ++ place.ending });
+    try place.write(gpa, io, dead, .{ .pipe = "riptide-keep-none", .pid = 4, .version = "1", .folder = "" });
+    var k = f.keepers();
+    defer k.deinit();
+    var kept: Keeping.Has = .{};
+    _ = try k.keeping().use(arena, f.session, "C:\\project", &kept);
+    var t: Shown = undefined;
+    try t.open(&k, 1, "cmd.exe /d /q /k prompt READY$G");
+    defer t.close();
+    try t.waitFor("READY>");
+
+    var other = f.keepers();
+    defer other.deinit();
+    const list = try other.keeping().everything(arena, folder);
+    try testing.expectEqual(1, list.len);
+    try testing.expect(list[0].answers);
+    try testing.expectEqualStrings("C:\\project", list[0].root);
+    try testing.expectEqualStrings(std.Io.Dir.path.basename(f.path), list[0].file);
+    try testing.expectEqual(1, list[0].items.len);
+    try testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(io, dead, .{}));
+    // one that a window shows ends there
+    try testing.expect(try other.keeping().end(folder, list[0].file, list[0].items[0].number));
+    _ = try t.waitForEnd();
+    // one that is gone needs no end
+    try testing.expect(try other.keeping().end(folder, "none" ++ place.ending, 0));
 }
