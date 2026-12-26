@@ -251,16 +251,24 @@ fn start(ctx: ?*anyopaque, gpa: Allocator, name: []const u8, token: []const u8, 
 }
 
 fn open(ctx: ?*anyopaque, gpa: Allocator, name: []const u8, token: []const u8, wake: ?Wake) Endpoint.StartError!Endpoint {
-    _ = name;
     const base: *const Base = @ptrCast(@alignCast(ctx orelse return error.CannotStart));
     if (token.len != 32) return error.CannotStart;
-    var server = listen(base.io) orelse return error.CannotStart;
+    var server = listenAt(base.io, name) orelse listen(base.io) orelse return error.CannotStart;
     errdefer server.deinit(base.io);
     const self = try gpa.create(Socket);
     errdefer gpa.destroy(self);
     self.* = .{ .gpa = gpa, .io = base.io, .server = server, .token = token[0..32].*, .wake = wake };
     self.acceptor = base.io.concurrent(Socket.acceptAll, .{self}) catch return error.CannotStart;
     return .{ .ctx = self, .vtable = &vtable, .port = self.server.socket.address.getPort() };
+}
+
+/// A server on the port that `name` asks for, if it is one of ours and free.
+fn listenAt(io: Io, name: []const u8) ?net.Server {
+    const text = std.mem.cutPrefix(u8, name, Endpoint.port_start) orelse return null;
+    const port = std.fmt.parseInt(u16, text, 10) catch return null;
+    if (port < first_port or port >= end_port) return null;
+    const address: net.IpAddress = .{ .ip4 = .loopback(port) };
+    return address.listen(io, .{}) catch null;
 }
 
 /// A server on the loopback at a random port in `first_port..end_port`;

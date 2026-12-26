@@ -1454,7 +1454,8 @@ Each message is its length (4 bytes), its kind (1), the number of what it is abo
 3. A program that is started by its profile and is no shell, as an agent, stays as long as it runs.
 4. **The next window** connects before it draws its first terminal. What is kept goes to the tab it was in, by the tab's number; what has no tab any more gets a new one, so that nothing runs unseen. A tab whose shell was ended gets a new one in the folder the old one last named (`OSC 7`), else the one it was started in (`cmd` names none), with the old text above it.
 5. **Builds, runs of the program and agents** of the Agent tabs go on in the same way, and the commands an agent has running in terminals with it. Runs of the tests end with the window, as their results come from several programs the window talks with.
-6. **A program that ended meanwhile** has its last screen, and its tab says that it ended. The keeper has it until a window has seen it.
+6. **An agent's way back to the window** (["Coding agents"](#coding-agents)) is found again. The next window opens the pipe of the same name and token, and Claude Code's server on the same port where that is free; each keeper has them in the environment of what it started. The relay `riptide mcp` lasts as long as its agent (`src/ide/agents/Relay.zig`): while no window is there it answers each request with an error that says so, and it gives the next one the handshake again, once it has checked that the pipe's other end is the same program.
+7. **A program that ended meanwhile** has its last screen, and its tab says that it ended. The keeper has it until a window has seen it.
 
 #### Crashes
 
@@ -1479,8 +1480,8 @@ The keeper's client is the window's (["Where the lines run in RIPTIDE"](#where-t
 The steps, each landing by itself:
 
 1. An empty keeper, tried against Defender from the excluded build folder: done.
-2. The terminals, behind the user setting `keep_running`, off until the whole works: done, for terminals on rstd's console server (`terminal_host: server`, the default). Those of the other hosts, and the agents', end with the window.
-3. Builds, runs and agents of the Agent tabs: done.
+2. The terminals, behind the user setting `keep_running`, off until the whole works: done, for terminals on rstd's console server (`terminal_host: server`, the default). Those of the other hosts end with the window.
+3. Builds, runs and agents of the Agent tabs: done; so are the agents in terminals, with their way back to the window.
 4. The list of what is kept: not begun. Until then a keeper is seen in the Task Manager, and what it has in the tabs of the project's next window.
 
 ## Dependencies and licenses
