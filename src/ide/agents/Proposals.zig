@@ -49,6 +49,26 @@ pub const Proposal = struct {
         return diff.apply(arena, self.before, self.after, context, take);
     }
 
+    /// Its lines and hunks made of `before`, copied, against `after`, no hunk decided.
+    fn compare(self: *Proposal, before: []const u8) Allocator.Error!void {
+        const a = self.arena.allocator();
+        self.before = try a.dupe(u8, before);
+        self.lines = try project.git.diff.parse(a, try diff.unified(a, self.before, self.after, context));
+        var n: usize = 0;
+        for (self.lines) |l| n += @intFromBool(l.kind == .hunk);
+        self.hunks = try a.alloc(Choice, n);
+        @memset(self.hunks, .open);
+    }
+
+    /// Opens the hunks accepted again; all of them, compared anew, where the
+    /// file's text is not what it was but `now`.
+    pub fn reopen(self: *Proposal, now: []const u8) Allocator.Error!void {
+        if (!std.mem.eql(u8, self.before, now)) return self.compare(now);
+        for (self.hunks) |*h| if (h.* == .accepted) {
+            h.* = .open;
+        };
+    }
+
     /// Whether every hunk was accepted or rejected.
     pub fn decided(self: *const Proposal) bool {
         for (self.hunks) |h| if (h == .open) return false;
@@ -89,13 +109,8 @@ pub fn add(self: *Proposals, name: []const u8, serial: u64, path: []const u8, be
     const a = p.arena.allocator();
     p.name = try a.dupe(u8, name);
     p.path = try a.dupe(u8, path);
-    p.before = try a.dupe(u8, before);
     p.after = try a.dupe(u8, after);
-    p.lines = try project.git.diff.parse(a, try diff.unified(a, before, after, context));
-    var n: usize = 0;
-    for (p.lines) |l| n += @intFromBool(l.kind == .hunk);
-    p.hunks = try a.alloc(Choice, n);
-    @memset(p.hunks, .open);
+    try p.compare(before);
     try self.list.append(self.gpa, p);
     return p;
 }

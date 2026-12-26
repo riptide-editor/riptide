@@ -9,7 +9,8 @@
 //! file it asks about (#467), the Agent Changes view's before it puts a
 //! file back (#458), the shield's before a project is trusted or no longer
 //! is (#588), the Sessions view's before one with texts not saved is
-//! deleted (#896), and the window's before it closes with live processes
+//! deleted (#896), that of an agent's edit which would replace lines not
+//! saved (#934), and the window's before it closes with live processes
 //! (#611).
 //!
 //! After the popup of `rd_window_frame` and its accept and cancel commands
@@ -19,6 +20,7 @@
 
 const std = @import("std");
 const Design = @import("../designer/Design.zig");
+const UnsavedQuestion = @import("agents/UnsavedQuestion.zig");
 const agent_changes_view = @import("agents/changes_view.zig");
 const design_commands = @import("design_commands.zig");
 const disk_changes = @import("disk_changes.zig");
@@ -53,7 +55,7 @@ pub fn asking(fr: *const Frame) ?*Design {
 
 /// Whether a question is asked.
 pub fn open(fr: *const Frame) bool {
-    return fr.exit_question.asked != null or asking(fr) != null or fr.git_writes.asking != null or fr.link_asked != null or fr.disk_asked != null or fr.trust.asked != null or fr.sessions.asked != null or fr.agent_changes.asking != null or fr.mcp.asked() != null or fr.claude_ide.core.asked() != null or fr.acp.asked() != null;
+    return fr.exit_question.asked != null or asking(fr) != null or fr.git_writes.asking != null or fr.link_asked != null or fr.disk_asked != null or fr.trust.asked != null or fr.sessions.asked != null or fr.agent_changes.asking != null or fr.unsaved_question.asked != null or fr.mcp.asked() != null or fr.claude_ide.core.asked() != null or fr.acp.asked() != null;
 }
 
 /// Asks the window's question before it closes (`exit_question.zig`), if
@@ -61,7 +63,8 @@ pub fn open(fr: *const Frame) bool {
 /// view's, else a text tab's (`linked_undo.zig`, then `disk_changes.zig`),
 /// else the shield's (`trust.zig`), else the Sessions view's
 /// (`sessions_view.zig`), else the Agent Changes view's
-/// (`agents/changes_view.zig`), else an
+/// (`agents/changes_view.zig`), else that of an agent's edit over lines
+/// not saved (`agents/UnsavedQuestion.zig`), else an
 /// agent's call's (`agents/Question.zig`), over `window`, first in the
 /// frame so that it takes the events first; an answer given goes to the
 /// form, to git, to the files or to the call.
@@ -74,6 +77,7 @@ pub fn build(fr: *Frame, s: *State, window: Bounds) core.Error!void {
             if (fr.trust.asked != null) return trust.build(fr, s, window);
             if (fr.sessions.asked != null) return sessions_view.buildQuestion(fr, s, window);
             if (fr.agent_changes.asking != null) return agent_changes_view.buildQuestion(fr, s, window);
+            if (fr.unsaved_question.asked != null) return UnsavedQuestion.build(fr, s, window);
             if (fr.acp.asked()) |q| {
                 const answer = try askMore(fr, s, q.title, q.detail, q.more, window) orelse return;
                 return fr.acp.answerAsked(switch (answer) {

@@ -62,6 +62,69 @@ fn send(f: *Fixture, a: Allocator, text: []const u8) !void {
     try f.key(.@"return", 0);
 }
 
+fn wrote(c: *Connection) bool {
+    return ready(c) or c.files.items.len != 0 and c.session.asked.items.len == 0;
+}
+
+test "ide agents acp hunks: an edit over lines not saved is asked about, whole and by its last hunk" {
+    const io = testing.io;
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    try tmp.dir.writeFile(io, .{ .sub_path = "a.txt", .data = lines });
+    const root = try Io.Dir.cwd().realPathFileAlloc(io, try a.print(".zig-cache/tmp/{s}", .{tmp.sub_path}), a);
+    const file = try Io.Dir.path.join(a, &.{ root, "a.txt" });
+    const cwd = try std.process.currentPathAlloc(io, a);
+    const exe = try Io.Dir.path.resolveAlloc(a, &.{ cwd, build_options.fake_acp_exe });
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    f.h.size = .{ .x = 1000, .y = 900 };
+    f.frame.io = io;
+    try f.frame.acp.profiles.own.append(testing.allocator, .{ .name = try testing.allocator.dupe(u8, "Fake"), .command = try testing.allocator.dupe(u8, exe) });
+    try f.frame.queue.push("open_project", .{ .string = root });
+    try f.step();
+    try f.frame.openFile(file);
+    try f.step();
+    const Edit = @import("rstd").text.Replacement;
+    const apply = @import("../../../file_edits.zig").apply;
+    var before = [_]Edit{.{ .range = .{ .min = 0, .max = 0 }, .text = "x" }};
+    try testing.expect(try apply(f.frame.documents.find(file).?, &before));
+    try f.frame.queue.push("new_agent_session", .{});
+    var c = try until(&f, ready);
+
+    // the user types before the agent reads the file, and after
+    try testing.expect(try c.prompt(try a.print("both {s}", .{file})));
+    c = try until(&f, asking);
+    const doc = f.frame.documents.find(file).?;
+    var edit = [_]Edit{.{ .range = .{ .min = 3, .max = 4 }, .text = "two" }};
+    try testing.expect(try apply(doc, &edit));
+    const mine = "x1\ntwo\n3\n4\n5\n6\n7\n8\n9\n10\n";
+    try click(&f, a, "agent_accept");
+    try testing.expect(f.frame.unsaved_question.asked != null and asking(c));
+    try f.step();
+    try f.popupKey(.esc);
+    try testing.expect(f.frame.unsaved_question.asked == null and asking(c));
+    try testing.expectEqualStrings(mine, try doc.buf.slice(a, .{ .max = doc.buf.len() }));
+
+    // one hunk is no whole edit yet; the last one is
+    try click(&f, a, "agent_hunk_accept");
+    try testing.expect(f.frame.unsaved_question.asked == null);
+    try click(&f, a, "agent_hunk_accept");
+    try testing.expect(f.frame.unsaved_question.asked != null and asking(c));
+    try f.step();
+    try f.click(.left, "###popup_yes");
+    // and its write is not asked about again
+    _ = try until(&f, wrote);
+    try f.step();
+    try testing.expect(f.frame.acp.asked() == null);
+    c = try until(&f, ready);
+    try testing.expectEqualStrings(added ++ "x" ++ lines ++ added, try Io.Dir.cwd().readFileAlloc(io, file, a, .limited(1 << 20)));
+    try testing.expect(!doc.buf.isModified());
+}
+
 test "ide agents acp hunks: decided one by one, the kept ones told, the smaller edit made" {
     const io = testing.io;
     var tmp = testing.tmpDir(.{});

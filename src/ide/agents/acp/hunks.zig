@@ -34,6 +34,43 @@ fn allows(asked: *const Session.Asked) ?types.PermissionOption {
     return rows.firstOf(asked.options, &.{ .allow_once, .allow_always });
 }
 
+/// Whether `option` of the request about the tool call `tool` allows it.
+pub fn isAllow(c: *const Connection, tool: []const u8, option: []const u8) bool {
+    const asked = c.session.askedAbout(tool) orelse return false;
+    for (asked.options) |o| {
+        if (std.mem.eql(u8, o.id, option)) return o.kind == .allow_once or o.kind == .allow_always;
+    }
+    return false;
+}
+
+/// Whether accepting `hunk` of the tool call `tool`, or the hunks not
+/// decided yet, allows the call: every other hunk is accepted.
+pub fn allowsAfter(t: *Agents.Tab, c: *Connection, tool: []const u8, hunk: ?Hunk) Allocator.Error!bool {
+    const asked = c.session.askedAbout(tool) orelse return false;
+    const call = c.session.tool(tool) orelse return false;
+    if (allows(asked) == null) return false;
+    for (call.content, 0..) |x, i| {
+        if (x != .diff) continue;
+        for (try t.diffs.choices(tool, i, x.diff, asked.id), 0..) |h, k| {
+            const now = if (hunk) |one| one.content == i and one.index == k else h == .open;
+            if (!now and h != .accepted) return false;
+        }
+    }
+    return true;
+}
+
+/// Opens the hunks accepted of the tool call `tool` again.
+pub fn reopen(t: *Agents.Tab, c: *Connection, tool: []const u8) Allocator.Error!void {
+    const asked = c.session.askedAbout(tool) orelse return;
+    const call = c.session.tool(tool) orelse return;
+    for (call.content, 0..) |x, i| {
+        if (x != .diff) continue;
+        for (try t.diffs.choices(tool, i, x.diff, asked.id)) |*h| if (h.* == .accepted) {
+            h.* = .open;
+        };
+    }
+}
+
 /// Decides `hunk` of the tool call `tool`, or without one the whole call:
 /// its hunks not decided yet accepted, or all of them rejected. Answers the
 /// agent once none is left; whether it is to be told of hunks kept.
