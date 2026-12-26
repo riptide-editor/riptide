@@ -224,8 +224,9 @@ pub const MsgKind = enum(u8) {
 /// `D_RunFlags`.
 pub const RunFlags = packed struct(u32) {
     stop_on_entry_point: bool = false,
-    /// RIPTIDE's (#864): the program is given the exception it is stopped at.
-    give_exception: bool = false,
+    /// RIPTIDE's (#864, #878): the exception stopped at goes the way Run
+    /// would not send it (`exception_codes.gives`).
+    opposite_exception: bool = false,
     _: u30 = 0,
 };
 
@@ -383,6 +384,8 @@ pub const Event = struct {
     tls_offset: u64 = 0,
     timestamp: u64 = 0,
     exception_code: u32 = 0,
+    /// The program had the exception it stopped at and did not handle it.
+    exception_repeated: bool = false,
     rgba: u32 = 0,
     bp_flags: BreakpointFlags = .{},
     /// The breakpoint it stopped at is on a module, which `string` names.

@@ -42,7 +42,7 @@ pub const Cmd = enum {
     halt,
     @"continue",
     /// `continue`, the program given the exception it is stopped at (#864).
-    continue_with_exception,
+    continue_exception_opposite,
     soft_halt_refresh,
     step_into,
     step_over,
@@ -310,9 +310,9 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
                 run.flags.stop_on_entry_point = cmd == .launch_and_step_into;
             },
             .kill_all => try self.msgs.append(self.gpa, .{ .kind = .kill_all, .exit_code = 1, .msg_id = self.newId() }),
-            .@"continue", .continue_with_exception => {
+            .@"continue", .continue_exception_opposite => {
                 need_run = self.live() != 0;
-                run.flags.give_exception = cmd == .continue_with_exception;
+                run.flags.opposite_exception = cmd == .continue_exception_opposite;
                 if (!need_run and self.dumps != 0) {
                     self.user_error = "Cannot run with only dump file threads.";
                     self.endRunTo();

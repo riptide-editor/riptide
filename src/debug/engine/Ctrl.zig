@@ -72,8 +72,9 @@ images: ImageFetcher,
 exception: ?write_dump.Exception = null,
 /// The thread whose last call still waits in Windows.
 waiting: ?call.Waiting = null,
-/// The next demon run gives the program that exception.
-give_exception: bool = false,
+/// Whether the next demon run gives the program that exception; null at
+/// no exception, and where nothing says.
+exception_goes: ?bool = null,
 thread: std.Thread = undefined,
 modules: module_info.Cache,
 reg_cache: regs.Cache,

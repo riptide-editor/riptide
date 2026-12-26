@@ -72,6 +72,27 @@ pub const kinds = [_]Kind{
     .{ .name = "gnu_cpp_exception", .code = gnu_throw, .default = false, .display = "C++ Exception (GCC or Clang)" },
 };
 
+/// The codes meant for a debugger (#878): raised to tell it something,
+/// or, for an invalid handle, by Windows only while one is there.
+const for_debuggers = [_]u32{
+    0x40080201, // WinRT Originate Error
+    0x40080202, // WinRT Transform Error
+    0xc0000008, // Invalid Handle Specified
+    0xc0000420, // Assertion Failed
+    0xe073616e, // Sanitizer Error Detected
+    0xe0736171, // Sanitizer Raw Access Violation
+    0x0000087a, // DirectX Debug Layer
+};
+
+/// Whether a run gives the program the exception of `code` it is stopped
+/// at: Run (`opposite` false) those that programs handle, and keeps from it
+/// those meant for a debugger; the other command the reverse. A C++
+/// exception is always given.
+pub fn gives(code: u32, opposite: bool) bool {
+    if (isThrow(code)) return true;
+    return (std.mem.findScalar(u32, &for_debuggers, code) == null) != opposite;
+}
+
 /// A bit for each kind, by its index in `kinds`.
 pub const Filters = std.bit_set.Integer(kinds.len);
 
