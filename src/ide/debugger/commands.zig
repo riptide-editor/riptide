@@ -533,7 +533,7 @@ pub fn stopWhy(arena: Allocator, ev: ?engine.Event) Allocator.Error![]const u8 {
         .interrupted_by_halt => "Halted",
         .interrupted_by_bug_check => e.string,
         .@"error" => "Stopped by an error",
-        .null, .finished => "Stopped",
+        .null, .finished, .wrong_secret => "Stopped",
     };
 }
 

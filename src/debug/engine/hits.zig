@@ -12,7 +12,6 @@
 const std = @import("std");
 const rstd = @import("rstd");
 const eval_scope = @import("eval_scope.zig");
-const output_pipe = @import("output_pipe.zig");
 const paths = @import("paths.zig");
 const resolve = @import("resolve.zig");
 const types = @import("types.zig");
@@ -141,7 +140,7 @@ const Taking = struct {
         }
         if (why.len == 0 and bp.log_message.len != 0) {
             const s = try x.begun();
-            output_pipe.settle(c);
+            c.launcher.output.settle();
             try c.pushEvents(&.{.{ .kind = .output, .msg_id = x.m.msg_id, .string = try s.message(x.arena, bp.log_message) }});
             hit.filtered = true;
             return;
