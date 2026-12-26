@@ -13,8 +13,8 @@ const gpa = testing.allocator;
 const io = testing.io;
 const Shown = Fixture.Shown;
 
-/// Runs a program that waits for a key, says which it was, and waits for a line.
-const asks = "cmd.exe /d /v:on /c echo %RIPTIDE_KEEPER_TEST% %OF_THE_TAB%& choice /n /m first?& echo got-!errorlevel!& set /p y=second?";
+/// Runs a program that waits for a key, says which it was, waits for a line, and ends with a code of its own.
+const asks = "cmd.exe /d /v:on /c echo %RIPTIDE_KEEPER_TEST% %OF_THE_TAB%& choice /n /m first?& echo got-!errorlevel!& set /p y=second?& exit 3";
 
 test "keepers: a terminal goes on without its window, and the next shows it" {
     var f: Fixture = undefined;
@@ -58,7 +58,7 @@ test "keepers: a terminal goes on without its window, and the next shows it" {
         try t.pty.write("y");
         try t.waitFor("got-1");
         try t.pty.write("\r");
-        try testing.expectEqual(0, try t.waitForEnd());
+        try testing.expectEqual(3, try t.waitForEnd());
         // its end was seen
         try testing.expectEqualSlices(u64, &.{}, try k.keeping().staying(arena));
         k.keeping().leave(&.{9});
