@@ -16,6 +16,7 @@ const dap_group = @import("dap_group.zig");
 const frames = @import("frames.zig");
 const RichHover = @import("RichHover.zig");
 const place_mod = @import("place.zig");
+const ConnectQuestion = @import("connect_question.zig").ConnectQuestion;
 const selection = @import("selection.zig");
 const stepping = @import("stepping.zig");
 pub const CrashRequest = @import("crash_attach.zig").Request;
@@ -161,6 +162,8 @@ launch_after_build: bool = false,
 launch_into: bool = false,
 /// The next launch is of this target alone, enabled or not.
 launch_only: ?usize = null,
+/// Asked before a launch connects to another machine (#919).
+connect_question: ConnectQuestion,
 /// `ctrl_last_run_kind` and `ctrl_last_run_traps`, for a refresh.
 last_run_kind: RunKind = .run,
 last_run_traps: std.ArrayList(dbg_engine.Trap) = .empty,
@@ -195,13 +198,14 @@ entities: []const snapshot.Entity = &.{},
 dap: dap_group.Link,
 
 pub fn init(gpa: Allocator) Debugger {
-    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .stubs = .init(gpa), .dap = .init(gpa) };
+    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .stubs = .init(gpa), .dap = .init(gpa), .connect_question = .init(gpa) };
 }
 
 pub fn deinit(self: *Debugger) void {
     self.endSearch();
     // what the evaluator holds of the engine's caches goes first
     self.tables.deinit();
+    self.connect_question.deinit();
     self.calls.deinit();
     if (self.engine) |*e| e.stop();
     self.dap.deinit();
@@ -310,6 +314,7 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
                 self.launch_error.clearRetainingCapacity();
                 var launched = false;
                 const list = launchable(in.targets);
+                if (try self.connect_question.asksFirst(cmd, list, self.launch_only)) continue;
                 const any_enabled = for (list) |t| {
                     if (t.enabled) break true;
                 } else false;
@@ -414,8 +419,8 @@ pub fn newId(self: *Debugger) dbg_engine.MsgId {
 /// The launch message of a target: its program and arguments, split at
 /// spaces outside quotes as the reference splits them, in its working
 /// folder, else `folder`; with the console the target asks for. One with a
-/// gdb server is connected to there, one with an address started there
-/// through its stub, with that machine's paths.
+/// gdb server is connected to there, after its `start` command; one with
+/// an address is started there through its stub, with that machine's paths.
 fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Allocator.Error!Msg {
     var argv: std.ArrayList([]const u8) = .empty;
     const exe = std.mem.trim(u8, t.executable, " \t");
@@ -425,6 +430,7 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
     const entry = std.mem.trim(u8, t.entry_point, " \t");
     const entries: []const []const u8 = if (entry.len == 0) &.{} else try a.dupe([]const u8, &.{try a.dupe(u8, entry)});
     const server = std.mem.trim(u8, t.gdb, " \t");
+    const run_in = if (wd.len != 0) try project.debugging.absolute(a, folder, wd) else try a.dupe(u8, folder);
     if (server.len != 0) return .{
         .kind = .connect,
         .msg_id = self.newId(),
@@ -432,6 +438,13 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
         .entry_points = entries,
         .gdb = try a.dupe(u8, server),
         .load_offset = t.load_offset,
+        .elsewhere = self.connect_question.has(server),
+        .start = try startCommand(a, folder, t.start),
+        .path = run_in,
+        .no_window = t.console != .new,
+        .new_console = t.console == .new,
+        .capture_output = t.console == .output,
+        .job = if (self.engine) |e| e.launch_job else null,
     };
     const address = std.mem.trim(u8, t.address, " \t");
     if (address.len != 0) {
@@ -456,7 +469,6 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
             .local_image = try a.dupe(u8, image),
         };
     }
-    const run_in = if (wd.len != 0) try project.debugging.absolute(a, folder, wd) else try a.dupe(u8, folder);
     const stdin = std.mem.trim(u8, t.stdin_path, " \t");
     return .{
         .kind = .launch,
@@ -473,6 +485,20 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
         .capture_output = t.console == .output,
         .job = if (self.engine) |e| e.launch_job else null,
     };
+}
+
+/// The command `text`, its program quoted, and made absolute where it is
+/// given with a folder; one without is looked for on the path.
+fn startCommand(a: Allocator, folder: []const u8, text: []const u8) Allocator.Error![]const u8 {
+    const t = std.mem.trim(u8, text, " \t");
+    if (t.len == 0) return "";
+    const quoted = t[0] == '"';
+    const end = (if (quoted) std.mem.findScalarPos(u8, t, 1, '"') else std.mem.findAny(u8, t, " \t")) orelse t.len;
+    const program = t[@intFromBool(quoted)..end];
+    const path = if (std.mem.findAny(u8, program, "/\\") != null) try project.debugging.absolute(a, folder, program) else program;
+    const own = try a.dupe(u8, path);
+    std.mem.replaceScalar(u8, own, '/', '\\');
+    return a.print("\"{s}\"{s}", .{ own, t[@min(end + @intFromBool(quoted), t.len)..] });
 }
 
 fn environment(a: Allocator, list: []const []const u8) Allocator.Error![]const []const u8 {

@@ -299,6 +299,11 @@ pub const Msg = struct {
     /// the image is loaded there.
     gdb: []const u8 = "",
     load_offset: u64 = 0,
+    /// The command run in the folder `path` before the connection, as
+    /// `CreateProcessW` takes it, and whether the user allowed `gdb` to be
+    /// another machine's (#919).
+    start: []const u8 = "",
+    elsewhere: bool = false,
     /// Where the stub is that a launch or an attach goes to, `HOST:PORT`,
     /// its secret, and the program's image on this machine (#766).
     stub: []const u8 = "",
@@ -320,6 +325,7 @@ pub const Msg = struct {
         r.path = try arena.dupe(u8, m.path);
         r.stdin_path = try arena.dupe(u8, m.stdin_path);
         r.gdb = try arena.dupe(u8, m.gdb);
+        r.start = try arena.dupe(u8, m.start);
         r.stub = try arena.dupe(u8, m.stub);
         r.local_image = try arena.dupe(u8, m.local_image);
         r.cmd_line = try cloneStrings(arena, m.cmd_line);
