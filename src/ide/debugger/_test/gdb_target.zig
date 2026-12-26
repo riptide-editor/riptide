@@ -1,5 +1,6 @@
 //! A project's target behind a gdb server (#820), here the guest of the
-//! engine's tests: run into a breakpoint, stepped, and ended.
+//! engine's tests: run into a breakpoint, stepped, and ended, with the
+//! command its `start` gives (#919).
 
 const std = @import("std");
 const build_options = @import("build_options");
@@ -10,6 +11,7 @@ const frame_test = @import("../../_test/frame.zig");
 const Engine = @import("../Engine.zig");
 const Settings = @import("../../../project/Settings.zig");
 const Guest = @import("../../../debug/engine/_test/guest.zig").Guest;
+const remote_start = @import("../../../debug/engine/_test/remote_start.zig");
 const markedLine = @import("../../../debug/engine/_test/harness.zig").markedLine;
 
 const testing = std.testing;
@@ -29,7 +31,9 @@ fn over(f: *Fixture) bool {
     return !f.frame.debugger.active() and !f.frame.debugger.running;
 }
 
-fn refused(f: *Fixture) bool {
+/// Halts what waits for a server until it says so.
+fn halted(f: *Fixture) bool {
+    if (f.frame.debugger.running) if (f.frame.debugger.engine) |e| e.ctrl.halt();
     return over(f) and std.mem.startsWith(u8, f.frame.status, "There was an error connecting to");
 }
 
@@ -47,6 +51,7 @@ test "ide debugger: a target behind a gdb server is run, stepped and ended" {
     defer dog.end();
     var woke: Io.Event = .unset;
 
+    const waiter_exe = try Io.Dir.cwd().realPathFileAlloc(io, build_options.waiter_exe, a);
     const guest = try Guest.start(testing.allocator, io, build_options.guest_elf, 0, 0);
     var ended = false;
     var f: Fixture = undefined;
@@ -63,18 +68,20 @@ test "ide debugger: a target behind a gdb server is run, stepped and ended" {
     });
     const exe = try Io.Dir.cwd().realPathFileAlloc(io, build_options.guest_elf, a);
     const src = try Io.Dir.cwd().realPathFileAlloc(io, build_options.guest_src, a);
-    for ([_][]u8{ exe, src }) |p| std.mem.replaceScalar(u8, p, '\\', '/');
+    for ([_][]u8{ exe, src, waiter_exe }) |p| std.mem.replaceScalar(u8, p, '\\', '/');
     const line = try markedLine(build_options.guest_src, "add_sum");
     try tmp.dir.writeFile(io, .{ .sub_path = Settings.file_name, .data = try a.print(
-        \\target: {{ executable: "{s}", gdb: "{s}", enabled: 1 }}
+        \\target: {{ executable: "{s}", gdb: "{s}", start: "\"{s}\"", enabled: 1 }}
         \\breakpoint: {{ source_location: "{s}:{d}:1" }}
         \\
-    , .{ exe, guest.where(), src, line }) });
+    , .{ exe, guest.where(), waiter_exe, src, line }) });
     try f.frame.queue.push("open_project", .{ .string = try a.print(".zig-cache/tmp/{s}", .{tmp.sub_path}) });
     try f.step();
     try f.frame.queue.push("run", .{});
     try dbg_test.stepUntil(&f, &woke, atBreakpoint);
     try testing.expect(std.mem.endsWith(u8, f.frame.status, try a.print("guest.c:{d}", .{line})));
+    const waiter = try remote_start.waiterIn(testing.allocator, job);
+    defer waiter.deinit();
     try f.frame.queue.push("step_over", .{});
     try dbg_test.stepUntil(&f, &woke, stepped);
     try testing.expect(std.mem.endsWith(u8, f.frame.status, try a.print("guest.c:{d}", .{line + 1})));
@@ -84,9 +91,11 @@ test "ide debugger: a target behind a gdb server is run, stepped and ended" {
     try f.frame.queue.push("kill_all", .{});
     try dbg_test.stepUntil(&f, &woke, over);
     try testing.expectEqualStrings("Ended the target", f.frame.status);
-    // the server takes one debugger
+    try testing.expect(waiter.ended(10_000));
+    // the server took one debugger: the next is waited for in vain
     try f.frame.queue.push("run", .{});
-    try dbg_test.stepUntil(&f, &woke, refused);
+    try dbg_test.stepUntil(&f, &woke, halted);
+    try testing.expect(std.mem.endsWith(u8, f.frame.status, ": it was stopped before anything listened there"));
     ended = true;
     f.deinit();
     try testing.expectEqual(.killed, try guest.finish());

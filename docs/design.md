@@ -454,13 +454,13 @@ The engine debugs a program on another machine (#766) and a guest of QEMU (#820)
 
 - **On this side** the connection's processes end in the views with the reason, "connection lost", the breakpoints stay, and nothing connects again by itself: a program that was running has gone on in the meantime.
 - **With the stub**, its side does what RIPTIDE does as its window closes: what it started is ended, what it attached to has the traps taken out and is let go. No program stays stopped with nobody there. A session that can be taken up again after a short break is left for later.
-- **With QEMU** the guest is QEMU's own affair; whether it stands still and keeps its traps is for the trial to show, as its documentation does not say. A QEMU that RIPTIDE started ends with the session.
+- **With QEMU** the guest is QEMU's own affair; whether it stands still and keeps its traps is for the trial to show, as its documentation does not say. A QEMU that RIPTIDE started ends with the session, unless Detach lets it go with its guest.
 
 **Sending the program: none at first.** The program is put on the far machine by what the user has (a shared folder, `scp`, a step of the build), and the target names its path there. Later, if asked for, the reference's way: a target's `deploy: true` sends the executable, named by its hash, into a folder of the stub's own, before it is started. The stub never offers the files of its machine for reading.
 
 **Two ends of one version.** The stub is a program of its own, `riptide-stub.exe`, and not a command of `riptide.exe`, which is some twenty times its size with its fonts and grammars: it is the one file that is copied to the other machine. It is built from the same source, says the protocol's number, its own version, its system and its architecture first of all, and one whose number differs is refused with a message that says which end is older; there is no speaking to old ones, as replacing a program of one file is easy. It is signed as `riptide.exe` is. The gdb protocol has its own way: each end lists what it can (`qSupported`), and only what both have is used.
 
-**Safety.** Whoever reaches a debugger's port can do on that machine whatever its user can. So the stub is started by hand and never as a service, and does nothing to start again by itself; it takes one debugger at a time; it listens on 127.0.0.1 and has no option for another address; nothing but the proof of a secret is read from a connection before that proof; and it says on its console who connected, what it started and attached to, and what became of it. For QEMU, RIPTIDE only connects: its server has, in the words of its documentation, no "authentication, authorization or encryption", so a `start` command should give `-gdb tcp:127.0.0.1:1234` and not `-s`, which names no address; RIPTIDE warns before it connects to an address that is not this machine's.
+**Safety.** Whoever reaches a debugger's port can do on that machine whatever its user can. So the stub is started by hand and never as a service, and does nothing to start again by itself; it takes one debugger at a time; it listens on 127.0.0.1 and has no option for another address; nothing but the proof of a secret is read from a connection before that proof; and it says on its console who connected, what it started and attached to, and what became of it. For QEMU, RIPTIDE only connects: its server has, in the words of its documentation, no "authentication, authorization or encryption", so a `start` command should give `-gdb tcp:127.0.0.1:1234` and not `-s`, which names no address; RIPTIDE asks before it connects to an address that is not this machine's, and remembers the answer until it closes.
 
 **The stub's protocol** (`rstd.demon.link`). All numbers are little-endian, and a text is its length and its bytes.
 
@@ -494,13 +494,14 @@ target: {
 **A gdb target as built** (#820; `src/debug/engine/remote`; the protocol and the ELF part are rstd's, N490 and N491). It was tried with a guest of the tests' own behind rstd's server, and not yet with a real QEMU.
 
 - It is one process of the engine's, with a thread for each processor, and it is debugged alone: Run refuses it beside a program of this machine, and the other way around. A project with a `debug_adapter` refuses it too.
-- The connection is made by Run, to an address of this machine; another machine's is reached through a tunnel (such as `ssh -L`) until RIPTIDE asks first (#919). `start` is not read yet (the same issue).
+- The connection is made by Run. One to another machine is asked about first, and the address allowed is kept in memory alone, until RIPTIDE closes (#919); a tunnel (such as `ssh -L`) needs no question.
+- `start` is run before the connection (#919), in the target's working folder, else the project's, with its output where the target's `console` says. The connection is tried again until something listens at the address, the command ends, or Halt or Kill All gives it up. Its job ends with the session, and Restart runs it anew; Detach leaves it running.
 - The image has to be an x86-64 ELF file. Its DWARF is made into an RDI file as a program's is; without any, its function symbols name the frames.
 - Software traps are kept in the guest between two runs, and the bytes under them are hidden from what is read. A trap a server refuses as `Z0` is asked for as `Z1`, and one refused as both is said once.
 - Kill All ends the guest, Detach and the end of RIPTIDE let it go. A halt that brings no stop in ten seconds counts as a lost connection.
 - Not read: compressed debug sections, ELF files of 32 bits, and Linux's ORC unwind tables.
 
-**The steps**, 1 to 5 of which are built but for `start`:
+**The steps**, 1 to 5 of which are built:
 
 1. The gdb remote protocol in rstd: packets, the target description, a client, and a server for the tests (#820).
 2. The interface in the engine, with the local side and crash dumps behind it and nothing changed for the user (#820).

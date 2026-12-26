@@ -52,6 +52,7 @@ test {
     _ = @import("_test/disasm.zig");
     _ = @import("_test/exceptions.zig");
     _ = @import("_test/crash_attach.zig");
+    _ = @import("_test/connect_question.zig");
     _ = @import("_test/gdb_target.zig");
     _ = @import("_test/stub_target.zig");
     _ = @import("_test/stop_values.zig");
