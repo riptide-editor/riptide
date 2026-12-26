@@ -40,6 +40,8 @@ pub const Link = struct {
     /// The sessions, by number, whose debuggee was let go: its end is not
     /// the program's.
     detached: std.ArrayList(u32) = .empty,
+    /// Those whose debuggee is a crash dump, which does not run.
+    dumps: std.ArrayList(u32) = .empty,
     /// The session, by number, a run to a line is of; 0 for all.
     run_to: u32 = 0,
     /// How RIPTIDE's own adapter is started (`riptide dap dbgeng`): this
@@ -58,11 +60,13 @@ pub const Link = struct {
         for (self.members.items) |m| m.session.finish();
         self.members.deinit(self.gpa);
         self.detached.deinit(self.gpa);
+        self.dumps.deinit(self.gpa);
         self.arena.deinit();
     }
 
     pub fn reserve(self: *Link) Allocator.Error!void {
         try self.members.ensureUnusedCapacity(self.gpa, 1);
+        try self.dumps.ensureUnusedCapacity(self.gpa, 1);
     }
 
     /// `s` started, after `reserve`.
@@ -70,6 +74,7 @@ pub const Link = struct {
         self.last_number += 1;
         s.setNumber(self.last_number);
         self.members.appendAssumeCapacity(.{ .session = s });
+        if (s.dump) self.dumps.appendAssumeCapacity(self.last_number);
         if (self.session == null) self.session = s;
     }
 
@@ -87,6 +92,18 @@ pub const Link = struct {
     /// Whether `process` was let go.
     pub fn wasDetached(self: *const Link, process: Handle) bool {
         return std.mem.findScalar(u32, self.detached.items, process.index) != null;
+    }
+
+    /// Whether `process` is a crash dump.
+    pub fn isDump(self: *const Link, process: Handle) bool {
+        return std.mem.findScalar(u32, self.dumps.items, process.index) != null;
+    }
+
+    /// Forgets what the sessions gone were, once all are.
+    pub fn forget(self: *Link) void {
+        if (self.members.items.len != 0) return;
+        self.detached.clearRetainingCapacity();
+        self.dumps.clearRetainingCapacity();
     }
 
     /// Whether a session goes on that has not begun to end.
@@ -249,7 +266,7 @@ pub fn goOn(d: *Debugger, step: ?Step) Allocator.Error!void {
             if (x.target) |t| try s.stepInTarget(t) else try s.step(x.kind, x.by_instruction);
             continue;
         };
-        try m.session.continueRun();
+        if (!m.session.dump) try m.session.continueRun();
     }
 }
 

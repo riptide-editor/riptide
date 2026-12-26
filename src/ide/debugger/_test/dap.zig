@@ -8,6 +8,8 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const frame_test = @import("../../_test/frame.zig");
+const exit_question = @import("../../exit_question.zig");
+const margins = @import("../margins.zig");
 const eval = @import("../../../debug/eval/__root__.zig");
 const attach_commands = @import("../attach.zig");
 const agent_call = @import("../../agents/_test/call.zig");
@@ -427,8 +429,37 @@ test "ide debugger: a crash dump is opened through the project's debug adapter, 
     try atLine(&f, 10);
     try testing.expectEqualStrings("a.dmp", fr.debugger.entities[0].name);
     try testing.expectEqualStrings("main", fr.debugger.stack.rows[0].place.procedure);
+    try testing.expectEqualStrings("Opened the crash dump a.dmp", fr.status);
+    try testing.expect(fr.debugger.onDump() and fr.debugger.live() == 0 and exit_question.mayClose(fr));
+
+    // the selected frame's line alone is marked, not its caller's
+    for ([_]u64{ 9, 2 }, 0..) |row, frame| {
+        fr.debugger.stack.selected = frame;
+        const found = try margins.marks(fr, a, try a.print("{s}/main.c", .{root}));
+        var rows: std.ArrayList(u64) = .empty;
+        for (found) |m| if (m.kind == .thread) try rows.append(a, m.line);
+        try testing.expectEqualSlices(u64, &.{row}, rows.items);
+    }
+    fr.debugger.stack.selected = 0;
+
+    // it neither runs nor changes, and the adapter is not asked
+    for ([_][2][]const u8{
+        .{ "run", "Cannot run with only dump file threads." },
+        .{ "step_over", "Cannot step a thread from a dump file." },
+        .{ "step_out", "Cannot step a thread from a dump file." },
+    }) |x| {
+        try fr.queue.push(x[0], .{});
+        try f.step();
+        try f.step();
+        try testing.expectEqualStrings(x[1], fr.status);
+        try testing.expect(!fr.debugger.running and fr.debugger.stopped != null);
+    }
+    try fr.queue.push("run_to_line", .{ .string = try a.print("{s}/main.c:12", .{root}) });
+    try f.step();
+    try testing.expectEqualStrings("Cannot run a thread from a dump file.", fr.status);
     try fr.queue.push("kill_all", .{});
     try stepUntil(&f, ended);
+    try testing.expectEqualStrings("Closed the crash dump", fr.status);
 
     const p = if (fr.projects.current) |*p| p else return error.TestUnexpectedResult;
     p.settings.gpa.free(p.settings.debug_adapter);
