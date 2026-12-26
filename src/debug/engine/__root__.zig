@@ -21,6 +21,7 @@ pub const trap_net = @import("trap_net.zig");
 pub const lines = @import("lines.zig");
 pub const resolve = @import("resolve.zig");
 pub const returned = @import("returned.zig");
+pub const call = @import("call.zig");
 pub const kernel_wait = @import("kernel_wait.zig");
 pub const leaving = @import("leaving.zig");
 pub const find = @import("find.zig");

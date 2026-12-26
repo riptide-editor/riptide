@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const debug = @import("../../debug/__root__.zig");
+const eval = @import("../../debug/eval/__root__.zig");
 const project = @import("../../project/__root__.zig");
 const Engine = @import("Engine.zig");
 const dap_group = @import("dap_group.zig");
@@ -170,6 +171,8 @@ into_call: u64 = 0,
 /// what it returned, until the next run (#866).
 returns: ?dbg_engine.returned.Expected = null,
 returned: ?dbg_engine.returned.Returned = null,
+/// The functions called from Watch, until the next run (#870).
+calls: eval.calls.Table,
 /// Step Into and Step Over go by instructions (`prefer_disasm`).
 prefer_disasm: bool = false,
 /// What the last command that could not run says, for the window to show.
@@ -186,13 +189,14 @@ entities: []const snapshot.Entity = &.{},
 dap: dap_group.Link,
 
 pub fn init(gpa: Allocator) Debugger {
-    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .dap = .init(gpa) };
+    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .dap = .init(gpa) };
 }
 
 pub fn deinit(self: *Debugger) void {
     self.endSearch();
     // what the evaluator holds of the engine's caches goes first
     self.tables.deinit();
+    self.calls.deinit();
     if (self.engine) |*e| e.stop();
     self.dap.deinit();
     self.cmds.deinit(self.gpa);
@@ -390,7 +394,7 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
     }
 }
 
-fn newId(self: *Debugger) dbg_engine.MsgId {
+pub fn newId(self: *Debugger) dbg_engine.MsgId {
     defer self.next_msg_id += 1;
     return self.next_msg_id;
 }
@@ -608,6 +612,7 @@ pub fn apply(self: *Debugger, evs: []const Event) Allocator.Error!void {
             self.running = true;
             self.run_state = true;
             self.returned = null;
+            self.calls.clear();
             self.stack.clear();
             // a run to refresh keeps the thread it was sent for
             if (self.thread_wait) |w| self.stopped = w.prev;

@@ -121,6 +121,8 @@ pub fn cast(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
 /// The `sizeof` case.
 pub fn sizeof(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
     const c = g.c;
+    c.unsure_calls += 1;
+    defer c.unsure_calls -= 1;
     var r = try g.sub(gen.default_rule, true, true, expr.first);
     result.msgs.concatInPlace(&r.msgs);
     if (r.type_key.isZero() or keys.kindFromKey(r.type_key) == .null) return;
@@ -131,6 +133,8 @@ pub fn sizeof(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
 
 /// The `typeof` case: the type of the first result that is not a hook's.
 pub fn typeof(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
+    g.c.unsure_calls += 1;
+    defer g.c.unsure_calls -= 1;
     var r = try g.sub(gen.default_rule, true, true, expr.first);
     result.msgs.concatInPlace(&r.msgs);
     var type_key = r.type_key;
@@ -223,6 +227,10 @@ pub fn binary(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
     const op = kind.opcode();
     const is_comparison = kind.isComparison();
     var l = try g.subDefault(expr.first);
+    // the value of the first may leave the second unneeded
+    const unsure: u32 = if (kind == .log_and or kind == .log_or) 1 else 0;
+    c.unsure_calls += unsure;
+    defer c.unsure_calls -= unsure;
     var r = try g.subDefault(expr.first.next);
     result.msgs.concatInPlace(&l.msgs);
     result.msgs.concatInPlace(&r.msgs);
@@ -376,6 +384,8 @@ pub fn ternary(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
     const l_expr = c_expr.next;
     const r_expr = l_expr.next;
     var ct = try g.subDefault(c_expr);
+    c.unsure_calls += 1;
+    defer c.unsure_calls -= 1;
     var lt = try g.subDefault(l_expr);
     var rt = try g.subDefault(r_expr);
     result.msgs.concatInPlace(&ct.msgs);

@@ -100,7 +100,7 @@ fn countOf(p: *const rdi.Parsed, procedure: *const rdi.format.Symbol) ?u64 {
     return if (node.kind == .method) run.len -| 1 else run.len;
 }
 
-fn returnsNothing(p: *const rdi.Parsed, procedure: *const rdi.format.Symbol) bool {
+pub fn returnsNothing(p: *const rdi.Parsed, procedure: *const rdi.format.Symbol) bool {
     const node = p.element(.type_nodes, procedure.type_idx);
     if (node.kind == .function) return isVoid(p, node.directTypeIdx());
     if (node.kind != .method) return false;

@@ -4,6 +4,7 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const rstd = @import("rstd");
+const call_function = @import("../call_function.zig");
 const dbg_test = @import("debugger.zig");
 const frame_test = @import("../../_test/frame.zig");
 const Engine = @import("../Engine.zig");
@@ -77,6 +78,9 @@ test "ide debugger: a target behind a gdb server is run, stepped and ended" {
     try f.frame.queue.push("step_over", .{});
     try dbg_test.stepUntil(&f, &woke, stepped);
     try testing.expect(std.mem.endsWith(u8, f.frame.status, try a.print("guest.c:{d}", .{line + 1})));
+    try dbg_test.stepUntil(&f, &woke, dbg_test.stackFound);
+    try call_function.run(&f.frame, a, "guest_add(1, 2)");
+    try testing.expectEqualStrings("Calling guest_add: functions are not called through a gdb server; the thread is where it was", f.frame.status);
     try f.frame.queue.push("kill_all", .{});
     try dbg_test.stepUntil(&f, &woke, over);
     try testing.expectEqualStrings("Ended the target", f.frame.status);

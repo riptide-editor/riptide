@@ -15,6 +15,7 @@ const scope_maps = @import("scope_maps.zig");
 const interpret = @import("interpret.zig");
 const lenses_ = @import("lenses.zig");
 const entry_values = @import("entry_values.zig");
+const calls = @import("calls.zig");
 
 const Allocator = std.mem.Allocator;
 const Ctx = @import("Ctx.zig");
@@ -53,6 +54,8 @@ pub const Thread = struct {
     frames: []const entry_values.Frame = &.{},
     /// Infers that from the code where the debug information does not say.
     infer: bool = true,
+    /// The calls made for expressions; null where there are none.
+    calls: ?*calls.Table = null,
 };
 
 /// What the scope adds to the IR context, as the interface's scope does:
@@ -145,6 +148,7 @@ pub fn begin(c: *Ctx, a: Allocator, thread: Thread, options: Options) core.Error
         .primary_module = primary_module,
         .module_from_name_map = module_from_name,
         .spaces = thread.spaces,
+        .calls = thread.calls,
     };
     c.selectBase(scope.base);
 

@@ -10,6 +10,7 @@ const rstd = @import("rstd");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
 const gen = @import("gen.zig");
+const gen_function_call = @import("gen_function_call.zig");
 const expr_ = @import("../expr.zig");
 const keys = @import("../types/keys.zig");
 const kinds = @import("../types/kinds.zig");
@@ -72,7 +73,7 @@ pub fn call(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
                 .expand = lhs_type.expand,
             });
         }
-    } else {
+    } else if (!try gen_function_call.call(g, expr, &lhs_tree, result)) {
         try result.msgs.push(g.a, .interpretation_error, expr.range, "Calling this type is not supported.");
     }
 
@@ -93,10 +94,14 @@ pub fn call(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
 /// A type called on a value, as a cast; a signed integer type over an
 /// unsigned one is also truncated (sign-extended).
 fn castCall(g: *gen.Gen, expr: *Expr, lhs_tree: IrTreeAndType, result: *IrTreeAndType) Error!void {
-    const c = g.c;
     var casted = try g.subDefault(expr.first.next);
     result.msgs.concatInPlace(&casted.msgs);
-    const cast_type = lhs_tree.type_key;
+    try castTo(g, expr.range, lhs_tree.type_key, &casted, result);
+}
+
+/// `casted` as a value of type `cast_type`; no mode where it is none.
+pub fn castTo(g: *gen.Gen, range: core.Range, cast_type: core.TypeKey, casted: *const IrTreeAndType, result: *IrTreeAndType) Error!void {
+    const c = g.c;
     const cast_kind = keys.kindFromKey(cast_type);
     const cast_unwrapped_kind = keys.kindFromKey(try ops.unwrap(c, cast_type, Unwrap.all_decorative));
     const cast_size = keys.byteSizeFromKey(c, cast_type);
@@ -111,7 +116,7 @@ fn castCall(g: *gen.Gen, expr: *Expr, lhs_tree: IrTreeAndType, result: *IrTreeAn
     if (cast_kind == .null) return;
     if (rule != .noop and rule != .legal) {
         const text = if (@backingInt(rule) < rdi_eval.EvalConversionKind.count) rule.explanation() else "Unknown cast conversion rule.";
-        return g.msg(result, expr.range, text);
+        return g.msg(result, range, text);
     }
     const in_tree = try build.resolveToValue(c, g.a, casted.mode, casted.root, casted_type);
     var new_tree = in_tree;
