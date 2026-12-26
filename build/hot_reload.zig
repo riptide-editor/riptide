@@ -4,6 +4,7 @@
 //! libraries as riptide-c.dll, which is loaded once and used by both.
 
 const std = @import("std");
+const move_aside = @import("move_aside.zig");
 
 const Module = std.Build.Module;
 
@@ -13,7 +14,7 @@ pub fn enabled(b: *std.Build) bool {
 
 /// Moves the libraries that `modules` link into riptide-c.dll, which they
 /// link instead.
-pub fn moveLibraries(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, modules: []const *Module) void {
+pub fn moveLibraries(b: *std.Build, rstd_mod: anytype, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, modules: []const *Module) void {
     const root = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
     // a copy, whose path changes with what is in it: the step does not see a change of the file itself
     const exports = b.addWriteFiles().addCopyFile(b.path("build/hot_reload.def"), "hot_reload.def");
@@ -26,7 +27,10 @@ pub fn moveLibraries(b: *std.Build, target: std.Build.ResolvedTarget, optimize: 
         m.link_objects.clearRetainingCapacity();
         m.linkLibrary(lib);
     }
-    b.installArtifact(lib);
+    const install = b.addInstallArtifact(lib, .{});
+    // a keeper that runs has it loaded
+    move_aside.add(b, rstd_mod, install, "riptide-c.dll");
+    b.getInstallStep().dependOn(&install.step);
 }
 
 /// The interface's DLL of `module`, beside the program, and the step

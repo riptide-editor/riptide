@@ -8,6 +8,7 @@ const examples = @import("examples.zig");
 const carried_fonts = @import("carried_fonts.zig");
 const hot_reload = @import("hot_reload.zig");
 const icon_font = @import("icon_font.zig");
+const move_aside = @import("move_aside.zig");
 const standard_tests = @import("standard_tests.zig");
 const tree_sitter = @import("tree_sitter.zig");
 const zydis = @import("zydis.zig");
@@ -37,13 +38,15 @@ pub fn build(b: *std.Build) !void {
     const hot = hot_reload.enabled(b);
     if (hot) {
         const vt = rstd_mod.mod.import_table.get("rstd_ghostty") orelse @panic("rstd has no module of libghostty-vt");
-        hot_reload.moveLibraries(b, target, optimize, &.{ imports.tree_sitter, imports.zydis, vt });
+        hot_reload.moveLibraries(b, rstd_mod, target, optimize, &.{ imports.tree_sitter, imports.zydis, vt });
         hot_reload.addInterface(b, module(b, "src/__interface__.zig", target, optimize, imports, commonOptions(b, hot)));
     }
 
     const mod = module(b, "src/__root__.zig", target, optimize, imports, commonOptions(b, hot));
     const exe = b.addExecutable(.{ .name = "riptide", .root_module = mod, .win32_manifest = b.path("src/riptide.manifest") });
-    b.installArtifact(exe);
+    const install = b.addInstallArtifact(exe, .{});
+    if (target.result.os.tag == .windows) move_aside.add(b, rstd_mod, install, "riptide.exe");
+    b.getInstallStep().dependOn(&install.step);
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
