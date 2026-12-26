@@ -53,6 +53,7 @@ pub fn write(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
 fn tryWrite(c: *Ctrl, arena: Allocator, m: *const Msg) !?[]const u8 {
     if (types.isDump(m.parent)) return "it would be of a crash dump";
     if (types.isRemote(m.parent)) return "it would be of a target behind a gdb server";
+    if (types.isStub(m.parent)) return "it would be of a program on another machine";
     const path = try paths.normalized(arena, m.path);
     const cwd = std.Io.Dir.cwd();
     const file = cwd.createFile(c.io, path, .{ .exclusive = true }) catch |err| return switch (err) {

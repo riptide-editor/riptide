@@ -22,8 +22,8 @@ const memory = @import("memory.zig");
 const call_stack = @import("call_stack.zig");
 const tls = @import("tls.zig");
 const hits = @import("hits.zig");
-const output_pipe = @import("output_pipe.zig");
-const LaunchJobs = @import("LaunchJobs.zig");
+const Launcher = @import("Launcher.zig");
+const Stub = @import("stub/Stub.zig");
 const Machines = @import("Machines.zig");
 const ImageFetcher = @import("dumps/ImageFetcher.zig");
 const open_dump = @import("dumps/open.zig");
@@ -95,8 +95,9 @@ quit: bool = false,
 ending: bool = false,
 /// The processes attached to, gone ones among them; the control thread's.
 attached: std.ArrayList(Handle) = .empty,
-/// The jobs of the processes launched; the control thread's.
-jobs: LaunchJobs = .{},
+/// The jobs of the processes launched and the readers of their output; the
+/// control thread's.
+launcher: Launcher,
 /// The control thread has taken messages and not yet finished them.
 busy: bool = false,
 
@@ -133,8 +134,6 @@ user_entry_points: []const []const u8 = &.{},
 hit_counts: hits.Counts = .{},
 /// The traps the processor cannot watch, by ID, said since the launch.
 refused: std.AutoHashMapUnmanaged(u64, void) = .empty,
-/// The readers of the launched programs' output (`output_pipe.zig`).
-readers: std.ArrayList(output_pipe.Reader) = .empty,
 
 pub const InitError = Allocator.Error || std.Thread.SpawnError;
 
@@ -149,6 +148,7 @@ pub fn init(gpa: Allocator, io: Io, di: *DebugInfo, opts: Options) InitError!*Ct
         .opts = opts,
         .machines = try .init(gpa, io),
         .images = .{ .ctrl = c },
+        .launcher = .{ .output = .{ .sink = .{ .ctx = c, .put = putOutput } } },
         .modules = .init(gpa, io),
         .reg_cache = .init(gpa, io),
         .cache = undefined,
@@ -188,7 +188,7 @@ pub fn deinit(c: *Ctrl) void {
     }
     c.thread.join();
     c.images.stop();
-    output_pipe.stopAll(c);
+    c.launcher.output.stopAll(c.gpa);
     // the cache's workers read the store, the pages and the demon
     c.cache.deinit();
     c.store.deinit();
@@ -204,7 +204,7 @@ fn freeState(c: *Ctrl) void {
     c.pages.deinit();
     c.msgs.deinit(c.gpa);
     c.attached.deinit(c.gpa);
-    c.jobs.deinit(c.gpa);
+    c.launcher.jobs.deinit(c.gpa);
     c.hit_counts.map.deinit(c.gpa);
     c.refused.deinit(c.gpa);
     c.msg_arena.deinit();
@@ -310,6 +310,24 @@ pub fn pushEvents(c: *Ctrl, evs: []const Event) Allocator.Error!void {
         c.event_cv.broadcast(c.io);
     }
     if (c.wakeup_hook) |hook| hook(c.wakeup_ctx);
+}
+
+/// `Output.Sink`'s, for what the program launched with the message `id`
+/// wrote.
+fn putOutput(ctx: *anyopaque, id: u64, bytes: []const u8) bool {
+    const c: *Ctrl = @ptrCast(@alignCast(ctx));
+    c.pushEvents(&.{.{ .kind = .output, .msg_id = id, .string = bytes }}) catch return false;
+    return true;
+}
+
+/// What a connection to a stub tells.
+pub fn stubSink(c: *Ctrl) Stub.Sink {
+    return .{ .output = c.launcher.output.sink, .lost = stubLost };
+}
+
+fn stubLost(ctx: *anyopaque) void {
+    const c: *Ctrl = @ptrCast(@alignCast(ctx));
+    c.pushMsgs(&.{.{ .kind = .stub_lost }}) catch {};
 }
 
 /// Forgets the registers of the threads an event ends.
@@ -462,6 +480,7 @@ fn handleMsg(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
         .run => try run.run(c, arena, m),
         .single_step => try step.singleStep(c, arena, m),
         .call_function => try call.make(c, arena, m),
+        .stub_lost => try ops.stubLost(c, arena, m),
         .set_user_entry_points => {
             _ = c.user_entry_points_arena.reset(.retain_capacity);
             const a = c.user_entry_points_arena.allocator();
