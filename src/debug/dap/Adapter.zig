@@ -45,9 +45,22 @@ pub fn start(gpa: Allocator, io: Io, argv: []const []const u8, cwd: []const u8, 
     return self;
 }
 
+/// The adapter whose `process` an earlier interface started; what it said
+/// and was asked is to be set (#842).
+pub fn adopt(gpa: Allocator, io: Io, process: *Process) Allocator.Error!*Adapter {
+    const self = try gpa.create(Adapter);
+    self.* = .{ .gpa = gpa, .io = io, .process = process, .client = .init(gpa) };
+    return self;
+}
+
 /// Ends the process if it still runs, and frees it all.
 pub fn finish(self: *Adapter) void {
     self.process.finish();
+    self.letGo();
+}
+
+/// Frees it all but the process, which another has.
+pub fn letGo(self: *Adapter) void {
     const gpa = self.gpa;
     self.client.deinit();
     self.reader.deinit(gpa);

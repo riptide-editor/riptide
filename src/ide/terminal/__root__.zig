@@ -1,6 +1,7 @@
 //! The Terminal view's shells (#297): their pseudo terminals (`rstd.pty`,
 //! `shell_pty.zig`), their screens, and the keys that go to them.
 
+pub const Keeping = @import("Keeping.zig");
 pub const Profiles = @import("Profiles.zig");
 pub const Pty = @import("Pty.zig");
 pub const detect = @import("detect.zig");

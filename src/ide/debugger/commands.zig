@@ -117,7 +117,7 @@ pub fn status(fr: *Frame, kind: Kind) Status {
     const adapter = dap_link.inUse(fr);
     return .{ .enabled = switch (kind) {
         .run, .restart => !d.waiting(),
-        .kill_all => d.active(),
+        .kill_all => d.active() or d.running,
         .halt => d.running,
         .run_exception_other_way => !adapter and d.stopped != null and !d.running and !d.onDump() and atException(d),
         .step_into, .step_over => !d.running,
@@ -162,7 +162,8 @@ pub fn run(fr: *Frame, kind: Kind, regs: ui.commands.Regs, arena: Allocator) All
                 try d.push(.launch_and_run);
             }
         },
-        .kill_all => if (d.active()) try d.push(.kill_all) else fr.setStatus("Nothing is being debugged"),
+        // a server is waited for with nothing there yet (#919)
+        .kill_all => if (d.active() or d.running) try d.push(.kill_all) else fr.setStatus("Nothing is being debugged"),
         .halt => if (d.running) try d.push(.halt) else fr.setStatus("Nothing is running"),
         .run_exception_other_way => if (atException(d) and !d.running) try d.push(.continue_exception_opposite) else fr.setStatus("The program is not stopped at an exception"),
         .step_into, .step_over => {
@@ -408,9 +409,14 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     if (!adapter) for (d.msgs.items) |m| if (m.kind == .run) for (m.user_bps) |x| if (breakpointOf(fr, x.id)) |b| {
         if (b.bound == .unknown and x.module.len == 0) b.bound = .no;
     };
+    if (d.connect_question.new) {
+        d.connect_question.new = false;
+        fr.popup_keys.reset();
+        fr.redrawIn(0);
+    }
     if (!adapter) try path_map_commands.poll(fr, arena);
     // the view its output goes to, as a build's (#650)
-    for (d.msgs.items) |m| if (m.kind == .launch and m.capture_output) try beside_terminal.showOutput(fr);
+    for (d.msgs.items) |m| if ((m.kind == .launch or m.start.len != 0) and m.capture_output) try beside_terminal.showOutput(fr);
     if (!d.launch_after_build and !waits) d.launch_only = null;
     if (d.user_error) |text| {
         fr.setStatus(text);

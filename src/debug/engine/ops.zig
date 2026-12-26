@@ -14,11 +14,14 @@ const dumps = @import("dumps/open.zig");
 const next_event = @import("next_event.zig");
 const Ctrl = @import("Ctrl.zig");
 const Remote = @import("remote/Remote.zig");
+const Start = @import("remote/Start.zig");
+const Output = @import("Output.zig");
 const Launcher = @import("Launcher.zig");
 const Stub = @import("stub/Stub.zig");
 
 const Allocator = std.mem.Allocator;
 const demon = rstd.demon;
+const kernel32 = rstd.win32.kernel32;
 
 const Msg = types.Msg;
 const Handle = types.Handle;
@@ -106,16 +109,72 @@ fn started(c: *Ctrl, m: *const Msg, pid: u64) Allocator.Error!void {
 /// RIPTIDE's (#820): connects to the gdb server at `m.gdb`, whose target runs
 /// the image `m.cmd_line` names; it comes with the next run, as a launched
 /// program does. One that cannot be connected to is an error event with the
-/// message's ID.
+/// message's ID. The command `m.start` is run first, if there is one, and
+/// its server waited for (#919).
 pub fn connect(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     const image = if (m.cmd_line.len != 0) m.cmd_line[0] else "";
     var why: []const u8 = beside(c, .remote) orelse "";
     try c.attached.ensureUnusedCapacity(c.gpa, 1);
-    const process = if (why.len != 0) null else try c.machines.connect(arena, .{ .address = m.gdb, .image = image, .load_offset = m.load_offset }, &why);
+    const process = if (why.len != 0) null else if (c.machines.remote.has()) blk: {
+        why = "another gdb target is debugged";
+        break :blk null;
+    } else blk: {
+        const start = if (m.start.len == 0) null else startCommand(c, arena, m) catch |err| switch (err) {
+            error.CannotStart => {
+                why = "Windows could not run the start command";
+                break :blk null;
+            },
+            else => |e| return e,
+        };
+        break :blk try c.machines.connect(arena, .{
+            .address = m.gdb,
+            .image = image,
+            .load_offset = m.load_offset,
+            .elsewhere = m.elsewhere,
+            .start = start,
+            .away = .{ .ctx = c, .call = calledAway },
+        }, &why);
+    };
     if (process == null) return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = try arena.print("There was an error connecting to {s}: {s}", .{ m.gdb, why }) }});
-    // RIPTIDE did not start it, so its end lets it go
-    if (process) |p| c.attached.appendAssumeCapacity(p);
+    // one RIPTIDE did not start is let go at its end
+    if (process) |p| if (m.start.len == 0) c.attached.appendAssumeCapacity(p);
     try started(c, m, Remote.pid);
+}
+
+/// The command of `m`, its output as a launched program's.
+fn startCommand(c: *Ctrl, arena: Allocator, m: *const Msg) !Start {
+    const pipe: ?Output.Pipe = if (m.capture_output) Output.Pipe.make(c.io) else null;
+    defer if (pipe) |p| {
+        _ = kernel32.CloseHandle(p.write);
+    };
+    errdefer if (pipe) |p| {
+        _ = kernel32.CloseHandle(p.read);
+    };
+    const start = try Start.begin(arena, .{
+        .command = m.start,
+        .folder = m.path,
+        .no_window = m.no_window,
+        .new_console = m.new_console,
+        .output = if (pipe) |p| p.write else null,
+        .outer_job = m.job,
+    });
+    errdefer start.end();
+    if (pipe) |p| try c.launcher.output.start(c.gpa, p.read, m.msg_id);
+    return start;
+}
+
+/// Whether a server is waited for no longer: Halt, or a message that ends or
+/// starts something.
+fn calledAway(ctx: *anyopaque) bool {
+    const c: *Ctrl = @ptrCast(@alignCast(ctx));
+    if (c.machines.remote.takeHalt()) return true;
+    c.msg_mutex.lockUncancelable(c.io);
+    defer c.msg_mutex.unlock(c.io);
+    for (c.msgs.items) |m| switch (m.kind) {
+        .launch, .connect, .attach, .kill, .kill_all, .detach, .end => return true,
+        else => {},
+    };
+    return false;
 }
 
 /// Whether a program on this machine is debugged or was just started.

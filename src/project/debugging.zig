@@ -53,8 +53,11 @@ pub const Target = struct {
     /// none is given.
     remote_executable: []const u8 = "",
     /// RIPTIDE's (#820): the gdb server, `HOST:PORT`, whose target runs
-    /// `executable`, an ELF image: it is connected to, and nothing started.
+    /// `executable`, an ELF image: it is connected to, and nothing started
+    /// but `start`.
     gdb: []const u8 = "",
+    /// The command run before that, which starts the server (#919).
+    start: []const u8 = "",
     /// How far from its own addresses the image is loaded there.
     load_offset: u64 = 0,
     /// Launched by `run` with the other enabled ones; with none enabled, the
@@ -161,6 +164,7 @@ pub const Debugging = struct {
                     .address = try field(a, n, "address"),
                     .remote_executable = try field(a, n, "remote_executable"),
                     .gdb = try field(a, n, "gdb"),
+                    .start = try field(a, n, "start"),
                     .load_offset = wide(try field(a, n, "load_offset")) orelse 0,
                     .enabled = settings_text.flag(try field(a, n, "enabled")) orelse false,
                 });
@@ -219,6 +223,7 @@ pub const Debugging = struct {
             try put(arena, n, "address", t.address);
             try put(arena, n, "remote_executable", t.remote_executable);
             try put(arena, n, "gdb", t.gdb);
+            try put(arena, n, "start", t.start);
             if (t.load_offset != 0) try put(arena, n, "load_offset", try arena.print("0x{x}", .{t.load_offset}));
             try put(arena, n, "enabled", if (t.enabled) "1" else "0");
             try parts.append(arena, try metadesk.text(arena, n));
@@ -397,6 +402,8 @@ pub const Debugging = struct {
                     &t.remote_executable
                 else if (eql(u8, name, "gdb"))
                     &t.gdb
+                else if (eql(u8, name, "start"))
+                    &t.start
                 else if (eql(u8, name, "load_offset")) {
                     t.load_offset = wide(text) orelse return false;
                     return true;

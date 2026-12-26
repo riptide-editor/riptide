@@ -21,6 +21,7 @@ const text_view = @import("../text_view.zig");
 const ui = @import("../../ui/__root__.zig");
 const written = @import("../saved/written.zig");
 const Frame = @import("../Frame.zig");
+const Terminals = @import("../terminal/Terminals.zig");
 
 const Allocator = std.mem.Allocator;
 const Part = file.Part;
@@ -33,6 +34,7 @@ const names = struct {
     const views = "tabs";
     const places = "places";
     const folders = "folders open";
+    const terminals = "terminals";
 };
 
 /// A file that is open: where its cursors are, and the file as it was read
@@ -54,6 +56,8 @@ pub const Places = struct {
     /// What was searched for in the project's files, without what was found.
     find: found.Find = .{},
 };
+/// What ended with the window in tabs not shown again yet.
+pub const Ended = struct { list: []const Terminals.Old = &.{} };
 pub const Folders = struct { list: []const project_mod.Tree.Folder = &.{} };
 
 /// The parts, but for the trees', which `trees.add` writes.
@@ -82,6 +86,7 @@ pub fn take(arena: Allocator, fr: *Frame) Allocator.Error!Kept {
     try add(arena, &out, names.views, try viewsOf(arena, fr));
     try add(arena, &out, names.places, try placesOf(arena, fr));
     if (fr.projects.current) |*p| if (fr.projects.named) try add(arena, &out, names.folders, Folders{ .list = try p.tree.folders(arena) });
+    if (fr.kept_terminals.old.items.len != 0) try add(arena, &out, names.terminals, Ended{ .list = fr.kept_terminals.old.items });
     return .{ .parts = out.items, .trees = try trees_form.take(arena, fr, trees_form.max_bytes) };
 }
 
@@ -196,6 +201,7 @@ pub fn put(arena: Allocator, fr: *Frame, parts: []const Part, how: How) Allocato
             .texts => {},
         };
         if (try read(Folders, arena, parts, names.folders, &lost)) |f| if (fr.projects.current) |*p| try p.tree.restore(f.list);
+        if (how == .window) if (try read(Ended, arena, parts, names.terminals, &lost)) |e| try fr.kept_terminals.put(e.list);
         if (how == .window) if (try read(Places, arena, parts, names.places, &lost)) |*p| try putPlaces(fr, p);
     }
     // a text that no tab shows would not be seen

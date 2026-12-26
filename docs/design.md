@@ -454,13 +454,13 @@ The engine debugs a program on another machine (#766) and a guest of QEMU (#820)
 
 - **On this side** the connection's processes end in the views with the reason, "connection lost", the breakpoints stay, and nothing connects again by itself: a program that was running has gone on in the meantime.
 - **With the stub**, its side does what RIPTIDE does as its window closes: what it started is ended, what it attached to has the traps taken out and is let go. No program stays stopped with nobody there. A session that can be taken up again after a short break is left for later.
-- **With QEMU** the guest is QEMU's own affair; whether it stands still and keeps its traps is for the trial to show, as its documentation does not say. A QEMU that RIPTIDE started ends with the session.
+- **With QEMU** the guest is QEMU's own affair; whether it stands still and keeps its traps is for the trial to show, as its documentation does not say. A QEMU that RIPTIDE started ends with the session, unless Detach lets it go with its guest.
 
 **Sending the program: none at first.** The program is put on the far machine by what the user has (a shared folder, `scp`, a step of the build), and the target names its path there. Later, if asked for, the reference's way: a target's `deploy: true` sends the executable, named by its hash, into a folder of the stub's own, before it is started. The stub never offers the files of its machine for reading.
 
 **Two ends of one version.** The stub is a program of its own, `riptide-stub.exe`, and not a command of `riptide.exe`, which is some twenty times its size with its fonts and grammars: it is the one file that is copied to the other machine. It is built from the same source, says the protocol's number, its own version, its system and its architecture first of all, and one whose number differs is refused with a message that says which end is older; there is no speaking to old ones, as replacing a program of one file is easy. It is signed as `riptide.exe` is. The gdb protocol has its own way: each end lists what it can (`qSupported`), and only what both have is used.
 
-**Safety.** Whoever reaches a debugger's port can do on that machine whatever its user can. So the stub is started by hand and never as a service, and does nothing to start again by itself; it takes one debugger at a time; it listens on 127.0.0.1 and has no option for another address; nothing but the proof of a secret is read from a connection before that proof; and it says on its console who connected, what it started and attached to, and what became of it. For QEMU, RIPTIDE only connects: its server has, in the words of its documentation, no "authentication, authorization or encryption", so a `start` command should give `-gdb tcp:127.0.0.1:1234` and not `-s`, which names no address; RIPTIDE warns before it connects to an address that is not this machine's.
+**Safety.** Whoever reaches a debugger's port can do on that machine whatever its user can. So the stub is started by hand and never as a service, and does nothing to start again by itself; it takes one debugger at a time; it listens on 127.0.0.1 and has no option for another address; nothing but the proof of a secret is read from a connection before that proof; and it says on its console who connected, what it started and attached to, and what became of it. For QEMU, RIPTIDE only connects: its server has, in the words of its documentation, no "authentication, authorization or encryption", so a `start` command should give `-gdb tcp:127.0.0.1:1234` and not `-s`, which names no address; RIPTIDE asks before it connects to an address that is not this machine's, and remembers the answer until it closes.
 
 **The stub's protocol** (`rstd.demon.link`). All numbers are little-endian, and a text is its length and its bytes.
 
@@ -494,13 +494,14 @@ target: {
 **A gdb target as built** (#820; `src/debug/engine/remote`; the protocol and the ELF part are rstd's, N490 and N491). It was tried with a guest of the tests' own behind rstd's server, and not yet with a real QEMU.
 
 - It is one process of the engine's, with a thread for each processor, and it is debugged alone: Run refuses it beside a program of this machine, and the other way around. A project with a `debug_adapter` refuses it too.
-- The connection is made by Run, to an address of this machine; another machine's is reached through a tunnel (such as `ssh -L`) until RIPTIDE asks first (#919). `start` is not read yet (the same issue).
+- The connection is made by Run. One to another machine is asked about first, and the address allowed is kept in memory alone, until RIPTIDE closes (#919); a tunnel (such as `ssh -L`) needs no question.
+- `start` is run before the connection (#919), in the target's working folder, else the project's, with its output where the target's `console` says. The connection is tried again until something listens at the address, the command ends, or Halt or Kill All gives it up. Its job ends with the session, and Restart runs it anew; Detach leaves it running.
 - The image has to be an x86-64 ELF file. Its DWARF is made into an RDI file as a program's is; without any, its function symbols name the frames.
 - Software traps are kept in the guest between two runs, and the bytes under them are hidden from what is read. A trap a server refuses as `Z0` is asked for as `Z1`, and one refused as both is said once.
 - Kill All ends the guest, Detach and the end of RIPTIDE let it go. A halt that brings no stop in ten seconds counts as a lost connection.
 - Not read: compressed debug sections, ELF files of 32 bits, and Linux's ORC unwind tables.
 
-**The steps**, 1 to 5 of which are built but for `start`:
+**The steps**, 1 to 5 of which are built:
 
 1. The gdb remote protocol in rstd: packets, the target description, a client, and a server for the tests (#820).
 2. The interface in the engine, with the local side and crash dumps behind it and nothing changed for the user (#820).
@@ -1240,7 +1241,7 @@ The window looks for a new DLL four times a second from its own message loop alo
 - **The panels and tabs** (#787): the panel tree with the IDs of its panels and tabs, by which the rest refers to them (`src/ui/panels/Saved.zig`), and what each tab's view keeps (`src/ide/saved/tabs.zig`): its scrolling, its cursor and what was typed into its fields. What belongs to the keyboard's focus begins again with the boxes.
 - **What is only data in the frame** (#787, `src/ide/saved/frame.zig` with `project.zig` and `found.zig`): the font size, the tabs that last had the focus, the Output view's text, the results of the last build and tests, Find in Files, the places gone to, the open folders of the Files view, the files as they were before the agents. The settings are the user's file's and the project's texts, as they would be written. The project's files, the Git views and the packages are read again.
 - **What refers to a text** (#787, `src/ide/saved/places.zig`): the texts the problems and the analysis's results are about, the breakpoints' lines as they are now, and the lines a program was built from, as pieces of their document's buffer. A check that runs is run again.
-- **What runs** (#787, `src/ide/saved/running.zig`): the shells with their screens, the language servers, the agents and the endpoints of RIPTIDE's servers for them, the build and the debugger's engine go over as they are; the text has the number of each and the interface's side of it: what was agreed with a server and what it was told, an agent's session with the questions not answered, the debugger's last stop. This part has the endpoints' tokens and is for the running program alone, never for a file. A debug adapter's session has no written form yet (#842).
+- **What runs** (#787, `src/ide/saved/running.zig`): the shells with their screens, the language servers, the agents and the endpoints of RIPTIDE's servers for them, the build, the debugger's engine and the debug adapters go over as they are; the text has the number of each and the interface's side of it: what was agreed with a server and what it was told, an agent's session with the questions not answered, the debugger's last stop, a debug adapter's session with what it was asked and the values it gave (#842); the memory it read is asked for again. This part has the endpoints' tokens and is for the running program alone, never for a file.
 - **All of it together** is `src/ide/saved/whole.zig`, which reads it whole or not at all: where a part cannot be read, a text is not the one written (its length, hash and unsaved state are compared), or something that runs was not taken, the new frame is given up and the old goes on. `src/ide/saved/settled.zig` says what a reload waits for: a question, an open list, a file being read, a command given and not run.
 - **No field is forgotten**: a test names every field of what is written, each as written or as begun again (`src/ide/saved/_test/fields.zig`), and fails for a new one until it is in one of the two.
 - **What can be made again is not written**: syntax trees, tokens, glyph runs, the boxes' cache, the evaluator's caches.
@@ -1415,7 +1416,7 @@ It is one process since a console cannot be handed over: Windows takes `ConsoleC
 
 #### What the keeper is
 
-`riptide keep FILE`, the same program without a window. It has the console servers with a screen for each terminal, from which the programs' questions are answered, the pipes of the agents and the builds, and the jobs all of them run in. The window is its client over a named pipe, always and not only after a restart, and draws a screen of its own that follows the keeper's.
+`riptide keep FILE FOLDER` (`src/gui/keeper/`), the same program without a window. It has the console servers with a screen for each terminal, from which the programs' questions are answered, the pipes of the agents and the builds, and the jobs all of them run in. The window is its client over a named pipe, always and not only after a restart, and draws a screen of its own that follows the keeper's.
 
 - **When it starts:** with the first terminal, agent or build of a window that has its project's session (["Two windows on one project"](#two-windows-on-one-project)). A window without a session, or with the setting off, has what it starts in itself, as before.
 - **When it ends:** by itself, once nothing is left to keep and no window is connected. Nothing starts it but a window: no entry for the logon, no service, no task.
@@ -1426,7 +1427,7 @@ It is one process since a console cannot be handed over: Windows takes `ConsoleC
 #### Finding it, and who may connect
 
 - **FILE** is the session's own with `.keeper` after its name, in the same folder of the user's profile. The keeper writes it once it listens: the pipe's name, its process ID, its version, the project's folder. It deletes the file when it ends; a file whose pipe is not there is left from one that was killed, and is deleted by whoever finds it.
-- **The pipe's name** has 128 random bits, chosen by the window that starts the keeper, so no other program can take the name first and be given the commands.
+- **The pipe's name** has 128 random bits, chosen by the keeper, so no other program can take the name first and be given the commands. The window that starts one waits until FILE has the process ID it was given, and any window checks that the pipe's other end is the process FILE names.
 - **The pipe** is open to this user's account alone, refuses other machines, and is made so that a second one of the name fails (`rstd.windows.pipe`). Windows' integrity levels keep what runs lower than the keeper from writing to it, and a window without administrator rights from one that has them.
 - What runs as the same user with the same rights can connect. It could as well read the user's files or start programs itself; the keeper gives it nothing it does not have.
 - **One window at a time** has what is kept: the one with the session's lock. Others may ask what there is, and end it, which is what the list of all projects does.
@@ -1447,9 +1448,9 @@ Each message is its length (4 bytes), its kind (1), the number of what it is abo
 #### At a close, and after
 
 1. The window writes the session, then tells the keeper that it closes. The keeper ends each shell in which nothing runs. The session has the last 1000 lines of its text and its folder.
-2. **Nothing runs in a shell** when no program is in its job but those that were there when it was first typed into, with the shell's own name (Git's `bash` is started by another `bash`), and, for a shell that reads the console by the call that waits (`cmd`, PowerShell), it is waiting for a key: a command that PowerShell runs in itself is work too. Where this cannot be said, the shell stays.
+2. **Nothing runs in a shell** when no program is in its job but those that were there when it was first typed into, with the shell's own name (Git's `bash` is started by another `bash`), and, for a shell that reads the console by the call that waits (`cmd`, PowerShell), it is waiting for a key: a command that PowerShell runs in itself is work too. A batch file that waits for a line in `cmd` cannot be told from the prompt, and ends. Where this cannot be said, the shell stays.
 3. A program that is started by its profile and is no shell, as an agent, stays as long as it runs.
-4. **The next window** connects before it draws its first terminal. What is kept goes to the tab it was in, by the tab's number; what has no tab any more gets a new one, so that nothing runs unseen. A tab whose shell was ended gets a new one in the folder the old one last named (`OSC 7`), else the one it was started in, with the old text above it.
+4. **The next window** connects before it draws its first terminal. What is kept goes to the tab it was in, by the tab's number; what has no tab any more gets a new one, so that nothing runs unseen. A tab whose shell was ended gets a new one in the folder the old one last named (`OSC 7`), else the one it was started in (`cmd` names none), with the old text above it.
 5. **A program that ended meanwhile** has its last screen, and its tab says that it ended. The keeper has it until a window has seen it.
 
 #### Crashes
@@ -1460,11 +1461,11 @@ Each message is its length (4 bytes), its kind (1), the number of what it is abo
 
 #### A build or an update while it runs
 
-Windows does not let a running program's file be written over, but lets it be renamed. So whatever puts a new `riptide.exe` in place renames the old one first, to `riptide.exe.old-N`, and deletes such files that are no longer in use; the keeper goes on from the renamed file. `zig build` of RIPTIDE itself does so in its install step. The keeper does not run from a copy: a second copy of the program in the user's folder, started without a window, is what a scanner and a user would rightly wonder about.
+Windows does not let a running program's file be written over, but lets it be renamed. So whatever puts a new `riptide.exe` in place renames the old one first, to `riptide.exe.old-N`, and deletes such files that are no longer in use; the keeper goes on from the renamed file. `zig build` of RIPTIDE itself does so in its install step (`build/move_aside.zig`), so it can also be built while its window is open. The keeper does not run from a copy: a second copy of the program in the user's folder, started without a window, is what a scanner and a user would rightly wonder about.
 
 #### Defender
 
-A program without a window that outlives the one that started it, holds shells and listens on a pipe looks, from outside, like a remote shell. What speaks for it: the same signed file, started by the window alone, nothing that starts it with Windows, nothing written into other processes, and an end of its own. An empty one was to be tried before anything was built on it. A detection stops the work and is reported; nothing is done around it.
+A program without a window that outlives the one that started it, holds shells and listens on a pipe looks, from outside, like a remote shell. What speaks for it: the same signed file, started by the window alone, nothing that starts it with Windows, nothing written into other processes, and an end of its own. An empty one was tried before anything was built on it (2026-12-26, a debug build in the excluded build folder: nothing was detected). A signed one outside that folder was not. A detection stops the work and is reported; nothing is done around it.
 
 #### Hot reload
 
@@ -1472,12 +1473,12 @@ The keeper's client is the window's (["Where the lines run in RIPTIDE"](#where-t
 
 #### Where the keeper stands
 
-Nothing is written yet but this. The steps, each landing by itself:
+The steps, each landing by itself:
 
-1. An empty keeper, tried against Defender from the excluded build folder.
-2. The terminals, behind the user setting `keep_running`, off until the whole works.
-3. Agents and running builds.
-4. The list of what is kept.
+1. An empty keeper, tried against Defender from the excluded build folder: done.
+2. The terminals, behind the user setting `keep_running`, off until the whole works: done, for terminals on rstd's console server (`terminal_host: server`, the default). Those of the other hosts, and the agents', end with the window.
+3. Agents and running builds: not begun.
+4. The list of what is kept: not begun. Until then a keeper is seen in the Task Manager, and what it has in the tabs of the project's next window.
 
 ## Dependencies and licenses
 

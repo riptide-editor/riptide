@@ -81,8 +81,8 @@ var window: Window = undefined;
 /// (RIPTIDE's local folder), none without it. The terminal's profiles
 /// found installed are `profiles`; they start with the variables of
 /// `environ`, to which a tab adds its own. `_NT_SYMBOL_PATH`'s value gives the
-/// symbol path where the user file has none.
-pub fn run(gpa: Allocator, io: std.Io, out: *std.Io.Writer, user_path: ?[]const u8, project: ?[]const u8, open: ?[]const u8, attach: ?CrashRequest, rdis_dir: ?[]const u8, local_dir: ?[]const u8, profiles: []const Profile, environ: *const std.process.Environ.Map, nt_symbol_path: ?[]const u8) !u8 {
+/// symbol path where the user file has none. `version` is RIPTIDE's.
+pub fn run(gpa: Allocator, io: std.Io, out: *std.Io.Writer, user_path: ?[]const u8, project: ?[]const u8, open: ?[]const u8, attach: ?CrashRequest, rdis_dir: ?[]const u8, local_dir: ?[]const u8, profiles: []const Profile, environ: *const std.process.Environ.Map, nt_symbol_path: ?[]const u8, version: []const u8) !u8 {
     // a parent that ignores Ctrl+C hands that on, and the terminals' programs
     // would inherit it: Ctrl+C would stop none of them
     _ = win32.SetConsoleCtrlHandler(null, 0);
@@ -100,7 +100,7 @@ pub fn run(gpa: Allocator, io: std.Io, out: *std.Io.Writer, user_path: ?[]const 
     defer cache.deinit();
     // after the fallback fonts the frame opens (`ide.fallback_fonts`)
     cache.useSystemFallback(io) catch {};
-    var lasting: Lasting = .init(gpa, io, environ, rdis_dir, wake);
+    var lasting: Lasting = .init(gpa, io, environ, rdis_dir, wake, version);
     // after the interface, whose debugger ends what is in its job first
     defer lasting.deinit();
     const starters = lasting.starters();

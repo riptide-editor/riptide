@@ -9,6 +9,7 @@ const check = @import("commands/check.zig");
 const files = @import("code/files.zig");
 const ide = @import("ide/__root__.zig");
 const init_command = @import("commands/init.zig");
+const keep_command = @import("commands/keep.zig");
 const mcp_command = @import("commands/mcp.zig");
 const package_command = @import("commands/package.zig");
 const package_fetch = @import("gui/package_fetch.zig");
@@ -40,6 +41,7 @@ const usage =
     \\       riptide package fetch [--index ADDRESS] [--local FOLDER]
     \\       riptide package list | install NAME | remove NAME [--local FOLDER]
     \\       riptide mcp
+    \\       riptide keep FILE FOLDER
     \\       riptide dap dbgeng [--symbols FOLDER]... [--fetch FOLDER URL...]
     \\       riptide version | help
     \\
@@ -67,6 +69,9 @@ const usage =
     \\"mcp" is the relay that a coding agent in a terminal tab of RIPTIDE starts
     \\to reach the window's MCP server, on standard input and output; outside
     \\such a tab it offers no tools.
+    \\"keep" has the terminals of the project in FOLDER that go on when its window
+    \\closes, for the user setting keep_running; the window starts it, and it ends
+    \\by itself once nothing is left in it. FILE says where it is reached.
     \\"dap dbgeng" is a debug adapter on Windows's own Debugger Engine, which the
     \\window starts for a project whose debug_adapter is "dbgeng", on standard
     \\input and output; each FOLDER is laid out as a symbol store.
@@ -122,6 +127,7 @@ fn run(init: std.process.Init, out: *std.Io.Writer) !u8 {
         return openWindow(init, out, a.user, a.folder, null, .{ .pid = a.pid, .event = a.event });
     }
     if (std.mem.eql(u8, command, "mcp")) return mcp_command.run(init.gpa, io, init.environ_map);
+    if (std.mem.eql(u8, command, "keep")) return keep_command.run(init.gpa, io, args[1..], version, out);
     if (std.mem.eql(u8, command, "dap")) return dap_command.run(init.gpa, arena, io, args[1..]);
     if (std.mem.eql(u8, command, "check")) return check.run(arena, io, args[1..], out);
     if (std.mem.eql(u8, command, "init")) return init_command.run(arena, io, args[1..], out);
@@ -155,7 +161,7 @@ fn openWindow(init: std.process.Init, out: *std.Io.Writer, user_path: ?[]const u
     const arena = init.arena.allocator();
     const user = user_path orelse try ide.user_file.defaultPath(arena, init.environ_map);
     const profiles = try ide.terminal.detect.profiles(arena, init.environ_map, .onDisk(&io));
-    return ui_window.run(init.gpa, io, out, user, folder, open, attach, try DebugInfo.defaultRdisDir(arena, init.environ_map), try packages.local.folder(arena, init.environ_map), profiles, init.environ_map, init.environ_map.get("_NT_SYMBOL_PATH"));
+    return ui_window.run(init.gpa, io, out, user, folder, open, attach, try DebugInfo.defaultRdisDir(arena, init.environ_map), try packages.local.folder(arena, init.environ_map), profiles, init.environ_map, init.environ_map.get("_NT_SYMBOL_PATH"), version);
 }
 
 /// Whether the window opens the file `path`: a form's, or a crash dump.

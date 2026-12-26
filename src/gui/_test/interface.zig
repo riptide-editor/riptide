@@ -32,7 +32,7 @@ test "gui interface: a frame, a key, the questions and the user's file through t
     defer environ.deinit();
     var cache: rstd.rgl.font.cache.Cache = .init(testing.allocator);
     defer cache.deinit();
-    var lasting: Lasting = .init(testing.allocator, testing.io, &environ, null, wake);
+    var lasting: Lasting = .init(testing.allocator, testing.io, &environ, null, wake, "0.0.0");
     defer lasting.deinit();
     const starters = lasting.starters();
     var made: line.Made = .{};
@@ -104,7 +104,7 @@ test "gui interface: a font that cannot be read is said, with a project opened a
     defer environ.deinit();
     var cache: rstd.rgl.font.cache.Cache = .init(testing.allocator);
     defer cache.deinit();
-    var lasting: Lasting = .init(testing.allocator, testing.io, &environ, null, wake);
+    var lasting: Lasting = .init(testing.allocator, testing.io, &environ, null, wake, "0.0.0");
     defer lasting.deinit();
     const starters = lasting.starters();
     var made: line.Made = .{};
