@@ -401,7 +401,7 @@ After it: stepping (#253), which finds the exits of a line's code by disassembli
 
 ### Targets that are not local processes
 
-The engine debugs a program on another machine (#766) and a guest of QEMU (#820) as it does one on its own (emanspeaks, 2026-12-25): the first through a small program of RIPTIDE's own on the far machine, the **stub**; the second through the gdb remote serial protocol that QEMU's built-in server speaks, without a fork of QEMU. This section is how the engine takes such a target. **Open** (#916): what the stub speaks and how it is reached; nothing below depends on the answer but where it says so.
+The engine debugs a program on another machine (#766) and a guest of QEMU (#820) as it does one on its own (emanspeaks, 2026-12-25): the first through a small program of RIPTIDE's own on the far machine, the **stub**; the second through the gdb remote serial protocol that QEMU's built-in server speaks, without a fork of QEMU. This section is how the engine takes such a target. emanspeaks answered on 2026-12-26 (#916) that the stub speaks a protocol of our own, and that it listens on 127.0.0.1 alone, with a secret, and is reached from elsewhere through an ssh tunnel; RIPTIDE starting it over ssh can come later.
 
 **What the reference does** (`dbg_server`, `raddbg_server`, the server parts of `dbg_engine_ctrl.c`). Its engine knows several servers, the local one among them, and every handle carries its server's number. A remote server is a program that runs the same `demon` layer as the debugger, behind messages that are that layer's calls: launch, attach, kill, detach, run, step, halt, memory, registers, a module's thread-local storage, and the sending of a program (`deploy`). It listens on every address of its machine, port 7273, with no authentication and no encryption, and what it sends at the handshake is still to be written. RIPTIDE takes its shape, not its openness.
 
@@ -420,7 +420,7 @@ The engine debugs a program on another machine (#766) and a guest of QEMU (#820)
 | A module's thread-local storage | the process's table | none for a guest | a message |
 | Write a crash dump | `dbghelp` | none | none at first |
 
-- **Handles say whose they are.** A crash dump's handles have the top bit of the index set, which is how the engine tells them already (`types.isDump`); three bits below it are the number of the connection, 0 for this machine. Everything above the interface goes on passing handles without looking into them.
+- **Handles say whose they are.** A crash dump's handles have the top bit of the index set, those of a target behind a gdb server the next one, and a stub's the one after, with a number of the connection in the bits below it, so that a handle of a connection that is gone is never taken for one of the next (`types.sideOf`). Everything above the interface goes on passing handles without looking into them.
 - **What a side cannot do is said, not guessed**: each has a short list of what it can (attach to a process, data breakpoints and how many, writing memory, crash dumps), and the commands it lacks are gray for its targets.
 - **Events, run controls and traps keep the types of `rstd.demon`**, which hold nothing of Windows but the numbers of its exceptions.
 - **Registers are x64's** (`rstd.arch.x64.RegBlock`) all through the engine, so the first remote targets are x86-64 machines, and one that says it is something else is refused with its architecture named. Another architecture is work in unwinding, stepping and disassembly, not here.
@@ -430,10 +430,11 @@ The engine debugs a program on another machine (#766) and a guest of QEMU (#820)
 **Memory against latency.** A local read costs next to nothing, one over a network from half a millisecond to a hundred. The views already work on pages of 4 KiB cached until the program has run, read on worker threads, with the page of before shown until the new one is there; so a slow link makes values late, never the window. What is added:
 
 - **Reads are joined.** The worker takes all the pages waiting, sorts them and asks for neighbors in one request, as large as the other side says it takes (`PacketSize` in the gdb protocol).
-- **The stop brings what is always asked for.** The stopped thread's registers come with the event where the protocol allows it (a stop reply may hold registers; the stub sends them), and the page of the stack pointer is asked for at once.
+- **The stop brings what is always asked for.** The stopped thread's registers come with the event where the protocol allows it (a stop reply may hold registers; the stub sends them).
 - **Unwinding tables come from this side** where the image a module was loaded from is here and is the same one (below). Code is read from the target all the same, since a program may change its own.
 - **What runs in a loop runs over there** where the protocol can: a step through a line's instructions is one request with the range (`vCont;r` in the gdb protocol, by the stub's own run call), not one for each instruction. A breakpoint's condition is evaluated here, so each hit costs a round trip or a few; the guide says so.
 - **Every request has a time limit** and gives up with the connection's error; no view and no command waits without an end.
+- **Several requests can be under way at once** with the stub: each has a number, which its answer names, so the workers' reads do not wait for one another's way there and back.
 
 **Symbols and sources are found on this side.** Nothing of the debug information is asked of the far machine:
 
@@ -457,13 +458,30 @@ The engine debugs a program on another machine (#766) and a guest of QEMU (#820)
 
 **Sending the program: none at first.** The program is put on the far machine by what the user has (a shared folder, `scp`, a step of the build), and the target names its path there. Later, if asked for, the reference's way: a target's `deploy: true` sends the executable, named by its hash, into a folder of the stub's own, before it is started. The stub never offers the files of its machine for reading.
 
-**Two ends of one version.** The stub is built from the same source as `riptide.exe`, says the protocol's number, its own version, its system and its architecture first of all, and one whose number differs is refused with a message that says which end is older; there is no speaking to old ones, as replacing a program of one file is easy. It is signed as `riptide.exe` is. The gdb protocol has its own way: each end lists what it can (`qSupported`), and only what both have is used.
+**Two ends of one version.** The stub is a program of its own, `riptide-stub.exe`, and not a command of `riptide.exe`, which is some twenty times its size with its fonts and grammars: it is the one file that is copied to the other machine. It is built from the same source, says the protocol's number, its own version, its system and its architecture first of all, and one whose number differs is refused with a message that says which end is older; there is no speaking to old ones, as replacing a program of one file is easy. It is signed as `riptide.exe` is. The gdb protocol has its own way: each end lists what it can (`qSupported`), and only what both have is used.
 
-**Safety.** Whoever reaches a debugger's port can do on that machine whatever its user can. So, whichever answer #916 gets: the stub is started by hand and never as a service; it takes one debugger at a time; it listens on 127.0.0.1 unless an address is given on its command line, or not at all; nothing but the proof of a secret is read from a connection before that proof; and it says on its console who connected and what was started. For QEMU, RIPTIDE only connects: its server has, in the words of its documentation, no "authentication, authorization or encryption", so a `start` command should give `-gdb tcp:127.0.0.1:1234` and not `-s`, which names no address; RIPTIDE warns before it connects to an address that is not this machine's.
+**Safety.** Whoever reaches a debugger's port can do on that machine whatever its user can. So the stub is started by hand and never as a service, and does nothing to start again by itself; it takes one debugger at a time; it listens on 127.0.0.1 and has no option for another address; nothing but the proof of a secret is read from a connection before that proof; and it says on its console who connected, what it started and attached to, and what became of it. For QEMU, RIPTIDE only connects: its server has, in the words of its documentation, no "authentication, authorization or encryption", so a `start` command should give `-gdb tcp:127.0.0.1:1234` and not `-s`, which names no address; RIPTIDE warns before it connects to an address that is not this machine's.
 
-**In the project file**, with the names of the reference's schema where it has them (`address`, `deploy`):
+**The stub's protocol** (`rstd.demon.link`). All numbers are little-endian, and a text is its length and its bytes.
+
+- **The secret** is 128 random bits, made anew at each start of the stub and shown on its console as 26 letters and digits in groups. It is written nowhere, and there is no option to choose one. RIPTIDE asks for it, keeps it in memory until it closes, and writes it to no file and no log.
+- **The handshake** is three messages of a fixed size. The stub's **hello**: eight bytes that name the protocol, its number, whether another debugger is connected, the system, the architecture, 32 random bytes and the stub's version. The debugger's **proof**: the same eight bytes, the number, 32 random bytes of its own, its version, and an HMAC-SHA-256 with the secret as its key over the hello and the rest of the proof. The stub's **welcome**: whether the proof was right, and an HMAC of its own over both, so that RIPTIDE too knows whom it talks to before it sends a command. The secret itself is never sent, and what was sent proves nothing in another connection. The codes are compared in constant time.
+- **Limits before the proof**: the stub reads the 112 bytes of the proof and no more, for at most ten seconds, and allocates nothing for them. After ten wrong proofs it ends, saying so, and a new start makes a new secret. A second debugger is told that there is one, and nothing is read from it.
+- **Versions**: the first twelve bytes of the hello and of the proof, the protocol's name and number, stay as they are in every version. Two ends with different numbers read nothing past them but the version's text; RIPTIDE says which end is older, and so does the stub's console. The number goes up with any change to the messages, and a test holds the bytes of each to it.
+- **Frames** follow: a length, the request's number, a kind, and the body. Requests are the operations of the table above and the list of the processes there; an answer has its request's number and either what was asked for or the reason there is none. Without a request come the output of the programs the stub started, and with each `run`'s answer the registers of the thread that stopped.
+- **Limits after it**: a frame has at most 16 MiB, one read or write of memory 256 KiB, a request 256 requests waiting before it; lists and texts are checked against what the frame holds before anything is allocated for them. A frame that breaks a rule ends the connection, as a lost one does.
+- **Being there**: each end says something at least every two seconds, and one that hears nothing for ten takes the connection for lost.
+- **No encryption and no code on each message**: the bytes stay on the machine or go through ssh, which has both. That is also why there is no option to listen elsewhere.
+
+**In the project file**, with the names of the reference's schema where it has them (`address`, `deploy`). `executable` is the program as it was built here, where its debug information is found, and `remote_executable` the path of the copy there, the same path where it is not given:
 
 ```text
+target: {
+  label: "app on the test machine"
+  executable: "zig-out/bin/app.exe"
+  address: "127.0.0.1:7274"
+  remote_executable: "D:/test/app.exe"
+}
 target: {
   label: "kernel in QEMU"
   executable: "zig-out/kernel.elf"
@@ -482,14 +500,14 @@ target: {
 - Kill All ends the guest, Detach and the end of RIPTIDE let it go. A halt that brings no stop in ten seconds counts as a lost connection.
 - Not read: compressed debug sections, ELF files of 32 bits, and Linux's ORC unwind tables.
 
-**The steps**, 1 to 5 of which are built but for `start`; those above the line without the answer to #916:
+**The steps**, 1 to 5 of which are built but for `start`:
 
 1. The gdb remote protocol in rstd: packets, the target description, a client, and a server for the tests (#820).
 2. The interface in the engine, with the local side and crash dumps behind it and nothing changed for the user (#820).
 3. ELF images: their sections and symbols, DWARF in them made into RDI, unwinding by `.eh_frame` (#820).
 4. A QEMU target, read-only: registers, memory, the call stack, names, Halt and Continue (#820).
 5. Breakpoints, stepping and data breakpoints on it (#820).
-6. The stub, on Windows first, over what #916 decides (#766).
+6. The stub, on Windows first: the protocol and its two ends in rstd, then the stub's program and the engine through it, then the project's target and the window (#766).
 7. Local and remote targets at once; sending the program; other systems and architectures, each its own issue.
 
 ### Kernel dumps
