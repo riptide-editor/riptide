@@ -65,7 +65,7 @@ fn reply(fr: *Frame, agents: *Agents, t: *const Agents.Tab, f: Connection.FileAs
         try arena.print("It is outside the project's folder: {s}", .{f.path})
     else if (guarded(root, f.path))
         "It is a file that runs code or grants permissions."
-    else if (d != null and d.?.buf.isModified() and std.mem.findScalar(u64, t.accepted_texts.items, UnsavedQuestion.textKey(f.path, f.content)) == null)
+    else if (d != null and d.?.buf.isModified() and std.mem.findScalar(u64, t.replaceable.items, UnsavedQuestion.textKey(d.?.path, try d.?.buf.slice(arena, .{ .max = d.?.buf.len() }))) == null)
         if (try UnsavedQuestion.replaces(fr, arena, f.path, f.content)) "Lines you changed and did not save are replaced; Undo brings them back." else "Its changes not saved are saved with it."
     else
         null;

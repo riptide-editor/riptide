@@ -41,9 +41,9 @@ pub const Tab = struct {
     texts: markdown.Cache,
     /// What its next prompt carries besides its text (#539).
     attachments: attachments.List,
-    /// What `UnsavedQuestion.textKey` makes of the texts the user accepted
-    /// over lines not saved, whose writes are not asked about again.
-    accepted_texts: std.ArrayList(u64) = .empty,
+    /// What `UnsavedQuestion.textKey` makes of the files' texts here
+    /// the user lets an accepted edit replace, not asked about again.
+    replaceable: std.ArrayList(u64) = .empty,
 };
 
 gpa: Allocator,
@@ -70,7 +70,7 @@ pub fn deinit(self: *Agents) void {
         t.diffs.deinit();
         t.texts.deinit();
         t.attachments.deinit();
-        t.accepted_texts.deinit(self.gpa);
+        t.replaceable.deinit(self.gpa);
     }
     self.asking_sessions.end(self.gpa);
     self.tabs.deinit(self.gpa);
@@ -101,7 +101,7 @@ fn freeTab(self: *Agents, fr: ?*Frame, t: *Tab) void {
     t.texts.deinit();
     t.texts = .init(self.gpa);
     t.attachments.dropNotes();
-    t.accepted_texts.clearRetainingCapacity();
+    t.replaceable.clearRetainingCapacity();
 }
 
 /// Forgets the agents, whose processes another interface has now (#787).

@@ -88,16 +88,20 @@ test "ide agents acp hunks: an edit over lines not saved is asked about, whole a
     try f.step();
     try f.frame.openFile(file);
     try f.step();
+    const Edit = @import("rstd").text.Replacement;
+    const apply = @import("../../../file_edits.zig").apply;
+    var before = [_]Edit{.{ .range = .{ .min = 0, .max = 0 }, .text = "x" }};
+    try testing.expect(try apply(f.frame.documents.find(file).?, &before));
     try f.frame.queue.push("new_agent_session", .{});
     var c = try until(&f, ready);
 
-    // the user types after the agent read the file
+    // the user types before the agent reads the file, and after
     try testing.expect(try c.prompt(try a.print("both {s}", .{file})));
     c = try until(&f, asking);
     const doc = f.frame.documents.find(file).?;
-    var edit = [_]@import("rstd").text.Replacement{.{ .range = .{ .min = 2, .max = 3 }, .text = "two" }};
-    try testing.expect(try @import("../../../file_edits.zig").apply(doc, &edit));
-    const mine = "1\ntwo\n3\n4\n5\n6\n7\n8\n9\n10\n";
+    var edit = [_]Edit{.{ .range = .{ .min = 3, .max = 4 }, .text = "two" }};
+    try testing.expect(try apply(doc, &edit));
+    const mine = "x1\ntwo\n3\n4\n5\n6\n7\n8\n9\n10\n";
     try click(&f, a, "agent_accept");
     try testing.expect(f.frame.unsaved_question.asked != null and asking(c));
     try f.step();
@@ -117,7 +121,7 @@ test "ide agents acp hunks: an edit over lines not saved is asked about, whole a
     try f.step();
     try testing.expect(f.frame.acp.asked() == null);
     c = try until(&f, ready);
-    try testing.expectEqualStrings(added ++ lines ++ added, try Io.Dir.cwd().readFileAlloc(io, file, a, .limited(1 << 20)));
+    try testing.expectEqualStrings(added ++ "x" ++ lines ++ added, try Io.Dir.cwd().readFileAlloc(io, file, a, .limited(1 << 20)));
     try testing.expect(!doc.buf.isModified());
 }
 

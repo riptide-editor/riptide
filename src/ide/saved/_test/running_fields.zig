@@ -42,7 +42,7 @@ test "ide saved running: every field of the agents is written or begun again" {
     // the profiles are the user's file's, a list of sessions is asked for again, and so is a write
     const Agents = @FieldType(Frame, "acp");
     try expectFields(Agents, &.{ "tabs", "next_base", "last_tab", "choosing" }, &.{ "gpa", "profiles", "question", "asking_sessions" });
-    try expectFields(Item(Agents, "tabs"), &.{ "tab", "conn", "failed", "diffs", "attachments" }, &.{ "texts", "accepted_texts" });
+    try expectFields(Item(Agents, "tabs"), &.{ "tab", "conn", "failed", "diffs", "attachments" }, &.{ "texts", "replaceable" });
     const Connection = agents.acp.Connection;
     try expectFields(Connection, &.{ "process", "client", "session", "lines", "log", "state", "agent", "notice", "end", "cwd", "again", "again_title", "servers", "argv", "term_login", "files", "next_serial", "term_asks", "terminals", "next_terminal", "commands_allowed" }, &.{ "gpa", "io", "output", "info_arena", "listing", "servers_arena" });
     try expectFields(Item(Connection, "files"), &.{ "id", "write", "path", "line", "limit", "content", "serial" }, &.{});

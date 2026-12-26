@@ -77,9 +77,10 @@ pub fn holdCall(fr: *Frame, arena: Allocator, t: *Agents.Tab, c: *Connection, to
         if (!d.buf.isModified()) continue;
         const now = try d.buf.slice(arena, .{ .max = d.buf.len() });
         const saved = try savedText(fr, arena, x.diff.path);
-        // an edit of text that is nowhere here is asked about as it is written
-        const result = try unsaved_lines.edited(arena, saved, now, x.diff.old_text, x.diff.new_text) orelse continue;
-        if (!try unsaved_lines.replaced(arena, saved, now, result)) continue;
+        // an edit of text that is nowhere any more is of lines changed since
+        if (try unsaved_lines.edited(arena, saved, now, x.diff.old_text, x.diff.new_text)) |result| {
+            if (!try unsaved_lines.replaced(arena, saved, now, result)) continue;
+        }
         try ask(fr, .{ .call = .{ .tab = t.tab, .tool = tool, .how = how } }, x.diff.path);
         return true;
     }
@@ -153,7 +154,7 @@ pub fn answer(fr: *Frame, arena: Allocator, accept: bool) Allocator.Error!void {
     }
 }
 
-/// What `accepted_texts` has of `text` for the file `path`.
+/// What `replaceable` has of the file `path` whose text here is `text`.
 pub fn textKey(path: []const u8, text: []const u8) u64 {
     var h: std.hash.Wyhash = .init(0);
     h.update(path);
@@ -162,16 +163,15 @@ pub fn textKey(path: []const u8, text: []const u8) u64 {
     return h.final();
 }
 
-/// Keeps the texts the user accepted, so that their writes are not asked
-/// about again (`acp/files.zig`).
+/// Keeps the texts the user lets the edit replace, so that its writes are
+/// not asked about again (`acp/files.zig`) unless more was typed.
 fn acceptedAnyway(fr: *Frame, arena: Allocator, t: *Agents.Tab, c: *Connection, tool: []const u8) Allocator.Error!void {
     const call = c.session.tool(tool) orelse return;
-    t.accepted_texts.clearRetainingCapacity();
+    t.replaceable.clearRetainingCapacity();
     for (call.content) |x| {
         if (x != .diff) continue;
         const d = ide_files.find(fr, x.diff.path) orelse continue;
         const now = try d.buf.slice(arena, .{ .max = d.buf.len() });
-        const result = try unsaved_lines.edited(arena, try savedText(fr, arena, x.diff.path), now, x.diff.old_text, x.diff.new_text) orelse continue;
-        try t.accepted_texts.append(fr.acp.gpa, textKey(x.diff.path, result));
+        try t.replaceable.append(fr.acp.gpa, textKey(d.path, now));
     }
 }
