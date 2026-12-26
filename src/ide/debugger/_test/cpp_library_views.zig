@@ -1,6 +1,5 @@
 //! Tests: the containers of the C++ libraries by their views (#875): LLVM's
 //! as `zig c++` builds them, and GCC's as made-up types of its layout.
-// cspell:ignore nullopt
 
 const std = @import("std");
 const build_options = @import("build_options");

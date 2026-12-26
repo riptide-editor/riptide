@@ -1,7 +1,5 @@
 //! Whether a caller reads what a call returned, from its bytes.
 
-// cspell:ignore xorps
-
 const std = @import("std");
 const uses = @import("../uses.zig");
 

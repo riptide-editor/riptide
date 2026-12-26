@@ -2,7 +2,6 @@
 //! `zig c++` builds with. Its names are in the namespace `std::__1`, and what
 //! a view reads is looked at first, so that a layout of another version shows
 //! its members as they are. Not the reference's, whose views are MSVC's.
-// cspell:ignore deque
 
 const std = @import("std");
 const core = @import("core.zig");
