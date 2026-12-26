@@ -125,6 +125,8 @@ pub fn cfgsOf(a: Allocator, entries: Entries) Allocator.Error![]const Cfg {
             .{ "launch_arguments", t.launch_arguments },
             .{ "environment", try project.environment.text(a, t.environment) },
             .{ "debug_subprocesses", if (t.debug_subprocesses) "1" else "" },
+            .{ "address", t.address },
+            .{ "remote_executable", t.remote_executable },
             .{ "gdb", t.gdb },
             .{ "load_offset", if (t.load_offset != 0) try a.print("0x{x}", .{t.load_offset}) else "" },
         }) });
