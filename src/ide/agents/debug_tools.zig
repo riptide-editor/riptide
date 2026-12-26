@@ -226,7 +226,7 @@ fn reasonOf(cause: debug.engine.EventCause) []const u8 {
         .interrupted_by_halt => "halt",
         .@"error" => "error",
         .finished => "step",
-        .null => "unknown",
+        .null, .wrong_secret => "unknown",
     };
 }
 

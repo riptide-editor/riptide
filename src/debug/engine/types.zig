@@ -3,7 +3,8 @@
 //! RAD Debugger's `dbg_engine/dbg_engine_core.h`, `dbg_engine_user.h` and
 //! the entity table of `dbg_engine.mdesk` at d33d0a49 (MIT; Epic Games
 //! Tools), without its remote servers: a handle is the demon's, one of a
-//! crash dump, or one of a target behind a gdb server.
+//! crash dump, one of a target behind a gdb server, or one of what is
+//! debugged through a stub.
 
 const std = @import("std");
 const returned = @import("returned.zig");
@@ -37,11 +38,46 @@ pub fn isRemote(h: Handle) bool {
     return !isDump(h) and h.index & remote_bit != 0;
 }
 
+/// Set in the index of the handles of what is debugged through a stub, with
+/// the connection's number in the five bits below it.
+const stub_bit: u32 = 1 << 29;
+const stub_number_shift = 24;
+
+/// A stub's own handles have indexes less than this.
+pub const stub_handles: u32 = 1 << stub_number_shift;
+
+/// Whether `h` is of what is debugged through a stub (#766).
+pub fn isStub(h: Handle) bool {
+    return sideOf(h) == .stub;
+}
+
+/// The number of the connection made as the `n`th.
+pub fn stubNumber(n: u32) u32 {
+    return n % (stub_bit >> stub_number_shift);
+}
+
+/// The number of the connection `h` is of; null for other handles.
+pub fn stubConnection(h: Handle) ?u32 {
+    return if (isStub(h)) (h.index & ~stub_bit) >> stub_number_shift else null;
+}
+
+/// The stub's handle `h` as one of the connection `number`; null for one no
+/// demon gives.
+pub fn toStub(h: Handle, number: u32) ?Handle {
+    if (h.index >= stub_handles) return null;
+    return .{ .index = h.index | stub_bit | number << stub_number_shift, .gen = h.gen };
+}
+
+/// `h` as the stub has it.
+pub fn fromStub(h: Handle) Handle {
+    return .{ .index = h.index & (stub_handles - 1), .gen = h.gen };
+}
+
 /// Which of the engine's machines a handle is of (`Machines.zig`).
-pub const Side = enum { local, dump, remote };
+pub const Side = enum { local, dump, remote, stub };
 
 pub fn sideOf(h: Handle) Side {
-    return if (isDump(h)) .dump else if (isRemote(h)) .remote else .local;
+    return if (isDump(h)) .dump else if (isRemote(h)) .remote else if (h.index & stub_bit != 0) .stub else .local;
 }
 
 /// The handle `n` of the connection `gen`, and the number of one.
@@ -216,6 +252,8 @@ pub const MsgKind = enum(u8) {
     /// RIPTIDE's (#870): the function `call` is of is called on the thread
     /// `entity` of the process `parent`.
     call_function,
+    /// RIPTIDE's (#766): the connection to the stub is lost; the engine's own.
+    stub_lost,
     /// RIPTIDE's: the engine's last, which lets go what was attached to
     /// and kills the rest.
     end,
@@ -261,6 +299,11 @@ pub const Msg = struct {
     /// the image is loaded there.
     gdb: []const u8 = "",
     load_offset: u64 = 0,
+    /// Where the stub is that a launch or an attach goes to, `HOST:PORT`,
+    /// its secret, and the program's image on this machine (#766).
+    stub: []const u8 = "",
+    stub_secret: ?demon.link.handshake.Secret = null,
+    local_image: []const u8 = "",
     /// The sender's, who waits for it.
     call: ?*call_.Call = null,
     /// A crash dump has all the process's memory.
@@ -277,6 +320,8 @@ pub const Msg = struct {
         r.path = try arena.dupe(u8, m.path);
         r.stdin_path = try arena.dupe(u8, m.stdin_path);
         r.gdb = try arena.dupe(u8, m.gdb);
+        r.stub = try arena.dupe(u8, m.stub);
+        r.local_image = try arena.dupe(u8, m.local_image);
         r.cmd_line = try cloneStrings(arena, m.cmd_line);
         r.env = try cloneStrings(arena, m.env);
         r.entry_points = try cloneStrings(arena, m.entry_points);
@@ -349,6 +394,8 @@ pub const EventCause = enum(u8) {
     /// RIPTIDE's (#767): a machine, whose kernel's dump it is; `string` says
     /// which, `exception_code` is its number.
     interrupted_by_bug_check,
+    /// RIPTIDE's (#766), of an error: the stub did not take the secret.
+    wrong_secret,
 
     /// `d_event_cause_from_dmn_event_kind`.
     pub fn fromDemon(kind: demon.EventKind) EventCause {

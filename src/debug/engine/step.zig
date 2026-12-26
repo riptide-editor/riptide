@@ -12,7 +12,6 @@ const hits = @import("hits.zig");
 const call = @import("call.zig");
 const thrown = @import("thrown.zig");
 const next_event = @import("next_event.zig");
-const output_pipe = @import("output_pipe.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
@@ -84,7 +83,7 @@ pub fn singleStep(c: *Ctrl, arena: Allocator, m: *const Msg) Allocator.Error!voi
 /// The `stopped` event of a run or a step that `ev` ended, `hit` the
 /// breakpoint that stops it, if one does.
 pub fn pushStopped(c: *Ctrl, m: *const Msg, ev: demon.Event, cause: EventCause, hit: hits.Hit) Allocator.Error!void {
-    output_pipe.settle(c);
+    c.launcher.output.settle();
     c.exception = if (cause == .interrupted_by_exception) .of(ev) else null;
     var scratch: std.heap.ArenaAllocator = .init(c.gpa);
     defer scratch.deinit();

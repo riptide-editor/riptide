@@ -89,3 +89,9 @@ pub fn props(io: Io, p: []const u8) Props {
     const st = Io.Dir.cwd().statFile(io, p, .{}) catch return .{};
     return .{ .size = st.size, .modified = info.timestampOf(st.mtime) };
 }
+
+/// Whether `p` is on another machine's share or a device, where looking for
+/// a file tells that machine who looks.
+pub fn isShare(p: []const u8) bool {
+    return p.len >= 2 and path.isSep(p[0]) and path.isSep(p[1]);
+}

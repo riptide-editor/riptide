@@ -18,6 +18,7 @@ const RichHover = @import("RichHover.zig");
 const place_mod = @import("place.zig");
 const selection = @import("selection.zig");
 const stepping = @import("stepping.zig");
+pub const CrashRequest = @import("crash_attach.zig").Request;
 const Lines = @import("text_lines.zig").Lines;
 const MemorySearch = @import("memory/Search.zig");
 const DisasmStore = @import("disasm/Store.zig");
@@ -111,6 +112,8 @@ thread_wait: ?selection.Wait = null,
 /// The messages of the last Attach and Detach, and whether they go on.
 attach_id: dbg_engine.MsgId = 0,
 attaching: bool = false,
+/// The command line's attach, until it is done (`crash_attach.zig`).
+crash: ?CrashRequest = null,
 detach_id: dbg_engine.MsgId = 0,
 detaching: bool = false,
 /// The message of the last crash dump opened, whether that goes on, and
@@ -242,9 +245,14 @@ pub fn waiting(self: *const Debugger) bool {
     return self.attaching or self.opening_dump;
 }
 
+/// Whether `process` is a crash dump, the engine's or a debug adapter's.
+pub fn isDump(self: *const Debugger, process: dbg_engine.Handle) bool {
+    return dbg_engine.isDump(process) or self.dap.isDump(process);
+}
+
 /// Whether the thread selected is a crash dump's.
 pub fn onDump(self: *const Debugger) bool {
-    return if (self.stopped) |s| dbg_engine.isDump(s.thread) else false;
+    return if (self.stopped) |s| self.isDump(s.process) else false;
 }
 
 /// The targets `launch_and_run` starts: those enabled, or with none enabled
@@ -654,7 +662,7 @@ pub fn apply(self: *Debugger, evs: []const Event) Allocator.Error!void {
             }
         },
         .new_proc => {
-            const dump = dbg_engine.isDump(ev.entity);
+            const dump = self.isDump(ev.entity);
             if (!dump and self.live() == 0) self.output.clearRetainingCapacity();
             self.processes += 1;
             self.dumps += @intFromBool(dump);
@@ -663,7 +671,7 @@ pub fn apply(self: *Debugger, evs: []const Event) Allocator.Error!void {
         },
         .end_proc => {
             self.processes -|= 1;
-            if (dbg_engine.isDump(ev.entity)) self.dumps -|= 1;
+            if (self.isDump(ev.entity)) self.dumps -|= 1;
             const gone = if (self.stopped) |s| s.process.eql(ev.entity) else false;
             if (self.processes == 0) self.endRunTo();
             if (self.processes == 0 or gone) {

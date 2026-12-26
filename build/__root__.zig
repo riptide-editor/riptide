@@ -48,6 +48,12 @@ pub fn build(b: *std.Build) !void {
     if (target.result.os.tag == .windows) move_aside.add(b, rstd_mod, install, "riptide.exe");
     b.getInstallStep().dependOn(&install.step);
 
+    // what debugs on another machine for a riptide here (#766)
+    const stub_mod = b.createModule(.{ .root_source_file = b.path("src/__stub__.zig"), .target = target, .optimize = optimize });
+    stub_mod.addOptions("build_options", commonOptions(b, false));
+    rstd_mod.addImportToModule(stub_mod);
+    b.installArtifact(b.addExecutable(.{ .name = "riptide-stub", .root_module = stub_mod }));
+
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
     run_cmd.addPassthruArgs();

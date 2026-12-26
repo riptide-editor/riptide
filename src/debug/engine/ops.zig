@@ -4,7 +4,7 @@
 //! (`d_ctrl_thread__launch`, `__attach`, `__kill`, `__kill_all`,
 //! `__detach`, and `D_MsgKind_SetModuleDebugInfoPath` in
 //! `d_ctrl_thread__entry_point`) at d33d0a49 (MIT; Epic Games Tools), on
-//! this machine only.
+//! this machine or through a stub on another.
 
 const std = @import("std");
 const rstd = @import("rstd");
@@ -14,11 +14,12 @@ const dumps = @import("dumps/open.zig");
 const next_event = @import("next_event.zig");
 const Ctrl = @import("Ctrl.zig");
 const Remote = @import("remote/Remote.zig");
-const output_pipe = @import("output_pipe.zig");
+const Launcher = @import("Launcher.zig");
+const Stub = @import("stub/Stub.zig");
 
 const Allocator = std.mem.Allocator;
 const demon = rstd.demon;
-const kernel32 = rstd.win32.kernel32;
+
 const Msg = types.Msg;
 const Handle = types.Handle;
 const EventCause = types.EventCause;
@@ -32,34 +33,38 @@ const EventCause = types.EventCause;
 /// With `stdin_path`, it reads that file as its standard input
 /// (`ds_ctrl_launch`); one that cannot be opened is an error event. It is
 /// in a job of its own, which ends it with the engine (`LaunchJobs.zig`).
+/// With `stub` it starts on that one's machine.
 pub fn launch(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
-    if (c.machines.remote.has()) return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = "There was an error starting the program: " ++ beside_remote }});
-    const stdin: ?std.Io.File = if (m.stdin_path.len == 0) null else std.Io.Dir.cwd().openFile(c.io, m.stdin_path, .{}) catch {
-        const text = try arena.print("The standard input {s} could not be opened", .{m.stdin_path});
-        return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = text }});
+    if (m.stub.len != 0) return launchThere(c, arena, m);
+    if (beside(c, .local)) |why| return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = try arena.print("There was an error starting the program: {s}", .{why}) }});
+    const result = try c.launcher.launch(c.gpa, c.io, arena, &c.machines.local, .{
+        .program = .{
+            .cmd_line = m.cmd_line,
+            .path = m.path,
+            .env = m.env,
+            .inherit_env = m.env_inherit,
+            .debug_subprocesses = m.debug_subprocesses,
+            .no_window = m.no_window,
+            .new_console = m.new_console,
+        },
+        .outer_job = m.job,
+        .stdin_path = m.stdin_path,
+        .capture_output = m.capture_output,
+        .output_id = m.msg_id,
+    });
+    const pid = switch (result) {
+        .pid => |p| p,
+        .refused => |why| return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = why }}),
     };
-    defer if (stdin) |f| f.close(c.io);
-    if (stdin) |f| if (kernel32.SetHandleInformation(f.handle, 1, .{ .INHERIT = 1 }) == 0) {
-        const text = try arena.print("The standard input {s} could not be given to the program", .{m.stdin_path});
-        return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = text }});
-    };
-    const pipe: ?output_pipe.Pipe = if (m.capture_output) output_pipe.Pipe.make(c.io) else null;
-    // the program has the write end; the read end is the reader's once it starts
-    defer if (pipe) |p| {
-        _ = kernel32.CloseHandle(p.write);
-    };
-    var reading = false;
-    defer if (pipe) |p| if (!reading) {
-        _ = kernel32.CloseHandle(p.read);
-    };
-    const out: ?*anyopaque = if (pipe) |p| p.write else null;
-    try c.jobs.reserve(c.gpa);
-    const job = rstd.windows.job.Job.create() catch {
-        return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = "There was an error starting the program: no job could be made for it" }});
-    };
-    var held = false;
-    defer if (!held) job.close();
-    const pid = c.machines.launch(.{
+    try started(c, m, pid);
+}
+
+/// `launch` through the stub at `m.stub`: the paths of the program, its
+/// folder and its standard input are that machine's.
+fn launchThere(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
+    var refused: Stub.Refused = .{ .why = beside(c, .stub) orelse "" };
+    const program = if (m.cmd_line.len != 0) m.cmd_line[0] else "";
+    const pid = if (refused.why.len != 0) null else try c.machines.stub.launch(arena, stubAddress(m), c.stubSink(), .{
         .cmd_line = m.cmd_line,
         .path = m.path,
         .env = m.env,
@@ -67,31 +72,24 @@ pub fn launch(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
         .debug_subprocesses = m.debug_subprocesses,
         .no_window = m.no_window,
         .new_console = m.new_console,
-        .job = m.job,
-        .inner_job = job.handle,
-        .stdin = if (stdin) |f| f.handle else null,
-        .stdout = out,
-        .stderr = out,
-    }) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => {
-            const program = if (m.cmd_line.len != 0) m.cmd_line[0] else "";
-            const why = switch (err) {
-                error.StartFailed => "Windows could not start it",
-                error.CannotAssignJob => "it could not be put in the debugger's job",
-                else => @errorName(err),
-            };
-            const text = try arena.print("There was an error starting {s}: {s}", .{ program, why });
-            try c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = text }});
-            return;
-        },
+        .stdin_path = m.stdin_path,
+        .capture_output = m.capture_output,
+    }, m.msg_id, &refused);
+    const id = pid orelse {
+        // the stub's words name the program
+        const text = if (refused.there) refused.why else try arena.print("There was an error starting {s} through the stub: {s}", .{ program, refused.why });
+        return c.pushEvents(&.{.{ .kind = .@"error", .cause = refused.cause(), .msg_id = m.msg_id, .string = text }});
     };
-    c.jobs.add(pid, job);
-    held = true;
-    if (pipe) |p| {
-        try output_pipe.start(c, p.read, m.msg_id);
-        reading = true;
-    }
+    try c.machines.stub.addImage(m.local_image);
+    try started(c, m, id);
+}
+
+fn stubAddress(m: *const Msg) Stub.Address {
+    return .{ .text = m.stub, .secret = m.stub_secret };
+}
+
+/// What waits under the root for the process `pid` to appear.
+fn started(c: *Ctrl, m: *const Msg, pid: u64) Allocator.Error!void {
     startCounts(c);
     c.launch_or_attach_counter += 1;
     const store = c.storeWriteBegin();
@@ -111,33 +109,31 @@ pub fn launch(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
 /// message's ID.
 pub fn connect(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     const image = if (m.cmd_line.len != 0) m.cmd_line[0] else "";
-    var why: []const u8 = "a target of its own is debugged alone";
+    var why: []const u8 = beside(c, .remote) orelse "";
     try c.attached.ensureUnusedCapacity(c.gpa, 1);
-    const process = if (debugsLocal(c)) null else try c.machines.connect(arena, .{ .address = m.gdb, .image = image, .load_offset = m.load_offset }, &why);
+    const process = if (why.len != 0) null else try c.machines.connect(arena, .{ .address = m.gdb, .image = image, .load_offset = m.load_offset }, &why);
     if (process == null) return c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = try arena.print("There was an error connecting to {s}: {s}", .{ m.gdb, why }) }});
     // RIPTIDE did not start it, so its end lets it go
     if (process) |p| c.attached.appendAssumeCapacity(p);
-    startCounts(c);
-    c.launch_or_attach_counter += 1;
-    const store = c.storeWriteBegin();
-    defer c.storeWriteEnd();
-    for (m.entry_points) |name| {
-        const e = try store.alloc(store.root, .entry_point, .null, .zero, Remote.pid);
-        try store.equipString(e, name);
-    }
-    const id = try store.alloc(store.root, .launch_msg_id, .null, .zero, Remote.pid);
-    id.src_msg_id = m.msg_id;
+    try started(c, m, Remote.pid);
 }
 
 /// Whether a program on this machine is debugged or was just started.
 fn debugsLocal(c: *Ctrl) bool {
-    if (c.launch_or_attach_counter != 0) return !c.machines.remote.has();
+    if (c.launch_or_attach_counter != 0) return !c.machines.remote.has() and !c.machines.stub.has();
     var it = c.store.root.first;
     while (it) |e| : (it = e.next) if (e.kind == .process and types.sideOf(e.handle) == .local) return true;
     return false;
 }
 
-const beside_remote = "a target behind a gdb server is debugged, which is debugged alone";
+/// Why nothing of `side` is debugged now, as something of another is; null
+/// where nothing is in the way.
+fn beside(c: *Ctrl, side: types.Side) ?[]const u8 {
+    if (side != .remote and c.machines.remote.has()) return "a target behind a gdb server is debugged, which is debugged alone";
+    if (side != .stub and c.machines.stub.has()) return "programs are debugged through a stub, and none beside them";
+    if (side != .local and debugsLocal(c)) return "programs on this machine are debugged, and none beside them";
+    return null;
+}
 
 /// The breakpoints' hits are counted anew where nothing is debugged yet.
 fn startCounts(c: *Ctrl) void {
@@ -151,15 +147,14 @@ fn startCounts(c: *Ctrl) void {
 /// with no thread named. A process that cannot be attached to is an error
 /// event after that, which the reference does not say.
 pub fn attach(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
-    var why: []const u8 = "";
-    if (c.machines.remote.has()) {
-        why = beside_remote;
-    } else if (c.machines.attach(m.os_id)) {} else |err| why = switch (err) {
-        error.NotRunning => "it does not run, or a debugger has it already",
-        error.AccessDenied => "Windows does not allow it",
-        error.AttachFailed => "Windows could not attach to it",
-    };
-    const good = why.len == 0;
+    const there = m.stub.len != 0;
+    var refused: Stub.Refused = .{ .why = beside(c, if (there) .stub else .local) orelse "" };
+    if (refused.why.len == 0) {
+        if (there) {
+            if (try c.machines.stub.attach(arena, stubAddress(m), c.stubSink(), m.os_id, &refused)) try c.machines.stub.addImage(m.local_image);
+        } else if (c.machines.attach(m.os_id)) {} else |err| refused.why = Launcher.whyNotAttached(err);
+    }
+    const good = refused.why.len == 0;
     if (good) {
         try c.attached.ensureUnusedCapacity(c.gpa, 1);
         startCounts(c);
@@ -181,7 +176,19 @@ pub fn attach(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
         }
     }
     try c.pushEvents(&.{.{ .kind = .stopped, .cause = .finished, .msg_id = m.msg_id, .os_id = if (good) m.os_id else 0 }});
-    if (!good) try c.pushEvents(&.{.{ .kind = .@"error", .msg_id = m.msg_id, .string = try arena.print("There was an error attaching to {s}: {s}", .{ if (m.path.len != 0) m.path else try arena.print("process {d}", .{m.os_id}), why }) }});
+    if (!good) try c.pushEvents(&.{.{ .kind = .@"error", .cause = refused.cause(), .msg_id = m.msg_id, .string = try arena.print("There was an error attaching to {s}: {s}", .{ if (m.path.len != 0) m.path else try arena.print("process {d}", .{m.os_id}), refused.why }) }});
+}
+
+/// The connection to the stub is lost while nothing runs: what was behind it
+/// is said gone. A run finds that itself.
+pub fn stubLost(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
+    if (!c.machines.stub.isLost()) return;
+    var ctrls: demon.RunCtrls = .{};
+    while (c.machines.stub.has() or c.dmn_head < c.dmn_events.items.len) {
+        const ev = try next_event.next(c, arena, m, &ctrls);
+        if (ev.kind == .@"error") break;
+    }
+    try c.pushEvents(&.{.{ .kind = .stopped, .cause = .finished, .msg_id = m.msg_id }});
 }
 
 /// Runs the process `p` alone until it ends, an error, or a halt; the
@@ -254,7 +261,7 @@ pub fn detach(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     if (types.isDump(m.entity)) return closeDump(c, arena, m);
     const pid = if (c.store.fromHandle(m.entity)) |p| p.os_id else 0;
     // before it runs on, and may start another
-    const free = if (types.isRemote(m.entity)) true else if (c.jobs.letGo(c.gpa, pid)) true else |err| switch (err) {
+    const free = if (types.sideOf(m.entity) != .local) true else if (c.launcher.jobs.letGo(c.gpa, pid)) true else |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.CannotLetGo => false,
     };

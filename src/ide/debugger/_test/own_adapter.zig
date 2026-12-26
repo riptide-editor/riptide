@@ -162,7 +162,7 @@ test "ide debugger: on Windows's Debugger Engine, a kernel dump, its PDB fetched
         }
         try testing.expect(d.dap.session != null);
         try testing.expectEqual(@intFromBool(download), server.count());
-        try testing.expect(std.mem.startsWith(u8, f.frame.status, "Bug check 0xd1 (DRIVER_IRQL_NOT_LESS_OR_EQUAL) with 0xffffa00000000008, 0x2, 0x0, "));
+        try testing.expect(std.mem.find(u8, f.frame.status, "Bug check 0xd1 (DRIVER_IRQL_NOT_LESS_OR_EQUAL) with 0xffffa00000000008, 0x2, 0x0, ") != null);
         try f.frame.queue.push("kill_all", .{});
         try dap_test.stepUntil(&f, dap_test.ended);
     }
