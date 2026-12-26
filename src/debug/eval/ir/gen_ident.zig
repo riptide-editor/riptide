@@ -151,6 +151,7 @@ fn resolvePath(g: *gen.Gen, expr: *Expr, path: Path, m: *Mapped, result: *IrTree
             result.root = try build.bytecodeNoCopy(g.a, try lower.bytecodeFromOplist(g.a, &oplist));
             result.type_key = p_tree.type_key;
             result.mode = p_tree.mode;
+            result.user_data = p_tree.user_data;
             result.auto_hook = p_tree.auto_hook;
             var msgs = try p_tree.msgs.copy(g.a);
             result.msgs.concatInPlace(&msgs);

@@ -24,6 +24,7 @@ const text_view = @import("../../text_view.zig");
 const Frame = @import("../../Frame.zig");
 const Evaluator = @import("../Evaluator.zig");
 const collections = @import("../collections.zig");
+const call_function = @import("../call_function.zig");
 const cells = @import("cells.zig");
 const commit_value = @import("../commit_value.zig");
 const filter = @import("filter.zig");
@@ -102,6 +103,7 @@ pub fn inputOf(fr: *Frame) Evaluator.Input {
     in.regs = row.regs;
     in.cfa = row.cfa;
     in.infer = fr.infer_parameters;
+    in.calls = &dbg.calls;
     in.callers = dbg.stack.rows[dbg.stack.selected..];
     in.frames = dbg.stack.rows;
     return in;
@@ -139,7 +141,7 @@ pub fn openFilter(fr: *Frame, id: u64) std.mem.Allocator.Error!void {
 pub fn openQuery(fr: *Frame, id: u64, kind: query_bar.Kind) std.mem.Allocator.Error!void {
     const st = try filterOf(fr, id) orelse return file_tabs.openQuery(fr, id, kind);
     var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
-    st.query.begin(kind, file_tabs.folder(fr, &buf));
+    st.query.begin(kind, if (kind.startsInFolder()) file_tabs.folder(fr, &buf) else "");
 }
 
 /// The table of `query` in `ctx`'s tab, below its query row, its outcome.
@@ -349,6 +351,7 @@ pub fn buildWatch(ctx: Context) core.Error!void {
         error.CannotWrite => fr.setStatus("The watch is kept until the project's settings can be written"),
     };
     fr.debugger.tables.evaluator.invalidate();
+    if (watch) |e| if (e.by_return) try call_function.run(fr, ctx.ui.buildArena(), e.text);
 }
 
 /// The index in the project's list of a watch row's ID: the new row's

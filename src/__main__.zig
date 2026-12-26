@@ -5,7 +5,6 @@ const sysinfo = @import("builtin");
 const rstd = @import("rstd");
 
 const check = @import("commands/check.zig");
-const dap_command = @import("commands/dap.zig");
 const files = @import("code/files.zig");
 const ide = @import("ide/__root__.zig");
 const init_command = @import("commands/init.zig");
@@ -13,6 +12,7 @@ const mcp_command = @import("commands/mcp.zig");
 const package_command = @import("commands/package.zig");
 const package_fetch = @import("gui/package_fetch.zig");
 const packages = @import("packages/__root__.zig");
+const dap_command = @import("debug/dap_command.zig");
 const rdi_command = @import("debug/rdi_command.zig");
 const resources_command = @import("commands/resources.zig");
 const DebugInfo = @import("debug/info/DebugInfo.zig");
@@ -38,7 +38,7 @@ const usage =
     \\       riptide package fetch [--index ADDRESS] [--local FOLDER]
     \\       riptide package list | install NAME | remove NAME [--local FOLDER]
     \\       riptide mcp
-    \\       riptide dap dbgeng [--symbols FOLDER]...
+    \\       riptide dap dbgeng [--symbols FOLDER]... [--fetch FOLDER URL...]
     \\       riptide version | help
     \\
     \\Without a command, riptide opens its window, on the project of FOLDER if one

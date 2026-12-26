@@ -27,6 +27,7 @@ pub const expr = @import("expr.zig");
 pub const parse = @import("parse.zig");
 pub const interpret = @import("interpret.zig");
 pub const entry_values = @import("entry_values.zig");
+pub const calls = @import("calls.zig");
 pub const bundles = @import("bundles.zig");
 pub const complete = @import("complete.zig");
 pub const hooks = @import("hooks.zig");
@@ -62,6 +63,7 @@ pub const ir = struct {
     pub const gen = @import("ir/gen.zig");
     pub const gen_access = @import("ir/gen_access.zig");
     pub const gen_call = @import("ir/gen_call.zig");
+    pub const gen_function_call = @import("ir/gen_function_call.zig");
     pub const gen_ident = @import("ir/gen_ident.zig");
     pub const gen_leaf = @import("ir/gen_leaf.zig");
     pub const gen_ops = @import("ir/gen_ops.zig");
@@ -84,6 +86,7 @@ test {
     _ = interpret;
     _ = entry_values;
     _ = bundles;
+    _ = calls;
     _ = hooks;
     _ = types.kinds;
     _ = types.keys;
@@ -107,6 +110,7 @@ test {
     _ = @import("_test/entry_values.zig");
     _ = @import("_test/lenses.zig");
     _ = @import("_test/lens_links.zig");
+    _ = @import("_test/lens_blocks.zig");
     _ = @import("_test/viz.zig");
     _ = @import("_test/decls.zig");
 }

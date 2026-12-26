@@ -5,7 +5,7 @@
 //! end are said as the engine's events.
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const rstd = @import("rstd");
 const engine = @import("../engine/__root__.zig");
 const image_arch = @import("../info/image_arch.zig");
 const Process = @import("../../project/Process.zig");
@@ -13,6 +13,7 @@ const Session = @import("Session.zig");
 const Values = @import("Values.zig");
 const scopes = @import("scopes.zig");
 
+const dap = rstd.dap;
 const Allocator = std.mem.Allocator;
 const Client = dap.Client;
 
@@ -50,7 +51,7 @@ fn answered(s: *Session, p: Session.Purpose, result: Client.Result) Allocator.Er
             try begin(s);
         },
         .set_breakpoints => |numbers| if (result == .breakpoints) try s.bps.answered(numbers, result.breakpoints),
-        .run, .pause, .goto, .end => {},
+        .run, .pause, .goto, .restart_frame, .end => {},
         // what else it changed is not said, so all of the frame is asked again
         .set => {
             s.memory.invalidate();
@@ -63,6 +64,7 @@ fn answered(s: *Session, p: Session.Purpose, result: Client.Result) Allocator.Er
             if (s.state == .stopped and s.frames_done) try askFrame(s);
         },
         .goto_targets => |line| if (result == .goto_targets) try gotTargets(s, line, result.goto_targets),
+        .step_in_targets => |stop| if (result == .step_in_targets and s.state == .stopped and s.stops == stop) try gotStepTargets(s, result.step_in_targets),
         .threads => if (result == .threads) try gotThreads(s, result.threads),
         .stack => |thread| if (result == .stack) try gotStack(s, thread, result.stack.frames),
         .scopes => |r| if (result == .scopes and r.gen == s.values.gen) try scopes.got(s, result.scopes),
@@ -97,7 +99,7 @@ fn failed(s: *Session, arena: Allocator, p: Session.Purpose, message: []const u8
             s.pausing = false;
             try s.say(.{ .kind = .@"error", .string = message });
         },
-        .set_breakpoints, .set, .goto_targets, .goto => try s.say(.{ .kind = .@"error", .string = message }),
+        .set_breakpoints, .set, .goto_targets, .goto, .restart_frame, .step_in_targets => try s.say(.{ .kind = .@"error", .string = message }),
         .read_memory => |r| try s.memory.answered(r, &.{}),
         .write_memory => try s.say(.{ .kind = .@"error", .string = message }),
         .end => {},
@@ -163,6 +165,14 @@ fn gotTargets(s: *Session, line: u64, targets: []const dap.types.GotoTarget) All
     try s.ask(.goto, try s.adapter.client.goto(s.gpa, thread, to.id));
 }
 
+fn gotStepTargets(s: *Session, list: []const dap.types.StepInTarget) Allocator.Error!void {
+    const a = s.stop_arena.allocator();
+    const own = try a.dupe(dap.types.StepInTarget, list);
+    for (own) |*t| t.label = try a.dupe(u8, t.label);
+    s.step_targets = own;
+    s.step_targets_new = true;
+}
+
 /// The debuggee is there once launched and configured: said once, and
 /// running unless it stopped meanwhile.
 fn begin(s: *Session) Allocator.Error!void {
@@ -180,6 +190,9 @@ fn sayBegun(s: *Session) Allocator.Error!void {
     try s.say(.{ .kind = .new_proc, .entity = s.processHandle() });
 }
 
+/// The reason that RIPTIDE's adapter gives for a kernel dump's stop.
+const bug_check = rstd.windows.dbgeng.Adapter.bug_check;
+
 /// The engine's stop event of the session's stop.
 pub fn stoppedEvent(s: *const Session) engine.Event {
     const st = s.stop orelse return .{ .kind = .stopped };
@@ -190,7 +203,7 @@ pub fn stoppedEvent(s: *const Session) engine.Event {
         .pause => .interrupted_by_halt,
         .exception => .interrupted_by_exception,
         .step => .finished,
-        .goto, .other => .null,
+        .goto, .other => if (std.mem.eql(u8, st.reason_text, bug_check)) .interrupted_by_bug_check else .null,
     };
     if (ev.cause == .user_breakpoint) {
         for (st.hit_breakpoints) |id| if (s.bps.numberOf(id)) |n| {
@@ -199,7 +212,7 @@ pub fn stoppedEvent(s: *const Session) engine.Event {
         };
     }
     // the adapter's words for what the engine would say by its code
-    if (ev.cause == .interrupted_by_exception) ev.string = st.text orelse st.description orelse st.reason_text;
+    if (ev.cause == .interrupted_by_exception or ev.cause == .interrupted_by_bug_check) ev.string = st.text orelse st.description orelse st.reason_text;
     return ev;
 }
 
@@ -244,6 +257,8 @@ fn stopped(s: *Session, st: dap.events.Stopped) Allocator.Error!void {
     s.stop = copy;
     s.threads = &.{};
     s.frames = &.{};
+    s.step_targets = &.{};
+    s.step_targets_new = false;
     s.frames_thread = null;
     s.frames_done = false;
     s.selected = 0;

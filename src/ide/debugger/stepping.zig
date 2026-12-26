@@ -18,6 +18,7 @@ const artifact = rstd.artifact;
 const dbg_engine = debug.engine;
 const trap_net = dbg_engine.trap_net;
 const Cmd = Debugger.Cmd;
+const RegBlock = rstd.arch.x64.RegBlock;
 const StepPast = dbg_engine.step_past.StepPast;
 
 /// The run a command asks for: `D_RunKind`, its flags and its traps.
@@ -69,7 +70,10 @@ pub fn plan(d: *Debugger, arena: Allocator, cmd: Cmd, past: []const StepPast) Al
     } orelse return .{ .fail = "Must have a selected thread to step." };
     if (frozen) return .{ .fail = "Must thaw selected thread before stepping." };
 
-    const net = try trap_net.fromThread(e.ctrl, arena, kindOf(cmd), s.thread, past);
+    const net = if (cmd == .step_into_call)
+        try dbg_engine.step_targets.netInto(e.ctrl, arena, s.thread, d.into_call) orelse return .{ .fail = "The line does not have that call any more." }
+    else
+        try trap_net.fromThread(e.ctrl, arena, kindOf(cmd), s.thread, past);
     const good = net.good_read or !net.good_line_info;
     if (!good) {
         if (d.step_retries < 100) {
@@ -170,9 +174,17 @@ pub fn setNextStatement(d: *Debugger, arena: Allocator, file: []const u8, line: 
     } else return "No code for that line in the stopped program.";
     var block = try e.ctrl.regBlock(s.thread);
     block.rip = vaddr;
-    if (!try e.ctrl.threadWriteRegs(s.thread, &block)) return "The thread's registers could not be written.";
+    return moveThread(d, &block);
+}
+
+/// Gives the stopped thread the registers `block`, which have it elsewhere;
+/// what the status says where they cannot be written.
+pub fn moveThread(d: *Debugger, block: *const RegBlock) Allocator.Error!?[]const u8 {
+    const s = &(d.stopped orelse return null);
+    const e = d.engine orelse return null;
+    if (!try e.ctrl.threadWriteRegs(s.thread, block)) return "The thread's registers could not be written.";
     // the views follow the thread to its new place
-    s.vaddr = vaddr;
+    s.vaddr = block.rip;
     s.place = null;
     d.place_pending = true;
     d.stack.reset();

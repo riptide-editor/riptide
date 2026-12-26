@@ -41,6 +41,11 @@ test "lister: the commands listed match every part of the needle somewhere" {
     try testing.expectEqualDeep(@as([]const []const u8, &.{"close"}), try names(a, &map, "", "kill"));
     try testing.expectEqualDeep(@as([]const []const u8, &.{"close"}), try names(a, &map, "", "ctrl w"));
     try testing.expectEqualDeep(@as([]const []const u8, &.{}), try names(a, &map, "", "split kill"));
+    // whose name was typed whole comes before the others that match
+    const saves = [_]Spec{ .{ .name = "save_theme", .display_name = "Save Theme" }, .{ .name = "save", .display_name = "Save" } };
+    const listed = try commands.filter.listed(a, &saves, &map, "", "save ");
+    try testing.expectEqualStrings("save", listed[0].name);
+    try testing.expectEqualStrings("save_theme", listed[1].name);
     try testing.expectEqualDeep(@as([]const []const u8, &.{"files"}), try names(a, &map, "tab_commands", ""));
 }
 

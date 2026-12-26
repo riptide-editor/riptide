@@ -25,6 +25,7 @@ const Debugger = @import("Debugger.zig");
 const dap_link = @import("dap_link.zig");
 const Engine = @import("Engine.zig");
 const place_mod = @import("place.zig");
+const step_into_function = @import("step_into_function.zig");
 const stepping = @import("stepping.zig");
 const stop_focus = @import("stop_focus.zig");
 const target_commands = @import("target_commands.zig");
@@ -95,8 +96,8 @@ comptime {
 /// The Debug menu's commands, and their letters: the reference's Control
 /// menu, with the breakpoint's, run to line and set next statement after
 /// them.
-pub const menu = [_][]const u8{ "run", "kill_all", "restart", "halt", "run_with_exception", "", "step_into", "step_over", "step_out", "", "attach", "detach", "open_crash_dump", "open_crash_dump_in_engine", "write_crash_dump", "", "toggle_breakpoint", "run_to_line", "set_next_statement" };
-pub const menu_codepoints = [_]u21{ 'r', 'k', 's', 'h', 'x', 0, 'i', 'o', 't', 0, 'a', 'd', 'c', 'e', 'w', 0, 'b', 'l', 'n' };
+pub const menu = [_][]const u8{ "run", "kill_all", "restart", "halt", "run_with_exception", "", "step_into", "step_into_function", "step_over", "step_out", "", "attach", "detach", "open_crash_dump", "open_crash_dump_in_engine", "write_crash_dump", "", "toggle_breakpoint", "run_to_line", "set_next_statement", "return_from_frame", "return_from_frame_with_value", "restart_frame" };
+pub const menu_codepoints = [_]u21{ 'r', 'k', 's', 'h', 'x', 0, 'i', 'u', 'o', 't', 0, 'a', 'd', 'c', 'e', 'w', 0, 'b', 'l', 'n', 'f', 'v', 'm' };
 
 comptime {
     std.debug.assert(menu.len == menu_codepoints.len);
@@ -314,10 +315,11 @@ fn inputs(fr: *Frame, arena: Allocator) Allocator.Error!Debugger.Inputs {
             .file_path = f,
             .line = try fr.debugger.lines.toBuilt(fr, file, b.line),
             .vaddr_expr = b.address,
+            .module = std.mem.trim(u8, b.module, " \t"),
             .condition = b.condition,
             .ignore_hits = b.ignore_hits,
             .log_message = b.log_message,
-            .flags = .{ .break_on_write = b.break_on_write, .break_on_read = b.break_on_read, .break_on_execute = b.break_on_execute },
+            .flags = .{ .break_on_write = b.break_on_write, .break_on_read = b.break_on_read, .break_on_execute = b.break_on_execute, .module_unload = b.module_unload },
             .size = b.address_range_size,
         });
     }
@@ -390,6 +392,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     }
     if (d.dap.members.items.len == 0) d.dap.detached.clearRetainingCapacity();
     if (adapter) {
+        try step_into_function.poll(fr);
         try dap_link.tick(fr, arena);
     } else d.tick(try inputs(fr, arena)) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -397,7 +400,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     };
     // those a run is given for the first time have no code until it says so
     if (!adapter) for (d.msgs.items) |m| if (m.kind == .run) for (m.user_bps) |x| if (breakpointOf(fr, x.id)) |b| {
-        if (b.bound == .unknown) b.bound = .no;
+        if (b.bound == .unknown and x.module.len == 0) b.bound = .no;
     };
     if (!adapter) try path_map_commands.poll(fr, arena);
     // the view its output goes to, as a build's (#650)
@@ -501,6 +504,7 @@ pub fn stopWhy(arena: Allocator, ev: ?engine.Event) Allocator.Error![]const u8 {
     const e = ev orelse return "Stopped";
     return switch (e.cause) {
         .user_breakpoint => {
+            if (e.of_module) return arena.print("Stopped as a module was {s}: {s}", .{ if (e.bp_flags.module_unload) "unloaded" else "loaded", e.string });
             const at = if (e.bp_flags.trapFlags() == 0) "a breakpoint" else try arena.print("data breakpoint {d}, {s}", .{ e.u64_code, accessed(e.bp_flags) });
             return if (e.string.len == 0) arena.print("Stopped at {s}", .{at}) else arena.print("Stopped at {s} whose condition could not be evaluated ({s})", .{ at, e.string });
         },
@@ -521,6 +525,7 @@ pub fn stopWhy(arena: Allocator, ev: ?engine.Event) Allocator.Error![]const u8 {
         },
         .interrupted_by_trap => "Stopped by a trap",
         .interrupted_by_halt => "Halted",
+        .interrupted_by_bug_check => e.string,
         .@"error" => "Stopped by an error",
         .null, .finished => "Stopped",
     };

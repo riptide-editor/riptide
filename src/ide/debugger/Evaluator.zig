@@ -98,6 +98,8 @@ pub const Input = struct {
     thrown: debug.engine.Thrown = .{},
     /// What the function the thread has stepped out of returned.
     returned: ?debug.engine.returned.Returned = null,
+    /// The calls of functions made for expressions.
+    calls: ?*eval.calls.Table = null,
     /// A debug adapter's values, where one debugs: the collections are
     /// of them (`dap_sets.zig`).
     dap: ?*debug.dap.Values = null,
@@ -256,6 +258,7 @@ pub fn begin(self: *Evaluator, in: Input) core.Error!void {
         .cfa = in.cfa,
         .frames = entry_frames,
         .infer = in.infer,
+        .calls = in.calls,
     }, .{ .type_views = views, .hook_fallback = if (in.stl_type_views) eval.cpp_types.hookFromType else eval.zig_types.hookFromType });
     // zwanzig-disable-next-line optional-unwrap -- `scope.begin` always makes the macro map
     const macro_map = s.ir.macro_map.?;

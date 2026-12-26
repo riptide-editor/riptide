@@ -48,7 +48,8 @@ pub fn openDump(fr: *Frame, arena: Allocator, path: []const u8) Allocator.Error!
 
 /// The command line of RIPTIDE's own adapter, given the folders that
 /// RIPTIDE's engine finds PDBs in, in `arena`; empty where this program's
-/// path is not known. It fetches nothing.
+/// path is not known. It fetches PDBs for a kernel dump alone, from the same
+/// servers.
 fn ownCommand(fr: *const Frame, arena: Allocator) Allocator.Error![]const []const u8 {
     const own = fr.debugger.dap.own;
     if (own.exe.len == 0) return &.{};
@@ -57,7 +58,13 @@ fn ownCommand(fr: *const Frame, arena: Allocator) Allocator.Error![]const []cons
     for (fr.symbols.value.path) |p| {
         if (p.len != 0 and !debug.info.symbols.isServer(p)) try argv.appendSlice(arena, &.{ "--symbols", p });
     }
-    if (own.symbols_dir.len != 0) try argv.appendSlice(arena, &.{ "--symbols", own.symbols_dir });
+    if (own.symbols_dir.len == 0) return argv.items;
+    const folders = argv.items.len;
+    try argv.appendSlice(arena, &.{ "--fetch", own.symbols_dir });
+    if (fr.symbols.value.download) for (fr.symbols.value.path) |p| {
+        if (debug.info.symbols.isServer(p)) try argv.append(arena, p);
+    };
+    if (argv.items.len == folders + 2) argv.items[folders] = "--symbols";
     return argv.items;
 }
 
@@ -130,6 +137,33 @@ pub fn setNext(fr: *Frame, file: []const u8, line: u32) Allocator.Error!?[]const
     return null;
 }
 
+/// Restart Frame: the frame selected begun again; what the status says
+/// where it cannot be.
+pub fn restartFrame(fr: *Frame) Allocator.Error!?[]const u8 {
+    const s = live(&fr.debugger) orelse return "Nothing is stopped";
+    if (!s.isStopped()) return "Must halt before leaving a frame.";
+    if (!s.caps.restart_frame) return "The debug adapter does not restart a frame";
+    return if (try s.restartFrame()) null else "The call stack is not there yet";
+}
+
+/// Asks for the calls of the selected frame's line, which
+/// `step_into_function.poll` goes on with; what the status says where they
+/// cannot be.
+pub fn askStepInTargets(fr: *Frame) Allocator.Error!?[]const u8 {
+    const s = live(&fr.debugger) orelse return "Nothing is stopped";
+    if (!s.isStopped()) return "Must halt before stepping into a function.";
+    if (!s.caps.step_in_targets) return "The debug adapter does not say the calls of a line";
+    return if (try s.askStepInTargets()) null else "The call stack is not there yet";
+}
+
+/// Steps into the call `target` of those the adapter gave.
+pub fn stepInTarget(fr: *Frame, target: i64) Allocator.Error!?[]const u8 {
+    const s = live(&fr.debugger) orelse return "Nothing is stopped";
+    if (!s.isStopped()) return "Must halt before stepping into a function.";
+    try dap_group.goOn(&fr.debugger, .{ .kind = .into, .target = target });
+    return null;
+}
+
 /// Whether the adapter of the session shown says it does `what`.
 pub fn can(fr: *const Frame, comptime what: []const u8) bool {
     const s = fr.debugger.dap.session orelse return false;
@@ -159,6 +193,8 @@ fn run(fr: *Frame, arena: Allocator, cmd: Debugger.Cmd) Allocator.Error!void {
         .step_into, .step_over => if (there) {
             try dap_group.goOn(d, .{ .kind = if (cmd == .step_into) .into else .over, .by_instruction = d.prefer_disasm });
         } else try launch(fr, arena, true),
+        // `stepInTarget`'s through an adapter
+        .step_into_call => {},
         .step_into_inst => try dap_group.goOn(d, .{ .kind = .into, .by_instruction = true }),
         .step_over_inst => try dap_group.goOn(d, .{ .kind = .over, .by_instruction = true }),
         .step_into_line => try dap_group.goOn(d, .{ .kind = .into }),
@@ -305,8 +341,8 @@ fn breakpointsOf(fr: *Frame, arena: Allocator) Allocator.Error![]const Session.B
         run_to = .{ .function = try arena.print("0x{x}", .{d.run_to_vaddr}), .number = 0 };
     }
     for (p.settings.debugging.breakpoints.items, 0..) |b, i| {
-        // data breakpoints are the engine's alone (#695)
-        if (!b.enabled or b.break_on_write or b.break_on_read or b.break_on_execute) continue;
+        // data breakpoints and those on a module are the engine's alone (#695, #871)
+        if (!b.enabled or b.module.len != 0 or b.break_on_write or b.break_on_read or b.break_on_execute) continue;
         const file = if (b.file.len != 0) try project.debugging.absolute(arena, p.root, b.file) else "";
         try out.append(arena, .{
             .file = if (file.len != 0) try spelled(arena, out.items, file) else "",

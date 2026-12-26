@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const debug = @import("../../debug/__root__.zig");
+const eval = @import("../../debug/eval/__root__.zig");
 const project = @import("../../project/__root__.zig");
 const Engine = @import("Engine.zig");
 const dap_group = @import("dap_group.zig");
@@ -51,6 +52,8 @@ pub const Cmd = enum {
     step_over_line,
     step_out,
     step_to_exit,
+    /// Into the call at `into_call` of the thread's line (#868).
+    step_into_call,
 };
 
 /// `D_RunKind`.
@@ -162,10 +165,14 @@ deferred: std.ArrayList(Cmd) = .empty,
 step_retries: u8 = 0,
 /// The line a Step Into began at, while it may go past a function (#867).
 into: ?stepping.Into = null,
+/// The call `step_into_call` goes into.
+into_call: u64 = 0,
 /// What the function that a step out leaves is to return, and once it has,
 /// what it returned, until the next run (#866).
 returns: ?dbg_engine.returned.Expected = null,
 returned: ?dbg_engine.returned.Returned = null,
+/// The functions called from Watch, until the next run (#870).
+calls: eval.calls.Table,
 /// Step Into and Step Over go by instructions (`prefer_disasm`).
 prefer_disasm: bool = false,
 /// What the last command that could not run says, for the window to show.
@@ -182,13 +189,14 @@ entities: []const snapshot.Entity = &.{},
 dap: dap_group.Link,
 
 pub fn init(gpa: Allocator) Debugger {
-    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .dap = .init(gpa) };
+    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .dap = .init(gpa) };
 }
 
 pub fn deinit(self: *Debugger) void {
     self.endSearch();
     // what the evaluator holds of the engine's caches goes first
     self.tables.deinit();
+    self.calls.deinit();
     if (self.engine) |*e| e.stop();
     self.dap.deinit();
     self.cmds.deinit(self.gpa);
@@ -255,6 +263,7 @@ fn hashBreakpoints(bps: []const dbg_engine.Breakpoint) u64 {
         h.update(b.file_path);
         h.update(std.mem.asBytes(&b.line));
         h.update(b.vaddr_expr);
+        h.update(b.module);
         h.update(b.condition);
         h.update(std.mem.asBytes(&b.ignore_hits));
         h.update(b.log_message);
@@ -325,7 +334,7 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
             .step_into, .step_over => if (self.processes != 0) {
                 try self.push(stepping.lineOrInst(cmd, self.prefer_disasm));
             } else if (!self.running) try self.push(.launch_and_step_into),
-            .step_into_inst, .step_over_inst, .step_into_line, .step_over_line, .step_out, .step_to_exit => switch (try stepping.plan(self, a, cmd, in.steps_past)) {
+            .step_into_inst, .step_over_inst, .step_into_line, .step_over_line, .step_out, .step_to_exit, .step_into_call => switch (try stepping.plan(self, a, cmd, in.steps_past)) {
                 .none => {},
                 .run => |r| {
                     need_run = true;
@@ -344,6 +353,7 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
                 d.* = b;
                 d.file_path = try a.dupe(u8, b.file_path);
                 d.vaddr_expr = try a.dupe(u8, b.vaddr_expr);
+                d.module = try a.dupe(u8, b.module);
                 d.condition = try a.dupe(u8, b.condition);
                 d.log_message = try a.dupe(u8, b.log_message);
             }
@@ -384,7 +394,7 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
     }
 }
 
-fn newId(self: *Debugger) dbg_engine.MsgId {
+pub fn newId(self: *Debugger) dbg_engine.MsgId {
     defer self.next_msg_id += 1;
     return self.next_msg_id;
 }
@@ -602,6 +612,7 @@ pub fn apply(self: *Debugger, evs: []const Event) Allocator.Error!void {
             self.running = true;
             self.run_state = true;
             self.returned = null;
+            self.calls.clear();
             self.stack.clear();
             // a run to refresh keeps the thread it was sent for
             if (self.thread_wait) |w| self.stopped = w.prev;

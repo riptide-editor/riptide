@@ -131,7 +131,7 @@ pub fn irtreeAndTypeFromExpr(c: *Ctx, a: Allocator, root_parent: ?*const IrTreeA
         disallow_autohooks = g.disallow_autohooks;
 
         if (!disallow_chained_fastpaths) try chainedLenses(c, expr, &result);
-        try applyIrext(c, a, expr, &result);
+        try applyIrext(c, a, parent, expr, &result);
         if (!disallow_autohooks and result.mode != .null) try resolveVtable(&g, &result);
 
         // the parent's tree, then its chain, behind this one
@@ -261,7 +261,7 @@ fn macroLookup(c: *Ctx, name: []const u8) *Expr {
 
 /// The IR extension of the type, or of the first lens, set or meta type
 /// over it that has one.
-fn applyIrext(c: *Ctx, a: Allocator, expr: *Expr, result: *IrTreeAndType) Error!void {
+fn applyIrext(c: *Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *Expr, result: *IrTreeAndType) Error!void {
     const ty = try cache.typeFromKey(c, result.type_key);
     var irext = ty.irext;
     var t = ty;
@@ -274,7 +274,7 @@ fn applyIrext(c: *Ctx, a: Allocator, expr: *Expr, result: *IrTreeAndType) Error!
         t = try cache.typeFromKey(c, t.direct_type_key);
     }
     if (irext) |f| if (result.user_data == null) {
-        const ext = try f(c, a, expr, result);
+        const ext = try f(c, a, parent, expr, result);
         result.user_data = ext.user_data;
     };
 }

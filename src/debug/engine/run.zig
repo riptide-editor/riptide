@@ -15,6 +15,7 @@ const hits = @import("hits.zig");
 const entry = @import("entry.zig");
 const exception_codes = @import("exception_codes.zig");
 const next_event = @import("next_event.zig");
+const call = @import("call.zig");
 const step = @import("step.zig");
 const Ctrl = @import("Ctrl.zig");
 
@@ -40,6 +41,7 @@ fn sayBound(c: *Ctrl, m: *const Msg, traps: []const demon.Trap) Allocator.Error!
 pub fn run(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     // a crash dump stays as it is while the others run
     const target_thread: Handle = if (types.isDump(m.entity)) .zero else m.entity;
+    try call.settle(c, arena, m);
     var stop_event: ?demon.Event = null;
     var stop_cause: EventCause = .null;
     var hit: hits.Hit = .{};
@@ -171,6 +173,10 @@ pub fn run(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
             var hit_net = false;
             var hit_flags: TrapFlags = .{};
             hit = .{};
+            const of_module = ev.kind == .load_module or ev.kind == .unload_module;
+            if (of_module) hit = try hits.ofModule(c, arena, m, ev, ev.string);
+            const module_stop = of_module and hit.stops;
+            if (module_stop) ev.instruction_pointer = c.ipFromThread(ev.thread);
             if (!hard_stop and use_stepping_logic and ev.kind == .breakpoint) {
                 for (entry_traps.items) |t| {
                     if (t.process.eql(ev.process) and t.vaddr == ev.instruction_pointer) hit_entry = true;
@@ -253,7 +259,7 @@ pub fn run(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
                 step_past_cause
             else if (exception_stop)
                 .interrupted_by_exception
-            else if (user_bp_stop)
+            else if (user_bp_stop or module_stop)
                 .user_breakpoint
             else if (entry_stop)
                 .entry_point

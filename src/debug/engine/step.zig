@@ -8,6 +8,7 @@ const std = @import("std");
 const rstd = @import("rstd");
 const types = @import("types.zig");
 const hits = @import("hits.zig");
+const call = @import("call.zig");
 const thrown = @import("thrown.zig");
 const next_event = @import("next_event.zig");
 const output_pipe = @import("output_pipe.zig");
@@ -48,6 +49,7 @@ pub fn past(c: *Ctrl, arena: Allocator, m: *const Msg, thread: Handle, stuck: bo
 /// instruction; a breakpoint there stops it as a user breakpoint.
 pub fn singleStep(c: *Ctrl, arena: Allocator, m: *const Msg) Allocator.Error!void {
     c.exception = null;
+    try call.settle(c, arena, m);
     try c.pushEvents(&.{.{ .kind = .started, .msg_id = m.msg_id }});
     const thread: Handle = if (types.isDump(m.entity)) .zero else m.entity;
     var stop: ?demon.Event = null;
@@ -96,6 +98,7 @@ pub fn pushStopped(c: *Ctrl, m: *const Msg, ev: demon.Event, cause: EventCause, 
         .rip_vaddr = ev.instruction_pointer,
         .u64_code = hit.id,
         .bp_flags = hit.flags,
+        .of_module = cause == .user_breakpoint and (ev.kind == .load_module or ev.kind == .unload_module),
         .string = if (cause == .interrupted_by_exception) ev.string else hit.why,
         .thrown = if (cause == .interrupted_by_exception) try thrown.read(c, scratch.allocator(), ev.process, ev.code, ev.exception_params[0..ev.exception_param_count]) else .{},
     }});

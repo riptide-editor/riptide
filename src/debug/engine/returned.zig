@@ -96,7 +96,7 @@ pub fn resultOf(p: *const rdi.Parsed, arch: Arch, voff: u64) ?Result {
     };
 }
 
-fn isZig(p: *const rdi.Parsed, unit: *const rdi.format.Unit) bool {
+pub fn isZig(p: *const rdi.Parsed, unit: *const rdi.format.Unit) bool {
     return std.mem.find(u8, p.stringFromIdx(unit.compiler_name_string_idx), "zig") != null;
 }
 
@@ -134,23 +134,12 @@ pub fn at(c: *Ctrl, arena: Allocator, e: *const Expected, regs: *const RegBlock)
     const taken = regs.rsp -% e.sp;
     if (taken > @as(u64, if (e.arch == .x86) 1024 else 0)) return null;
     if (e.result.is_local and e.result.how != .float_x87 and !try isRead(c, arena, e)) return null;
-    const info = rstd.arch.infoFromArch(e.arch);
     const place: Place = switch (e.result.how) {
-        .integer => .{ .value = low(regs.rax, e.result.size) },
-        .integer_pair => .{ .value = regs.rdx << 32 | (regs.rax & 0xffff_ffff) },
-        .float => .{ .value = low(std.mem.readInt(u64, regs.constBytes()[offsetOf(info, "xmm0")..][0..8], .little), e.result.size) },
-        .float_x87 => blk: {
-            // an optimizer returns one in `xmm0` where it knows every caller
-            const top: u3 = @truncate(regs.fsw >> 11);
-            if (regs.ftw >> top & 1 == 0) return null;
-            const off = offsetOf(info, "st0");
-            const v: f80 = @bitCast(std.mem.readInt(u80, regs.constBytes()[off..][0..10], .little));
-            break :blk switch (e.result.size) {
-                4 => .{ .value = @as(u32, @bitCast(@as(f32, @floatCast(v)))) },
-                8 => .{ .value = @bitCast(@as(f64, @floatCast(v))) },
-                else => .{ .register = off },
-            };
-        },
+        .integer, .integer_pair, .float => .{ .value = valueOf(regs, e.arch, e.result.how, e.result.size) orelse return null },
+        .float_x87 => if (e.result.size > 8)
+            .{ .register = if (hasX87(regs)) offsetOf(rstd.arch.infoFromArch(e.arch), "st0") else return null }
+        else
+            .{ .value = valueOf(regs, e.arch, .float_x87, e.result.size) orelse return null },
         .object => .{ .memory = if (e.arch == .x86) regs.rax & 0xffff_ffff else regs.rax },
     };
     return .{
@@ -159,6 +148,34 @@ pub fn at(c: *Ctrl, arena: Allocator, e: *const Expected, regs: *const RegBlock)
         .type_idx = e.result.type_idx,
         .place = place,
     };
+}
+
+/// The value of up to 8 bytes that `regs` have where a function returns one
+/// as `how` says, which is no object; null where they have none.
+pub fn valueOf(regs: *const RegBlock, arch: Arch, how: How, size: u32) ?u64 {
+    const info = rstd.arch.infoFromArch(arch);
+    return switch (how) {
+        .integer => low(regs.rax, size),
+        .integer_pair => regs.rdx << 32 | (regs.rax & 0xffff_ffff),
+        .float => low(std.mem.readInt(u64, regs.constBytes()[offsetOf(info, "xmm0")..][0..8], .little), size),
+        .float_x87 => {
+            if (!hasX87(regs)) return null;
+            const v: f80 = @bitCast(std.mem.readInt(u80, regs.constBytes()[offsetOf(info, "st0")..][0..10], .little));
+            return switch (size) {
+                4 => @as(u32, @bitCast(@as(f32, @floatCast(v)))),
+                8 => @bitCast(@as(f64, @floatCast(v))),
+                else => null,
+            };
+        },
+        .object => unreachable,
+    };
+}
+
+/// Whether the x87 registers have a value; an optimizer returns one in
+/// `xmm0` where it knows every caller.
+fn hasX87(regs: *const RegBlock) bool {
+    const top: u3 = @truncate(regs.fsw >> 11);
+    return regs.ftw >> top & 1 != 0;
 }
 
 /// The low `size` bytes of `v`.

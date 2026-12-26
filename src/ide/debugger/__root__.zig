@@ -53,16 +53,21 @@ test {
     _ = @import("_test/gdb_target.zig");
     _ = @import("_test/stop_values.zig");
     _ = @import("_test/returned.zig");
+    _ = @import("_test/leave_frame.zig");
+    _ = @import("_test/call_function.zig");
     _ = @import("_test/step_past.zig");
+    _ = @import("_test/step_into_function.zig");
     _ = @import("_test/type_views.zig");
     _ = @import("_test/zig_types.zig");
     _ = @import("_test/entry_values.zig");
     _ = @import("_test/viz_views.zig");
     _ = @import("_test/dap.zig");
     _ = @import("_test/dap_group.zig");
+    _ = @import("_test/dap_steps.zig");
     _ = @import("_test/own_adapter.zig");
     _ = @import("_test/wow64.zig");
     _ = @import("_test/attach.zig");
     _ = @import("_test/crash_dump.zig");
     _ = @import("_test/conditions.zig");
+    _ = @import("_test/module_stops.zig");
 }

@@ -21,8 +21,12 @@ pub const trap_net = @import("trap_net.zig");
 pub const lines = @import("lines.zig");
 pub const resolve = @import("resolve.zig");
 pub const returned = @import("returned.zig");
+pub const call = @import("call.zig");
+pub const kernel_wait = @import("kernel_wait.zig");
+pub const leaving = @import("leaving.zig");
 pub const find = @import("find.zig");
 pub const step_past = @import("step_past.zig");
+pub const step_targets = @import("step_targets.zig");
 pub const eval_scope = @import("eval_scope.zig");
 pub const exception_codes = @import("exception_codes.zig");
 pub const Thrown = @import("thrown.zig").Thrown;
@@ -52,9 +56,13 @@ pub const CallStack = call_stack.CallStack;
 
 test {
     _ = gdb_address;
+    _ = kernel_wait;
+    _ = leaving;
+    _ = step_targets;
     _ = @import("_test/remote.zig");
     _ = @import("_test/engine.zig");
     _ = @import("_test/embedded.zig");
+    _ = @import("_test/debug_link.zig");
     _ = @import("_test/stack.zig");
     _ = @import("_test/paths.zig");
     _ = @import("_test/step.zig");
@@ -63,6 +71,7 @@ test {
     _ = @import("_test/attach.zig");
     _ = @import("_test/conditions.zig");
     _ = @import("_test/ignored_hits.zig");
+    _ = @import("_test/module_stops.zig");
     _ = @import("_test/environment.zig");
     _ = @import("_test/children.zig");
     _ = @import("_test/export_names.zig");
@@ -70,6 +79,7 @@ test {
     _ = @import("_test/output_order.zig");
     _ = @import("_test/crash_dump.zig");
     _ = @import("_test/crash_dump_wow64.zig");
+    _ = @import("_test/kernel_dump.zig");
     _ = @import("_test/wow64.zig");
     _ = @import("_test/find.zig");
     _ = @import("_test/frames.zig");
