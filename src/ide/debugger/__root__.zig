@@ -2,6 +2,7 @@
 //! its commands and what its events say, and the stopped thread's place.
 
 pub const commands = @import("commands.zig");
+pub const crash_attach = @import("crash_attach.zig");
 pub const crash_dump = @import("crash_dump.zig");
 pub const frames = @import("frames.zig");
 pub const place = @import("place.zig");
@@ -50,7 +51,11 @@ test {
     _ = @import("_test/value_hover.zig");
     _ = @import("_test/disasm.zig");
     _ = @import("_test/exceptions.zig");
+    _ = @import("_test/crash_attach.zig");
+    _ = @import("_test/connect_question.zig");
     _ = @import("_test/gdb_target.zig");
+    _ = @import("_test/stub_target.zig");
+    _ = @import("_test/stub_attach.zig");
     _ = @import("_test/stop_values.zig");
     _ = @import("_test/returned.zig");
     _ = @import("_test/leave_frame.zig");

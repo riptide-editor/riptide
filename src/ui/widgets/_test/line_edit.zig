@@ -86,6 +86,11 @@ test "widgets: a line edit shows its value until double-clicked, then edits it" 
     try testing.expectEqualStrings("xyz", edit.text());
     try testing.expectEqual(@as(u64, 3), edit.cursor);
 
+    // a new line is not typed in one line
+    try text(&h, "\n");
+    sig = try frame(&h, &edit, null);
+    try testing.expectEqualStrings("xyz", edit.text());
+
     // left, then backspace
     try key(&h, .navigate, -1, .char, 0);
     try key(&h, .edit, -1, .char, ef.delete | ef.zero_delta_on_select);

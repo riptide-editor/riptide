@@ -4,10 +4,12 @@ const std = @import("std");
 const sysinfo = @import("builtin");
 const rstd = @import("rstd");
 
+const AttachArgs = @import("commands/attach_args.zig");
 const check = @import("commands/check.zig");
 const files = @import("code/files.zig");
 const ide = @import("ide/__root__.zig");
 const init_command = @import("commands/init.zig");
+const keep_command = @import("commands/keep.zig");
 const mcp_command = @import("commands/mcp.zig");
 const package_command = @import("commands/package.zig");
 const package_fetch = @import("gui/package_fetch.zig");
@@ -30,6 +32,7 @@ fn noFetch(_: ?*anyopaque, _: std.mem.Allocator, _: []const u8, _: *std.Io.Write
 
 const usage =
     \\Usage: riptide [--user FILE] [FOLDER] [NAME.form.zig | NAME.form.c | NAME.dmp]
+    \\       riptide attach PID [--event HANDLE] [--user FILE] [FOLDER]
     \\       riptide check FORM...
     \\       riptide init --lang c|zig [DIR]
     \\       riptide resources [DIR]
@@ -38,6 +41,7 @@ const usage =
     \\       riptide package fetch [--index ADDRESS] [--local FOLDER]
     \\       riptide package list | install NAME | remove NAME [--local FOLDER]
     \\       riptide mcp
+    \\       riptide keep FILE FOLDER
     \\       riptide dap dbgeng [--symbols FOLDER]... [--fetch FOLDER URL...]
     \\       riptide version | help
     \\
@@ -46,8 +50,11 @@ const usage =
     \\designer tab, or the crash dump open in the debugger. The window's layout
     \\and key bindings are kept in FILE, by default
     \\%APPDATA%\riptide\default.riptide_user. "ui" before the options is the
-    \\same as no command. "check" reads forms as the designer does and says
-    \\what keeps one from being read. "init" writes the standard files that forms
+    \\same as no command. "attach" opens it with the debugger attached to the
+    \\process PID; with the HANDLE of an event it was given, as Windows gives it
+    \\for a program that crashed, it signals that and stops at the crash. "check"
+    \\reads forms as the designer does and says what keeps one from being
+    \\read. "init" writes the standard files that forms
     \\use into DIR (or here); a file that exists is left as it is. "resources"
     \\writes the resource script resources.rc of the project in DIR (or here)
     \\from the icons its forms name. "rdi" converts a PDB, or a program or
@@ -62,6 +69,9 @@ const usage =
     \\"mcp" is the relay that a coding agent in a terminal tab of RIPTIDE starts
     \\to reach the window's MCP server, on standard input and output; outside
     \\such a tab it offers no tools.
+    \\"keep" has the terminals of the project in FOLDER that go on when its window
+    \\closes, for the user setting keep_running; the window starts it, and it ends
+    \\by itself once nothing is left in it. FILE says where it is reached.
     \\"dap dbgeng" is a debug adapter on Windows's own Debugger Engine, which the
     \\window starts for a project whose debug_adapter is "dbgeng", on standard
     \\input and output; each FOLDER is laid out as a symbol store.
@@ -88,10 +98,6 @@ fn run(init: std.process.Init, out: *std.Io.Writer) !u8 {
 
     const window_args = if (args.len != 0 and std.mem.eql(u8, args[0], "ui")) args[1..] else args;
     if (window_args.len == 0 or std.mem.eql(u8, window_args[0], "--user") or opens(window_args[0]) or isFolder(io, window_args[0]) or window_args.len != args.len) {
-        if (sysinfo.target.os.tag != .windows) {
-            try out.writeAll("riptide: the window is for Windows only so far; see \"riptide help\"\n");
-            return 1;
-        }
         var user_path: ?[]const u8 = null;
         var open: ?[]const u8 = null;
         var folder: ?[]const u8 = null;
@@ -110,12 +116,18 @@ fn run(init: std.process.Init, out: *std.Io.Writer) !u8 {
                 return 2;
             }
         }
-        const user = user_path orelse try ide.user_file.defaultPath(arena, init.environ_map);
-        const profiles = try ide.terminal.detect.profiles(arena, init.environ_map, .onDisk(&io));
-        return ui_window.run(init.gpa, io, out, user, folder, open, try DebugInfo.defaultRdisDir(arena, init.environ_map), try packages.local.folder(arena, init.environ_map), profiles, init.environ_map, init.environ_map.get("_NT_SYMBOL_PATH"));
+        return openWindow(init, out, user_path, folder, open, null);
     }
     const command = args[0];
+    if (std.mem.eql(u8, command, "attach")) {
+        const a = AttachArgs.parse(args[1..]) orelse {
+            try out.print("riptide: \"attach\" takes a process ID\n\n{s}", .{usage});
+            return 2;
+        };
+        return openWindow(init, out, a.user, a.folder, null, .{ .pid = a.pid, .event = a.event });
+    }
     if (std.mem.eql(u8, command, "mcp")) return mcp_command.run(init.gpa, io, init.environ_map);
+    if (std.mem.eql(u8, command, "keep")) return keep_command.run(init.gpa, io, args[1..], version, out);
     if (std.mem.eql(u8, command, "dap")) return dap_command.run(init.gpa, arena, io, args[1..]);
     if (std.mem.eql(u8, command, "check")) return check.run(arena, io, args[1..], out);
     if (std.mem.eql(u8, command, "init")) return init_command.run(arena, io, args[1..], out);
@@ -137,6 +149,19 @@ fn run(init: std.process.Init, out: *std.Io.Writer) !u8 {
     }
     try out.print("riptide: no command \"{s}\"\n\n{s}", .{ command, usage });
     return 2;
+}
+
+/// Opens the window with the user file `user_path`, else the default one.
+fn openWindow(init: std.process.Init, out: *std.Io.Writer, user_path: ?[]const u8, folder: ?[]const u8, open: ?[]const u8, attach: ?ide.debugger.crash_attach.Request) !u8 {
+    if (sysinfo.target.os.tag != .windows) {
+        try out.writeAll("riptide: the window is for Windows only so far; see \"riptide help\"\n");
+        return 1;
+    }
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const user = user_path orelse try ide.user_file.defaultPath(arena, init.environ_map);
+    const profiles = try ide.terminal.detect.profiles(arena, init.environ_map, .onDisk(&io));
+    return ui_window.run(init.gpa, io, out, user, folder, open, attach, try DebugInfo.defaultRdisDir(arena, init.environ_map), try packages.local.folder(arena, init.environ_map), profiles, init.environ_map, init.environ_map.get("_NT_SYMBOL_PATH"), version);
 }
 
 /// Whether the window opens the file `path`: a form's, or a crash dump.

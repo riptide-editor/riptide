@@ -16,6 +16,7 @@ const text_view = @import("../../text_view.zig");
 const ui = @import("../../../ui/__root__.zig");
 const Frame = @import("../../Frame.zig");
 const Agents = @import("Agents.zig");
+const UnsavedQuestion = @import("../UnsavedQuestion.zig");
 const Connection = @import("Connection.zig");
 const Diffs = @import("Diffs.zig");
 const files = @import("files.zig");
@@ -215,6 +216,7 @@ fn act(fr: *Frame, st: *TabState, tab: *const Tab, conn: ?*Connection, a: Action
         },
         .open => |o| try fr.queue.push("find_code_location", .{ .string = try arena.print("{s}:{d}", .{ o.path, o.line }) }),
         .decide => |d| if (conn) |c| if (fr.acp.of(tab.id)) |t| {
+            if (d.what == .accepted and try UnsavedQuestion.holdCall(fr, arena, t, c, d.tool, .{ .hunk = d.hunk })) return;
             if (try hunks.decide(t, c, d.tool, d.hunk, d.what, arena)) fr.setStatus("The agent is told of the hunks kept with the next prompt");
         },
         .login, .retry, .cancel, .choose, .prompt => {
@@ -226,7 +228,10 @@ fn act(fr: *Frame, st: *TabState, tab: *const Tab, conn: ?*Connection, a: Action
                 },
                 .retry => try c.retry(),
                 .cancel => try c.cancel(),
-                .choose => |ch| try c.choose(ch.tool, ch.option),
+                .choose => |ch| {
+                    if (fr.acp.of(tab.id)) |t| if (try UnsavedQuestion.holdCall(fr, arena, t, c, ch.tool, .{ .option = ch.option })) return;
+                    try c.choose(ch.tool, ch.option);
+                },
                 .prompt => {
                     // the prompt stays the place typed into
                     st.begin_edit = true;

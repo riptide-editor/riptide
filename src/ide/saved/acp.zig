@@ -15,6 +15,7 @@ const Process = @import("../../project/Process.zig");
 const Proposals = @import("../agents/Proposals.zig");
 
 const Agents = @FieldType(Frame, "acp");
+const AgentTab = @import("../agents/acp/Agents.zig").Tab;
 const Allocator = std.mem.Allocator;
 const Id = rstd.lsp.jsonrpc.Id;
 const acp = rstd.acp;
@@ -266,55 +267,40 @@ pub const Tab = struct {
     failed: []const u8 = "",
     attachments: []const Attachment = &.{},
     hunks: []const Hunks = &.{},
-};
 
-pub const Saved = struct {
-    tabs: []const Tab = &.{},
-    next_base: u64 = 1,
-    last_tab: u64 = 0,
-    choosing: []const u8 = "",
-
-    pub fn take(giver: *running.Giver, a: *const Agents) Allocator.Error!Saved {
+    pub fn take(giver: *running.Giver, t: *const AgentTab) Allocator.Error!Tab {
         const arena = giver.arena;
-        const tabs = try arena.alloc(Tab, a.tabs.items.len);
-        for (tabs, a.tabs.items) |*to, *t| {
-            const list = try arena.alloc(Attachment, t.attachments.items.items.len);
-            for (list, t.attachments.items.items) |*d, x| d.* = .{ .path = x.path, .lines = x.lines, .png = x.png, .number = x.number, .note = x.note };
-            const hunks = try arena.alloc(Hunks, t.diffs.list.items.len);
-            for (hunks, t.diffs.list.items) |*d, e| d.* = .{ .tool = e.tool, .index = e.index, .ask = e.ask, .list = e.hunks };
-            to.* = .{ .tab = t.tab, .conn = if (t.conn) |c| try .take(giver, c) else null, .failed = t.failed, .attachments = list, .hunks = hunks };
-        }
-        return .{ .tabs = tabs, .next_base = a.next_base, .last_tab = a.last_tab, .choosing = a.choosing };
+        const list = try arena.alloc(Attachment, t.attachments.items.items.len);
+        for (list, t.attachments.items.items) |*d, x| d.* = .{ .path = x.path, .lines = x.lines, .png = x.png, .number = x.number, .note = x.note };
+        const hunks = try arena.alloc(Hunks, t.diffs.list.items.len);
+        for (hunks, t.diffs.list.items) |*d, e| d.* = .{ .tool = e.tool, .index = e.index, .ask = e.ask, .list = e.hunks };
+        return .{ .tab = t.tab, .conn = if (t.conn) |c| try .take(giver, c) else null, .failed = t.failed, .attachments = list, .hunks = hunks };
     }
 
-    pub fn put(self: *const Saved, taker: *running.Taker, a: *Agents) running.Error!void {
+    /// For a tab that `a` does not have yet.
+    pub fn put(self: *const Tab, taker: *running.Taker, a: *Agents) running.Error!void {
         const gpa = a.gpa;
-        for (self.tabs) |*x| {
-            if (a.of(x.tab) != null) return error.BadSaved;
-            const t = try a.entry(x.tab);
-            t.failed = try gpa.dupe(u8, x.failed);
-            const list = &t.attachments.items;
-            try list.ensureUnusedCapacity(gpa, x.attachments.len);
-            for (x.attachments) |d| {
-                list.appendAssumeCapacity(.{ .path = &.{}, .lines = d.lines, .number = d.number });
-                const to = &list.items[list.items.len - 1];
-                to.path = try gpa.dupe(u8, d.path);
-                to.png = try gpa.dupe(u8, d.png);
-                to.note = try gpa.dupe(u8, d.note);
-            }
-            const saved = if (x.conn) |*c| c else continue;
-            const c: *Connection = try .adopt(gpa, taker.io, try taker.process(saved.process));
-            t.conn = c;
-            try saved.put(c);
-            for (x.hunks) |h| try putHunks(t, &c.session, h);
+        if (a.of(self.tab) != null) return error.BadSaved;
+        const t = try a.entry(self.tab);
+        t.failed = try gpa.dupe(u8, self.failed);
+        const list = &t.attachments.items;
+        try list.ensureUnusedCapacity(gpa, self.attachments.len);
+        for (self.attachments) |d| {
+            list.appendAssumeCapacity(.{ .path = &.{}, .lines = d.lines, .number = d.number });
+            const to = &list.items[list.items.len - 1];
+            to.path = try gpa.dupe(u8, d.path);
+            to.png = try gpa.dupe(u8, d.png);
+            to.note = try gpa.dupe(u8, d.note);
         }
-        a.next_base = self.next_base;
-        a.last_tab = self.last_tab;
-        a.choosing = try gpa.dupe(u8, self.choosing);
+        const saved = if (self.conn) |*c| c else return;
+        const c: *Connection = try .adopt(gpa, taker.io, try taker.process(saved.process));
+        t.conn = c;
+        try saved.put(c);
+        for (self.hunks) |h| try putHunks(t, &c.session, h);
     }
 
     /// The diff is made again from the tool call's content.
-    fn putHunks(t: *@import("../agents/acp/Agents.zig").Tab, s: *acp.Session, h: Hunks) running.Error!void {
+    fn putHunks(t: *AgentTab, s: *acp.Session, h: Hunks) running.Error!void {
         const tool = s.tool(h.tool) orelse return;
         if (h.index >= tool.content.len) return;
         const d = switch (tool.content[h.index]) {
@@ -325,5 +311,25 @@ pub const Saved = struct {
         if (to.len != h.list.len) return;
         @memcpy(to, h.list);
         t.diffs.setAsk(h.tool, h.index, h.ask);
+    }
+};
+
+pub const Saved = struct {
+    tabs: []const Tab = &.{},
+    next_base: u64 = 1,
+    last_tab: u64 = 0,
+    choosing: []const u8 = "",
+
+    pub fn take(giver: *running.Giver, a: *const Agents) Allocator.Error!Saved {
+        const tabs = try giver.arena.alloc(Tab, a.tabs.items.len);
+        for (tabs, a.tabs.items) |*to, *t| to.* = try .take(giver, t);
+        return .{ .tabs = tabs, .next_base = a.next_base, .last_tab = a.last_tab, .choosing = a.choosing };
+    }
+
+    pub fn put(self: *const Saved, taker: *running.Taker, a: *Agents) running.Error!void {
+        for (self.tabs) |*x| try x.put(taker, a);
+        a.next_base = self.next_base;
+        a.last_tab = self.last_tab;
+        a.choosing = try a.gpa.dupe(u8, self.choosing);
     }
 };

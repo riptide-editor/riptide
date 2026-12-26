@@ -20,6 +20,7 @@ const beside_terminal = @import("beside_terminal.zig");
 const palette_items = @import("palette_items.zig");
 const project_mod = @import("../project/__root__.zig");
 const Frame = @import("Frame.zig");
+const KeptProcesses = @import("KeptProcesses.zig");
 
 const Allocator = std.mem.Allocator;
 const Regs = ui.commands.Regs;
@@ -99,7 +100,9 @@ fn start(fr: *Frame, kind: project_mod.Build.Kind, arena: Allocator, only: ?[]co
     if (!try unsaved.saveAll(fr, arena)) return;
     const p = try fr.projects.get(io);
     if (!p.hasBuild(io)) return fr.setStatus("Not built: the project's folder has no build.zig");
-    const started = if (picks) |o| p.startTests(io, o, fr.projects.process_options) else p.startBuild(io, kind, fr.projects.process_options);
+    var options = fr.projects.process_options;
+    options.keep = KeptProcesses.keepBuild(kind);
+    const started = if (picks) |o| p.startTests(io, o, options) else p.startBuild(io, kind, options);
     started catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return fr.setStatus("Not built: no thread could be started for it"),

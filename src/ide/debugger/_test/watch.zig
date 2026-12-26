@@ -214,3 +214,27 @@ test "ide debugger watch: a boundary between cells dragged, kept in the tab for 
     const moved = harness.findString(f.h.state.rootBox() orelse return error.TestUnexpectedResult, "3") orelse return error.TestUnexpectedResult;
     try testing.expect(moved.rect.min.x > value_x + 30);
 }
+
+test "ide debugger watch: letters and their Return in one frame, as from quick typing" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    f.frame.io = testing.io;
+    try f.frame.queue.push("open_project", .{ .string = try arena.allocator().print(".zig-cache/tmp/{s}", .{tmp.sub_path}) });
+    try f.step();
+    try f.frame.queue.push(views.watch_name, .{ .panel = f.frame.tree.focused.id });
+    try f.step();
+    try f.step();
+    try f.key(.down, 0);
+
+    for ([_][]const u8{ "3 * 3", "4" }, 1..) |typed, n| {
+        for (0..typed.len) |i| try f.h.push(.{ .kind = .text, .string = typed[i..][0..1] });
+        try f.key(.@"return", 0);
+        try testing.expectEqual(n, watches(&f).len);
+        try testing.expectEqualStrings(typed, watches(&f)[n - 1]);
+    }
+}

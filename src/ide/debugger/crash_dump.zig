@@ -104,11 +104,16 @@ fn isOpen(fr: *Frame, arena: Allocator, path: []const u8) Allocator.Error!bool {
     return true;
 }
 
-/// What the status bar says of the stop that ends the opening of a dump,
-/// or null where its error says it.
-pub fn opened(d: *const Debugger, arena: Allocator, why: []const u8, ev: debug.engine.Event) Allocator.Error!?[]const u8 {
+/// Whether `ev`, a dump's stop, says why the dump was written.
+pub fn crashed(ev: debug.engine.Event) bool {
+    return ev.cause == .interrupted_by_exception or ev.cause == .interrupted_by_bug_check;
+}
+
+/// What the status bar says of the stop that ends the opening of the dump
+/// `path`, or null where its error says it.
+pub fn opened(arena: Allocator, path: []const u8, why: []const u8, ev: debug.engine.Event) Allocator.Error!?[]const u8 {
     if (ev.parent.isZero()) return null;
-    const name = std.Io.Dir.path.basename(d.dump_path.items);
-    if (ev.cause != .interrupted_by_exception and ev.cause != .interrupted_by_bug_check) return try arena.print("Opened the crash dump {s}", .{name});
+    const name = std.Io.Dir.path.basename(path);
+    if (!crashed(ev)) return try arena.print("Opened the crash dump {s}", .{name});
     return try arena.print("Opened the crash dump {s}: {s}", .{ name, why });
 }

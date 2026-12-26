@@ -13,9 +13,9 @@ const exception_codes = @import("exception_codes.zig");
 const types = @import("types.zig");
 const elf_names = @import("remote/elf_names.zig");
 const export_names = @import("export_names.zig");
-const output_pipe = @import("output_pipe.zig");
 const paths = @import("paths.zig");
 const pdb_match = @import("dumps/pdb_match.zig");
+const stub_images = @import("stub/images.zig");
 const Ctrl = @import("Ctrl.zig");
 const info = @import("../info/__root__.zig");
 
@@ -48,10 +48,13 @@ pub fn next(c: *Ctrl, arena: Allocator, msg: *const Msg, ctrls: *demon.RunCtrls)
         if (c.launch_or_attach_counter > 0 or c.process_counter > 0) {
             _ = scratch_state.reset(.retain_capacity);
             // each in its place among what the program writes to its pipe
-            ctrls.debug_strings_apart = output_pipe.reading(c);
+            ctrls.debug_strings_apart = c.launcher.output.reading();
             var now = ctrls.*;
-            if (c.give_exception) now.ignore_previous_exception = false;
-            c.give_exception = false;
+            if (c.exception_goes) |goes| {
+                now.ignore_previous_exception = !goes;
+                now.give_last_chance = goes;
+            }
+            c.exception_goes = null;
             const evs = try c.machines.run(scratch_state.allocator(), now);
             try c.dmn_events.ensureUnusedCapacity(c.gpa, evs.len);
             for (evs) |e| c.dmn_events.appendAssumeCapacity(try e.clone(c.dmn_arena.allocator()));
@@ -109,9 +112,9 @@ fn translate(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event) Alloc
             .rip_vaddr = ev.instruction_pointer,
             .string = ev.string,
         }),
-        .load_module => try loadModule(c, arena, msg, ev, null, &out),
+        .load_module => if (types.isStub(ev.process)) try loadStubModule(c, arena, msg, ev, &out) else try loadModule(c, arena, msg, ev, null, &out),
         .exit_process => {
-            output_pipe.settle(c);
+            c.launcher.output.settle();
             if (c.process_counter > 0) c.process_counter -= 1;
             try out.append(arena, .{ .kind = .end_proc, .msg_id = msg.msg_id, .entity = ev.process, .u64_code = ev.code, .string = ev.string });
         },
@@ -124,7 +127,7 @@ fn translate(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event) Alloc
             if (!key.isZero()) c.di.close(key, false);
         },
         .debug_string => {
-            output_pipe.settle(c);
+            c.launcher.output.settle();
             try out.append(arena, .{ .kind = .debug_string, .msg_id = msg.msg_id, .entity = ev.thread, .parent = ev.process, .string = ev.string });
         },
         .set_thread_name => try out.append(arena, .{ .kind = .thread_name, .msg_id = msg.msg_id, .entity = ev.thread, .parent = ev.process, .string = ev.string, .os_id = ev.code }),
@@ -142,23 +145,38 @@ fn translate(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event) Alloc
     try c.pushEvents(out.items);
 }
 
-/// Whether the file at `path` may be the debug info of a crash dump's
-/// module: what the image itself has, or the PDB it names.
-fn fits(c: *Ctrl, d: FromDump, mi: *const demon.ModuleInfo, path: []const u8) Allocator.Error!bool {
+/// A module on a stub's machine, its image here where there is one.
+fn loadStubModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, out: *std.ArrayList(Event)) Allocator.Error!void {
+    const image = try stub_images.find(c, arena, &ev);
+    var mi: demon.ModuleInfo = if (ev.module_info) |p| p.* else .{};
+    // another machine's share is not looked into for it
+    if (paths.isShare(mi.debug_info_path)) mi.debug_info_path = paths.fileName(mi.debug_info_path);
+    // the image named for what is in it
+    if (std.mem.eql(u8, mi.debug_info_path, mi.module_path)) mi.debug_info_path = image orelse "";
+    if (image) |path| mi.module_path = path;
+    var here = ev;
+    here.module_info = &mi;
+    try loadModule(c, arena, msg, here, .{ .folder = paths.folder(mi.module_path), .has_image = image != null, .fetch = true }, out);
+}
+
+/// Whether the file at `path` may be the debug info of a module of a crash
+/// dump or another machine: what the image itself has, or the PDB it names.
+fn fits(c: *Ctrl, d: Elsewhere, mi: *const demon.ModuleInfo, path: []const u8) Allocator.Error!bool {
     if (!std.ascii.endsWithIgnoreCase(path, ".pdb") or std.mem.allEqual(u8, &mi.debug_info_guid, 0)) return d.has_image;
     return pdb_match.hasGuid(c.gpa, c.io, path, mi.debug_info_guid);
 }
 
-/// What is known of a module of a crash dump besides: the dump's folder,
-/// whether its image's file is there, and whether its PDB is fetched now.
-pub const FromDump = struct { folder: []const u8, has_image: bool, fetch: bool };
+/// What is known of a module of a crash dump or another machine besides: the
+/// dump's or the image's folder, whether the image's file is there, and
+/// whether its PDB is fetched now.
+pub const Elsewhere = struct { folder: []const u8, has_image: bool, fetch: bool };
 
 /// A loaded module: its info stored, its first debug-info path picked and
 /// opened, and the events saying so.
-pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, from_dump: ?FromDump, out: *std.ArrayList(Event)) Allocator.Error!void {
+pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, elsewhere: ?Elsewhere, out: *std.ArrayList(Event)) Allocator.Error!void {
     const mi: demon.ModuleInfo = if (ev.module_info) |p| p.* else .{};
     const module_path = try paths.normalized(arena, ev.string);
-    const exe_timestamp = paths.props(c.io, module_path).modified;
+    const exe_timestamp = paths.props(c.io, if (types.isStub(ev.process)) mi.module_path else module_path).modified;
 
     // the PE x64 unwind data, read now
     var pdatas: []u8 = &.{};
@@ -172,7 +190,7 @@ pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, 
     // control layer names the image itself where it has a COFF symbol table;
     // that counts only with DWARF in it, as GCC writes the table without -g
     var candidates: std.ArrayList([]const u8) = .empty;
-    if (from_dump) |d| if (mi.debug_info_path.len != 0) try candidates.append(arena, try arena.print("{s}/{s}", .{ d.folder, paths.fileName(mi.debug_info_path) }));
+    if (elsewhere) |d| if (mi.debug_info_path.len != 0) try candidates.append(arena, try arena.print("{s}/{s}", .{ d.folder, paths.fileName(mi.debug_info_path) }));
     const names_image = std.mem.eql(u8, mi.debug_info_path, mi.module_path);
     if (mi.debug_info_path.len != 0 and (!names_image or try embedded.hasDwarf(c.gpa, c.io, mi.module_path))) {
         if (!Io.Dir.path.isAbsolute(mi.debug_info_path)) {
@@ -198,13 +216,13 @@ pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, 
     for (candidates.items) |p| {
         const pr = paths.props(c.io, p);
         if (pr.modified != 0 and pr.size != 0) {
-            if (from_dump) |d| if (!try fits(c, d, &mi, p)) continue;
+            if (elsewhere) |d| if (!try fits(c, d, &mi, p)) continue;
             initial = try paths.normalized(arena, p);
             break;
         }
     }
     // none found: the cache's, which the debug-info cache fetches as it loads
-    if (initial.len == 0 and (if (from_dump) |d| d.fetch else true)) if (places) |p| if (p.download) {
+    if (initial.len == 0 and (if (elsewhere) |d| d.fetch else true)) if (places) |p| if (p.download) {
         initial = try paths.normalized(arena, p.cache);
     };
 

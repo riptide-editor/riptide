@@ -18,6 +18,7 @@ const unsaved = @import("../unsaved.zig");
 const disasm_view = @import("disasm/view.zig");
 const download = @import("download.zig");
 const break_on_change = @import("break_on_change.zig");
+const crash_attach = @import("crash_attach.zig");
 const crash_dump = @import("crash_dump.zig");
 const go_to_memory = @import("memory/go_to.zig");
 const memory_view = @import("memory/view.zig");
@@ -32,6 +33,8 @@ const target_commands = @import("target_commands.zig");
 const watch_views = @import("watch/views.zig");
 const watch_toggle = @import("watch/toggle.zig");
 const Frame = @import("../Frame.zig");
+const StubSecrets = @import("StubSecrets.zig");
+const stub_attach = @import("stub_attach.zig");
 
 const Allocator = std.mem.Allocator;
 const Spec = ui.commands.Spec;
@@ -44,7 +47,7 @@ pub const Kind = enum {
     kill_all,
     restart,
     halt,
-    run_with_exception,
+    run_exception_other_way,
     step_into,
     step_over,
     step_out,
@@ -69,7 +72,7 @@ pub const specs = [_]Spec{
     .{ .name = "kill_all", .display_name = "Kill All", .icon = .stop, .description = "Kills all attached processes.", .search_tags = "stop,kill,all" },
     .{ .name = "restart", .display_name = "Restart", .icon = .redo, .description = "Kills all attached processes, then launches all active targets.", .search_tags = "restart,retry" },
     .{ .name = "halt", .display_name = "Halt", .icon = .pause, .description = "Halts all attached processes.", .search_tags = "pause" },
-    .{ .name = "run_with_exception", .display_name = "Run With Exception", .icon = .play, .description = "Runs, giving the program the exception it is stopped at, which Run keeps from it.", .search_tags = "continue,pass,handle" },
+    .{ .name = "run_exception_other_way", .display_name = "Run, Exception the Other Way", .icon = .play, .description = "Runs, doing with the exception the program is stopped at what Run would not: keeps it from the program where Run gives it, and gives it where Run keeps it.", .search_tags = "continue,pass,handle" },
     .{ .name = "step_into", .display_name = "Step Into", .icon = .step_into, .description = "Steps once, possibly into function calls, for either source lines or instructions (whichever is selected)." },
     .{ .name = "step_over", .display_name = "Step Over", .icon = .step_over, .description = "Steps once, always over function calls, for either source lines or instructions." },
     .{ .name = "step_out", .display_name = "Step Out", .icon = .step_out, .description = "Runs to the first instruction after the current scope is exited." },
@@ -96,7 +99,7 @@ comptime {
 /// The Debug menu's commands, and their letters: the reference's Control
 /// menu, with the breakpoint's, run to line and set next statement after
 /// them.
-pub const menu = [_][]const u8{ "run", "kill_all", "restart", "halt", "run_with_exception", "", "step_into", "step_into_function", "step_over", "step_out", "", "attach", "detach", "open_crash_dump", "open_crash_dump_in_engine", "write_crash_dump", "", "toggle_breakpoint", "run_to_line", "set_next_statement", "return_from_frame", "return_from_frame_with_value", "restart_frame" };
+pub const menu = [_][]const u8{ "run", "kill_all", "restart", "halt", "run_exception_other_way", "", "step_into", "step_into_function", "step_over", "step_out", "", "attach", "detach", "open_crash_dump", "open_crash_dump_in_engine", "write_crash_dump", "", "toggle_breakpoint", "run_to_line", "set_next_statement", "return_from_frame", "return_from_frame_with_value", "restart_frame" };
 pub const menu_codepoints = [_]u21{ 'r', 'k', 's', 'h', 'x', 0, 'i', 'u', 'o', 't', 0, 'a', 'd', 'c', 'e', 'w', 0, 'b', 'l', 'n', 'f', 'v', 'm' };
 
 comptime {
@@ -114,9 +117,9 @@ pub fn status(fr: *Frame, kind: Kind) Status {
     const adapter = dap_link.inUse(fr);
     return .{ .enabled = switch (kind) {
         .run, .restart => !d.waiting(),
-        .kill_all => d.active(),
+        .kill_all => d.active() or d.running,
         .halt => d.running,
-        .run_with_exception => !adapter and d.stopped != null and !d.running and !d.onDump() and atException(d),
+        .run_exception_other_way => !adapter and d.stopped != null and !d.running and !d.onDump() and atException(d),
         .step_into, .step_over => !d.running,
         .step_out, .step_into_inst, .step_over_inst, .step_into_line, .step_over_line, .step_to_exit => d.processes != 0 and !d.running,
         .set_next_statement => (!adapter or dap_link.can(fr, "goto_targets")) and d.stopped != null and !d.running and inTextTab(fr),
@@ -159,9 +162,10 @@ pub fn run(fr: *Frame, kind: Kind, regs: ui.commands.Regs, arena: Allocator) All
                 try d.push(.launch_and_run);
             }
         },
-        .kill_all => if (d.active()) try d.push(.kill_all) else fr.setStatus("Nothing is being debugged"),
+        // a server is waited for with nothing there yet (#919)
+        .kill_all => if (d.active() or d.running) try d.push(.kill_all) else fr.setStatus("Nothing is being debugged"),
         .halt => if (d.running) try d.push(.halt) else fr.setStatus("Nothing is running"),
-        .run_with_exception => if (atException(d) and !d.running) try d.push(.continue_with_exception) else fr.setStatus("The program is not stopped at an exception"),
+        .run_exception_other_way => if (atException(d) and !d.running) try d.push(.continue_exception_opposite) else fr.setStatus("The program is not stopped at an exception"),
         .step_into, .step_over => {
             if (!d.active()) resetHits(fr);
             if (!d.active() and try buildFirst(fr, arena)) {
@@ -372,10 +376,12 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         if (!d.lines.for_build) try d.lines.renew(fr);
         d.lines.for_build = false;
     }
+    try crash_attach.poll(fr, arena);
     const adapter = dap_link.inUse(fr);
     const evs = if (adapter) try dap_link.poll(fr, arena) else try d.poll(arena);
     for (evs) |ev| {
         if (try said(d, arena, ev)) |text| fr.setStatus(text);
+        if (ev.cause == .wrong_secret) try StubSecrets.refused(fr) else try stub_attach.said(fr, ev);
         // what the program writes, to the debugger or on its console (#329)
         if (ev.kind == .debug_string or ev.kind == .output) {
             try fr.output.write(ev.string);
@@ -390,11 +396,12 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         };
         if (adapter and ev.kind == .stopped and ev.cause == .user_breakpoint) countHit(fr, ev.u64_code, null);
     }
-    if (d.dap.members.items.len == 0) d.dap.detached.clearRetainingCapacity();
+    d.dap.forget();
+    const waits = !adapter and try StubSecrets.waits(fr, arena);
     if (adapter) {
         try step_into_function.poll(fr);
         try dap_link.tick(fr, arena);
-    } else d.tick(try inputs(fr, arena)) catch |err| switch (err) {
+    } else if (!waits) d.tick(try inputs(fr, arena)) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NoTarget => fr.setStatus("No target to run: add one (Add Target), or enable one in Targets"),
     };
@@ -402,10 +409,15 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     if (!adapter) for (d.msgs.items) |m| if (m.kind == .run) for (m.user_bps) |x| if (breakpointOf(fr, x.id)) |b| {
         if (b.bound == .unknown and x.module.len == 0) b.bound = .no;
     };
+    if (d.connect_question.new) {
+        d.connect_question.new = false;
+        fr.popup_keys.reset();
+        fr.redrawIn(0);
+    }
     if (!adapter) try path_map_commands.poll(fr, arena);
     // the view its output goes to, as a build's (#650)
-    for (d.msgs.items) |m| if (m.kind == .launch and m.capture_output) try beside_terminal.showOutput(fr);
-    if (!d.launch_after_build) d.launch_only = null;
+    for (d.msgs.items) |m| if ((m.kind == .launch or m.start.len != 0) and m.capture_output) try beside_terminal.showOutput(fr);
+    if (!d.launch_after_build and !waits) d.launch_only = null;
     if (d.user_error) |text| {
         fr.setStatus(text);
         d.user_error = null;
@@ -418,7 +430,9 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         pl.line = try d.lines.toNow(fr, pl.file, pl.line);
         // a Disassembly tab with the focus keeps its panel (`prefer_disasm`)
         if (!d.place_frame and (!d.prefer_disasm or !disasmFocused(fr))) try stop_focus.goTo(fr, arena, try arena.print("{s}:{d}:1", .{ pl.file, pl.line }));
-        if (!d.place_quiet) fr.setStatus(try arena.print("{s} at {s}:{d}", .{ try stopWhy(arena, d.last_stop), std.Io.Dir.path.basename(pl.file), pl.line }));
+        // a dump of no exception is opened, not stopped
+        const why_known = !d.onDump() or if (d.last_stop) |ev| crash_dump.crashed(ev) else false;
+        if (!d.place_quiet and why_known) fr.setStatus(try arena.print("{s} at {s}:{d}{s}", .{ try stopWhy(arena, d.last_stop), std.Io.Dir.path.basename(pl.file), pl.line, whatRunDoes(d, d.last_stop) }));
         d.place_quiet = false;
     }
     if (d.place_frame and d.stack.done and !d.place_pending) {
@@ -427,7 +441,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     }
     if (d.place_none and d.stack.done) {
         d.place_none = false;
-        if (d.engine) |*e| if (d.stopped) |s| fr.setStatus(try elsewhere(arena, e, d, s));
+        if (d.engine) |*e| if (d.stopped) |s| fr.setStatus(try arena.print("{s}{s}", .{ try elsewhere(arena, e, d, s), whatRunDoes(d, d.last_stop) }));
     }
 }
 
@@ -486,12 +500,14 @@ fn said(d: *const Debugger, arena: Allocator, ev: engine.Event) Allocator.Error!
         else if (ev.msg_id != 0 and ev.msg_id == d.attach_id)
             (if (ev.os_id != 0) try arena.print("Attached to process {d}", .{ev.os_id}) else null)
         else if (ev.msg_id != 0 and ev.msg_id == d.dump_id)
-            try crash_dump.opened(d, arena, try stopWhy(arena, ev), ev)
+            try crash_dump.opened(arena, d.dump_path.items, try stopWhy(arena, ev), ev)
+        else if (d.dap.isDump(ev.parent))
+            try crash_dump.opened(arena, if (d.dap.of(ev.parent)) |s| s.program else "", try stopWhy(arena, ev), ev)
         else if (d.processes == 0 and (ev.cause == .finished or ev.cause == .@"error"))
             (if (d.launch_error.items.len != 0) d.launch_error.items else null)
         else
-            try stopWhy(arena, ev),
-        .end_proc => if (engine.isDump(ev.entity)) "Closed the crash dump" else if (engine.isRemote(ev.entity) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
+            try arena.print("{s}{s}", .{ try stopWhy(arena, ev), whatRunDoes(d, ev) }),
+        .end_proc => if (d.isDump(ev.entity)) "Closed the crash dump" else if ((engine.isRemote(ev.entity) or engine.isStub(ev.entity)) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
         .crash_dump_written => try arena.print("Wrote the crash dump {s}", .{std.Io.Dir.path.basename(ev.string)}),
         .@"error" => if (ev.msg_id != 0) ev.string else try arena.print("The debugger: {s}", .{ev.string}),
         else => null,
@@ -527,8 +543,18 @@ pub fn stopWhy(arena: Allocator, ev: ?engine.Event) Allocator.Error![]const u8 {
         .interrupted_by_halt => "Halted",
         .interrupted_by_bug_check => e.string,
         .@"error" => "Stopped by an error",
-        .null, .finished => "Stopped",
+        .null, .finished, .wrong_secret => "Stopped",
     };
+}
+
+/// What Run does with the exception of the stop `ev`, for the end of the
+/// status text; nothing for other stops, and for an adapter's, whose own
+/// choice it is.
+fn whatRunDoes(d: *const Debugger, ev: ?engine.Event) []const u8 {
+    const e = ev orelse return "";
+    if (e.cause != .interrupted_by_exception or d.dap.session != null or engine.isDump(e.entity)) return "";
+    if (!engine.exception_codes.gives(e.exception_code, false)) return "; Run keeps it from the program";
+    return if (e.exception_repeated and !engine.isRemote(e.entity)) "; the program did not handle it, and Run ends it" else "; Run gives it to the program";
 }
 
 /// The type thrown and its text, on one line.

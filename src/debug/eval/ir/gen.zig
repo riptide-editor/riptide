@@ -10,11 +10,13 @@ const std = @import("std");
 const rstd = @import("rstd");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
+const bundles = @import("../bundles.zig");
 const lower = @import("lower.zig");
 const keys = @import("../types/keys.zig");
 const kinds = @import("../types/kinds.zig");
 const ops = @import("../types/ops.zig");
 const cache = @import("../types/cache.zig");
+const any_types = @import("../any_types.zig");
 const hooks = @import("../hooks.zig");
 const maps = @import("../maps.zig");
 const interpret_ = @import("../interpret.zig");
@@ -158,13 +160,23 @@ pub fn irtreeAndTypeFromExpr(c: *Ctx, a: Allocator, root_parent: ?*const IrTreeA
 
         // the first unpoisoned hook of the type, as another task
         if (!disallow_autohooks and result.mode != .null) {
-            for (try hooks.matchesFromTypeKey(c, result.type_key)) |m| {
+            const matches = try hooks.matchesFromTypeKey(c, result.type_key);
+            for (matches) |m| {
                 if (build.isPoisoned(c, m.expr)) continue;
                 const over = try a.create(IrTreeAndType);
                 over.* = result;
                 try tasks.append(a, .{ .expr = m.expr, .wildcard_insts = m.wildcard_insts, .overridden = over });
                 break;
             }
+            // RIPTIDE's: a hook by the value
+            if (matches.len == 0) if (c.ir.auto_hook_map) |map| if (map.held_by_any) {
+                const over = try a.create(IrTreeAndType);
+                over.* = result;
+                if (try any_types.hookFromValue(&g, over)) |text| {
+                    const held = (try bundles.parseFromString(c, text)).expr;
+                    if (!build.isPoisoned(c, held)) try tasks.append(a, .{ .expr = held, .overridden = over });
+                }
+            };
         }
     }
 

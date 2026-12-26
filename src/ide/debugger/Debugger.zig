@@ -16,9 +16,12 @@ const dap_group = @import("dap_group.zig");
 const frames = @import("frames.zig");
 const RichHover = @import("RichHover.zig");
 const place_mod = @import("place.zig");
+const ConnectQuestion = @import("connect_question.zig").ConnectQuestion;
 const selection = @import("selection.zig");
 const stepping = @import("stepping.zig");
+pub const CrashRequest = @import("crash_attach.zig").Request;
 const Lines = @import("text_lines.zig").Lines;
+const StubSecrets = @import("StubSecrets.zig");
 const MemorySearch = @import("memory/Search.zig");
 const DisasmStore = @import("disasm/Store.zig");
 const Tables = @import("watch/Tables.zig");
@@ -42,7 +45,7 @@ pub const Cmd = enum {
     halt,
     @"continue",
     /// `continue`, the program given the exception it is stopped at (#864).
-    continue_with_exception,
+    continue_exception_opposite,
     soft_halt_refresh,
     step_into,
     step_over,
@@ -111,6 +114,8 @@ thread_wait: ?selection.Wait = null,
 /// The messages of the last Attach and Detach, and whether they go on.
 attach_id: dbg_engine.MsgId = 0,
 attaching: bool = false,
+/// The command line's attach, until it is done (`crash_attach.zig`).
+crash: ?CrashRequest = null,
 detach_id: dbg_engine.MsgId = 0,
 detaching: bool = false,
 /// The message of the last crash dump opened, whether that goes on, and
@@ -157,6 +162,8 @@ launch_after_build: bool = false,
 launch_into: bool = false,
 /// The next launch is of this target alone, enabled or not.
 launch_only: ?usize = null,
+/// Asked before a launch connects to another machine (#919).
+connect_question: ConnectQuestion,
 /// `ctrl_last_run_kind` and `ctrl_last_run_traps`, for a refresh.
 last_run_kind: RunKind = .run,
 last_run_traps: std.ArrayList(dbg_engine.Trap) = .empty,
@@ -179,6 +186,8 @@ prefer_disasm: bool = false,
 user_error: ?[]const u8 = null,
 /// The Disassembly tabs' disassemblies and text.
 disasm: DisasmStore,
+/// The secrets of the stubs programs are debugged through (#766).
+stubs: StubSecrets,
 /// The last of what the debuggees wrote since the first of them started,
 /// for the agents' tools (#462).
 output: std.ArrayList(u8) = .empty,
@@ -189,13 +198,14 @@ entities: []const snapshot.Entity = &.{},
 dap: dap_group.Link,
 
 pub fn init(gpa: Allocator) Debugger {
-    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .dap = .init(gpa) };
+    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .stubs = .init(gpa), .dap = .init(gpa), .connect_question = .init(gpa) };
 }
 
 pub fn deinit(self: *Debugger) void {
     self.endSearch();
     // what the evaluator holds of the engine's caches goes first
     self.tables.deinit();
+    self.connect_question.deinit();
     self.calls.deinit();
     if (self.engine) |*e| e.stop();
     self.dap.deinit();
@@ -211,6 +221,7 @@ pub fn deinit(self: *Debugger) void {
     self.deferred.deinit(self.gpa);
     self.disasm.deinit();
     self.lines.deinit();
+    self.stubs.deinit();
     self.output.deinit(self.gpa);
 }
 
@@ -242,9 +253,14 @@ pub fn waiting(self: *const Debugger) bool {
     return self.attaching or self.opening_dump;
 }
 
+/// Whether `process` is a crash dump, the engine's or a debug adapter's.
+pub fn isDump(self: *const Debugger, process: dbg_engine.Handle) bool {
+    return dbg_engine.isDump(process) or self.dap.isDump(process);
+}
+
 /// Whether the thread selected is a crash dump's.
 pub fn onDump(self: *const Debugger) bool {
-    return if (self.stopped) |s| dbg_engine.isDump(s.thread) else false;
+    return if (self.stopped) |s| self.isDump(s.process) else false;
 }
 
 /// The targets `launch_and_run` starts: those enabled, or with none enabled
@@ -298,6 +314,7 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
                 self.launch_error.clearRetainingCapacity();
                 var launched = false;
                 const list = launchable(in.targets);
+                if (try self.connect_question.asksFirst(cmd, list, self.launch_only)) continue;
                 const any_enabled = for (list) |t| {
                     if (t.enabled) break true;
                 } else false;
@@ -310,9 +327,9 @@ pub fn tick(self: *Debugger, in: Inputs) TickError!void {
                 run.flags.stop_on_entry_point = cmd == .launch_and_step_into;
             },
             .kill_all => try self.msgs.append(self.gpa, .{ .kind = .kill_all, .exit_code = 1, .msg_id = self.newId() }),
-            .@"continue", .continue_with_exception => {
+            .@"continue", .continue_exception_opposite => {
                 need_run = self.live() != 0;
-                run.flags.give_exception = cmd == .continue_with_exception;
+                run.flags.opposite_exception = cmd == .continue_exception_opposite;
                 if (!need_run and self.dumps != 0) {
                     self.user_error = "Cannot run with only dump file threads.";
                     self.endRunTo();
@@ -402,7 +419,8 @@ pub fn newId(self: *Debugger) dbg_engine.MsgId {
 /// The launch message of a target: its program and arguments, split at
 /// spaces outside quotes as the reference splits them, in its working
 /// folder, else `folder`; with the console the target asks for. One with a
-/// gdb server is connected to there.
+/// gdb server is connected to there, after its `start` command; one with
+/// an address is started there through its stub, with that machine's paths.
 fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Allocator.Error!Msg {
     var argv: std.ArrayList([]const u8) = .empty;
     const exe = std.mem.trim(u8, t.executable, " \t");
@@ -412,6 +430,7 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
     const entry = std.mem.trim(u8, t.entry_point, " \t");
     const entries: []const []const u8 = if (entry.len == 0) &.{} else try a.dupe([]const u8, &.{try a.dupe(u8, entry)});
     const server = std.mem.trim(u8, t.gdb, " \t");
+    const run_in = if (wd.len != 0) try project.debugging.absolute(a, folder, wd) else try a.dupe(u8, folder);
     if (server.len != 0) return .{
         .kind = .connect,
         .msg_id = self.newId(),
@@ -419,8 +438,37 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
         .entry_points = entries,
         .gdb = try a.dupe(u8, server),
         .load_offset = t.load_offset,
+        .elsewhere = self.connect_question.has(server),
+        .start = try startCommand(a, folder, t.start),
+        .path = run_in,
+        .no_window = t.console != .new,
+        .new_console = t.console == .new,
+        .capture_output = t.console == .output,
+        .job = if (self.engine) |e| e.launch_job else null,
     };
-    const run_in = if (wd.len != 0) try project.debugging.absolute(a, folder, wd) else try a.dupe(u8, folder);
+    const address = std.mem.trim(u8, t.address, " \t");
+    if (address.len != 0) {
+        const image = argv.items[0];
+        const there = std.mem.trim(u8, t.remote_executable, " \t");
+        if (there.len != 0) argv.items[0] = try a.dupe(u8, there);
+        return .{
+            .kind = .launch,
+            .msg_id = self.newId(),
+            .cmd_line = argv.items,
+            .path = if (wd.len != 0) try a.dupe(u8, wd) else std.Io.Dir.path.dirname(argv.items[0]) orelse "",
+            .stdin_path = if (t.console == .new) "" else try a.dupe(u8, std.mem.trim(u8, t.stdin_path, " \t")),
+            .entry_points = entries,
+            .debug_subprocesses = t.debug_subprocesses,
+            .env_inherit = true,
+            .env = try environment(a, t.environment),
+            .no_window = t.console != .new,
+            .new_console = t.console == .new,
+            .capture_output = t.console == .output,
+            .stub = try a.dupe(u8, address),
+            .stub_secret = self.stubs.of(address),
+            .local_images = try a.dupe([]const u8, &.{try a.dupe(u8, image)}),
+        };
+    }
     const stdin = std.mem.trim(u8, t.stdin_path, " \t");
     return .{
         .kind = .launch,
@@ -437,6 +485,20 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
         .capture_output = t.console == .output,
         .job = if (self.engine) |e| e.launch_job else null,
     };
+}
+
+/// The command `text`, its program quoted, and made absolute where it is
+/// given with a folder; one without is looked for on the path.
+fn startCommand(a: Allocator, folder: []const u8, text: []const u8) Allocator.Error![]const u8 {
+    const t = std.mem.trim(u8, text, " \t");
+    if (t.len == 0) return "";
+    const quoted = t[0] == '"';
+    const end = (if (quoted) std.mem.findScalarPos(u8, t, 1, '"') else std.mem.findAny(u8, t, " \t")) orelse t.len;
+    const program = t[@intFromBool(quoted)..end];
+    const path = if (std.mem.findAny(u8, program, "/\\") != null) try project.debugging.absolute(a, folder, program) else program;
+    const own = try a.dupe(u8, path);
+    std.mem.replaceScalar(u8, own, '/', '\\');
+    return a.print("\"{s}\"{s}", .{ own, t[@min(end + @intFromBool(quoted), t.len)..] });
 }
 
 fn environment(a: Allocator, list: []const []const u8) Allocator.Error![]const []const u8 {
@@ -515,6 +577,30 @@ pub fn freeze(self: *Debugger, thread: dbg_engine.Handle, frozen: bool) Allocato
     }
     try self.msgs.append(self.gpa, .{ .kind = if (frozen) .freeze_thread else .thaw_thread, .entity = thread, .msg_id = self.newId() });
     if (self.running) try self.push(.soft_halt_refresh);
+}
+
+/// Attaches to the process `pid`, which runs the program `name`, on the
+/// machine of the stub at `address`, whose programs may be `images` here.
+pub fn attachThere(self: *Debugger, pid: u32, name: []const u8, address: []const u8, images: []const []const u8) Allocator.Error!void {
+    try self.attach(pid, name);
+    const m = &self.msgs.items[self.msgs.items.len - 1];
+    m.* = try self.throughStub(m.*, address);
+    m.local_images = images;
+}
+
+/// Asks for the processes of the machine of the stub at `address`; the
+/// message's ID.
+pub fn listThere(self: *Debugger, address: []const u8) Allocator.Error!dbg_engine.MsgId {
+    const id = self.newId();
+    try self.msgs.append(self.gpa, try self.throughStub(.{ .kind = .list_processes, .msg_id = id }, address));
+    return id;
+}
+
+fn throughStub(self: *Debugger, m: dbg_engine.Msg, address: []const u8) Allocator.Error!dbg_engine.Msg {
+    var r = m;
+    r.stub = try self.msg_arena.allocator().dupe(u8, address);
+    r.stub_secret = self.stubs.of(address);
+    return r;
 }
 
 /// `D_CmdKind_Attach`: attaches to the process `pid`, which runs the
@@ -654,7 +740,7 @@ pub fn apply(self: *Debugger, evs: []const Event) Allocator.Error!void {
             }
         },
         .new_proc => {
-            const dump = dbg_engine.isDump(ev.entity);
+            const dump = self.isDump(ev.entity);
             if (!dump and self.live() == 0) self.output.clearRetainingCapacity();
             self.processes += 1;
             self.dumps += @intFromBool(dump);
@@ -663,7 +749,7 @@ pub fn apply(self: *Debugger, evs: []const Event) Allocator.Error!void {
         },
         .end_proc => {
             self.processes -|= 1;
-            if (dbg_engine.isDump(ev.entity)) self.dumps -|= 1;
+            if (self.isDump(ev.entity)) self.dumps -|= 1;
             const gone = if (self.stopped) |s| s.process.eql(ev.entity) else false;
             if (self.processes == 0) self.endRunTo();
             if (self.processes == 0 or gone) {

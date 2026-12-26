@@ -16,7 +16,6 @@ const Spec = ui.commands.Spec;
 const Status = ui.commands.Availability.Status;
 const step_targets = debug.engine.step_targets;
 
-// cspell:ignore ubsan asan chkstk
 /// How the functions begin that compilers call for their checks and for the
 /// stack, which no line of the program names.
 const checks = [_][]const u8{ "__ubsan_", "__asan_", "__chkstk", "___chkstk", "__security_check_cookie", "_RTC_", "__stack_chk_fail", "debug.FullPanic(" };

@@ -246,7 +246,7 @@ fn run(fr: *Frame, arena: Allocator, req: Request, args: *tools.Args) Allocator.
         if (n == 0 or n > ts.len) return fail(try arena.print("No target {d}.", .{n}));
         const t = &ts[@intCast(n - 1)];
         const name = std.Io.Dir.path.basename(t.executable);
-        detail = if (t.gdb.len != 0) try arena.print("Connect to the gdb server at {s} and run its target, {s}.", .{ t.gdb, name }) else try arena.print("Launch {s} and run it.", .{name});
+        detail = if (t.gdb.len != 0 and t.start.len != 0) try arena.print("Run the command {s}, connect to the gdb server at {s} and run its target, {s}.", .{ t.start, t.gdb, name }) else if (t.gdb.len != 0) try arena.print("Connect to the gdb server at {s} and run its target, {s}.", .{ t.gdb, name }) else if (t.address.len != 0) try arena.print("Launch {s} on another machine, through the stub at {s}, and run it.", .{ name, t.address }) else try arena.print("Launch {s} and run it.", .{name});
     }
     if (try gate(fr, req, "Let the agent run the debugger?", detail)) |r| return r;
     if (target) |n| try fr.queue.push("select_target", .{ .string = try arena.print("{d}", .{n}) });

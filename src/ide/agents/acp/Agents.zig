@@ -41,6 +41,9 @@ pub const Tab = struct {
     texts: markdown.Cache,
     /// What its next prompt carries besides its text (#539).
     attachments: attachments.List,
+    /// What `UnsavedQuestion.textKey` makes of the files' texts here
+    /// the user lets an accepted edit replace, not asked about again.
+    replaceable: std.ArrayList(u64) = .empty,
 };
 
 gpa: Allocator,
@@ -67,6 +70,7 @@ pub fn deinit(self: *Agents) void {
         t.diffs.deinit();
         t.texts.deinit();
         t.attachments.deinit();
+        t.replaceable.deinit(self.gpa);
     }
     self.asking_sessions.end(self.gpa);
     self.tabs.deinit(self.gpa);
@@ -97,6 +101,7 @@ fn freeTab(self: *Agents, fr: ?*Frame, t: *Tab) void {
     t.texts.deinit();
     t.texts = .init(self.gpa);
     t.attachments.dropNotes();
+    t.replaceable.clearRetainingCapacity();
 }
 
 /// Forgets the agents, whose processes another interface has now (#787).
@@ -160,7 +165,9 @@ pub fn connect(self: *Agents, fr: *Frame, arena: Allocator, name: []const u8, us
     if (argv.len == 0) return .{ .why = try arena.print("The agent {s} has no command line.", .{name}) };
     var servers: std.ArrayList(types.McpServer) = .empty;
     if (use == .session) try self.prepare(fr, io, arena, root, &servers);
-    const c = Connection.start(self.gpa, io, argv, root, servers.items, fr.projects.process_options) catch |err| switch (err) {
+    var options = fr.projects.process_options;
+    if (use == .session) options.keep = .{ .kind = "agent", .title = name };
+    const c = Connection.start(self.gpa, io, argv, root, servers.items, options) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return .{ .why = try arena.print("{s} could not be started: {t}", .{ argv[0], err }) },
     };
@@ -172,13 +179,24 @@ pub fn connect(self: *Agents, fr: *Frame, arena: Allocator, name: []const u8, us
 /// Before a session in `root`: the files as they are before the first agent
 /// of this folder, and RIPTIDE's MCP server for it, into `servers`.
 fn prepare(_: *Agents, fr: *Frame, io: std.Io, arena: Allocator, root: []const u8, servers: *std.ArrayList(types.McpServer)) Allocator.Error!void {
-    const ch = &fr.agent_changes;
-    if (!ch.started or !std.mem.eql(u8, ch.root, root)) try ch.begin(io, root);
+    try watchFiles(fr, io, root);
     if (!try fr.mcp.ensure(fr.io) or fr.mcp.exe.len == 0) return;
     const vars = try fr.mcp.env(arena);
     const env = try arena.alloc(types.EnvVariable, vars.len);
     for (vars, env) |v, *e| e.* = .{ .name = v.name, .value = v.value };
     try servers.append(arena, .{ .name = "riptide", .command = fr.mcp.exe, .args = &.{"mcp"}, .env = env });
+}
+
+/// Notes the files of `root` as they are, before its first agent.
+pub fn watchFiles(fr: *Frame, io: std.Io, root: []const u8) Allocator.Error!void {
+    const ch = &fr.agent_changes;
+    if (!ch.started or !std.mem.eql(u8, ch.root, root)) try ch.begin(io, root);
+}
+
+/// Ends the agent of the tab `tab`, which has none then.
+pub fn end(self: *Agents, tab: u64) void {
+    const t = self.of(tab) orelse return;
+    self.freeTab(null, t);
 }
 
 /// Handles what each agent sent and answers its files; ends those whose
@@ -204,7 +222,7 @@ pub fn poll(self: *Agents, fr: *Frame, arena: Allocator) Allocator.Error!bool {
         if (fr.tree.tabFromId(t.tab)) |at| try again.remember(fr, at, c);
         // a permission asked is said where the tab may not be seen
         if (c.session.asked.items.len > before) fr.setStatus("An agent asks for permission in its Agent tab");
-        if (try files.answer(fr, self, c, arena)) changed = true;
+        if (try files.answer(fr, self, t, c, arena)) changed = true;
         if (try terminals.answer(fr, self, c, t.tab, arena)) changed = true;
         // last, as it may start the agent again
         if (try logins.poll(fr, self, c, t.tab, arena) != .none) changed = true;

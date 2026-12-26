@@ -3,7 +3,8 @@
 //! is written: whether they run, the last stop and the frame selected, and
 //! what is expanded in the watch tables. Values, call stacks and
 //! disassemblies are read from the engine again. No commands or messages
-//! wait at a reload (`settled.zig`), and no debug adapter runs.
+//! wait at a reload (`settled.zig`). A debug adapter's sessions are
+//! `dap.zig`'s.
 
 const std = @import("std");
 const debug = @import("../../debug/__root__.zig");
@@ -36,6 +37,7 @@ pub const Saved = struct {
     thread_wait: ?selection.Wait = null,
     attach_id: MsgId = 0,
     attaching: bool = false,
+    crash: ?Debugger.CrashRequest = null,
     detach_id: MsgId = 0,
     detaching: bool = false,
     dump_id: MsgId = 0,
@@ -116,10 +118,10 @@ pub const Saved = struct {
 
     /// The fields that are the debugger's of the same name.
     const plain = [_][]const u8{
-        "next_msg_id",   "running",    "run_state", "soft_halt_issued", "processes",    "dumps",              "last_stop",     "stopped",     "thread_wait",
-        "attach_id",     "attaching",  "detach_id", "detaching",        "dump_id",      "opening_dump",       "place_pending", "place_new",   "place_quiet",
-        "place_frame",   "place_none", "run_hash",  "run_to_line",      "run_to_vaddr", "launch_after_build", "launch_into",   "launch_only", "last_run_kind",
-        "prefer_disasm", "into",       "into_call", "returns",          "returned",
+        "next_msg_id",   "running",       "run_state",  "soft_halt_issued", "processes",   "dumps",        "last_stop",          "stopped",       "thread_wait",
+        "attach_id",     "attaching",     "crash",      "detach_id",        "detaching",   "dump_id",      "opening_dump",       "place_pending", "place_new",
+        "place_quiet",   "place_frame",   "place_none", "run_hash",         "run_to_line", "run_to_vaddr", "launch_after_build", "launch_into",   "launch_only",
+        "last_run_kind", "prefer_disasm", "into",       "into_call",        "returns",     "returned",
     };
 };
 

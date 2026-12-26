@@ -70,7 +70,6 @@ fn makeOrWhy(c: *Ctrl, arena: Allocator, m: *const Msg, call: *Call) Allocator.E
     const trap = trapVaddr(c, m.parent) orelse return "the program's entry point is not known";
     var kept: RegBlock = .{};
     if (!try c.readRegs(m.entity, &kept)) return "the thread's registers could not be read";
-    // cspell:ignore cetssp
     if (kept.cetssp != 0) return "the program keeps its return addresses in a shadow stack, which is not changed";
     if (kernel_wait.isIn(c, m.parent, arch, kept.rip)) return "the thread is in a call to Windows, which puts registers back: step out of it first";
 

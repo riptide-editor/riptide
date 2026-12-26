@@ -52,7 +52,7 @@ pub const Rig = struct {
         if (profile) |p| try r.environ.put("USERPROFILE", p);
         r.cache = .init(testing.allocator);
         errdefer r.cache.deinit();
-        r.lasting = .init(testing.allocator, testing.io, &r.environ, null, wake);
+        r.lasting = .init(testing.allocator, testing.io, &r.environ, null, wake, "0.0.0");
         errdefer r.lasting.deinit();
         r.starters = r.lasting.starters();
         r.start = .{

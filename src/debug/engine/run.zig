@@ -45,7 +45,7 @@ pub fn run(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     var stop_event: ?demon.Event = null;
     var stop_cause: EventCause = .null;
     var hit: hits.Hit = .{};
-    if (c.exception) |x| c.give_exception = m.run_flags.give_exception or exception_codes.isThrow(x.code);
+    if (c.exception) |x| c.exception_goes = exception_codes.gives(x.code, m.run_flags.opposite_exception);
 
     // every breakpoint that resolves now
     var traps: std.ArrayList(demon.Trap) = .empty;

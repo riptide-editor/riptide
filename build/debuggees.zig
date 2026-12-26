@@ -34,6 +34,7 @@ const programs = [_]Program{
     .{ .name = "entry_dwarf", .src = "src/debug/engine/_test/entry_values.c", .dwarf = .v4, .optimize = .fast },
     .{ .name = "conditions", .src = "src/debug/engine/_test/conditions.c", .other = "src/debug/engine/_test/conditions_other.c" },
     .{ .name = "conditions_dwarf", .src = "src/debug/engine/_test/conditions.c", .other = "src/debug/engine/_test/conditions_other.c", .dwarf = .v4 },
+    .{ .name = "crash", .src = "src/debug/engine/_test/crash.c" },
     .{ .name = "environment", .src = "src/debug/engine/_test/environment.c" },
     .{ .name = "exports", .src = "src/debug/engine/_test/exports.c" },
     .{ .name = "frames", .src = "src/debug/engine/_test/frames.c", .optimize = .fast, .arch = .x86, .frame_pointer = false },
@@ -88,7 +89,6 @@ pub fn add(b: *std.Build, options: *std.Build.Step.Options, commands: CompileCom
             .strip = false,
             .omit_frame_pointer = if (p.frame_pointer) null else true,
             .link_libc = if (is_zig) null else true,
-            // cspell:ignore libcpp
             .link_libcpp = if (p.cpp_library) true else null,
             .dwarf_format = if (p.dwarf != null) .@"32" else null,
         });

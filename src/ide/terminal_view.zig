@@ -23,6 +23,7 @@ const input = @import("terminal/input.zig");
 const text_view = @import("text_view.zig");
 const ui = @import("../ui/__root__.zig");
 const Frame = @import("Frame.zig");
+const KeptTerminals = @import("KeptTerminals.zig");
 const Pty = @import("terminal/Pty.zig");
 const Terminals = @import("terminal/Terminals.zig");
 const RowDraw = @import("terminal/RowDraw.zig");
@@ -142,7 +143,9 @@ pub fn build(ctx: Context) core.Error!void {
     };
     const session = fr.terminals.of(ctx.tab.id) orelse blk: {
         if (std.mem.eql(u8, ctx.tab.view, command_name)) return text_view.message(ctx, "The agent's command ran before RIPTIDE was last closed; its output is gone.");
-        const opened = try fr.terminals.open(ctx.tab.id, grid, try agents_mod.launch.start(fr, s.buildArena(), ctx.tab.expr));
+        const opened = try fr.terminals.open(ctx.tab.id, grid, KeptTerminals.startOf(fr, ctx.tab, try agents_mod.launch.start(fr, s.buildArena(), ctx.tab.expr)));
+        fr.kept_terminals.forget(ctx.tab.id);
+        KeptTerminals.follow(fr);
         if (opened.agent != null) fr.last_agent_tab = ctx.tab.id;
         break :blk opened;
     };
@@ -207,6 +210,7 @@ pub fn build(ctx: Context) core.Error!void {
     if (!same) {
         session.colors = host;
         screen.setColors(host);
+        if (session.pty) |x| try x.setColors(&host);
     }
     const arena = s.buildArena();
     const params: rstd.rgl.drawlist.FStrParams = .{ .font = font, .raster_flags = s.top(.text_raster_flags), .color = colors.fg, .size = size };

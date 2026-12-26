@@ -1,7 +1,6 @@
 // The containers of GCC's C++ library, libstdc++, for the tests of type views
 // (#875). Zig does not build with it, so these are types with the names,
 // bases and members of GCC 16.2's headers, filled in by hand.
-// cspell:ignore cxx11 libstdc
 
 namespace __gnu_cxx {
 template <class T> struct __aligned_membuf {
@@ -101,6 +100,21 @@ template <class T> struct _Optional_base {
   _Optional_payload<T> _M_payload;
 };
 template <class T> struct optional : _Optional_base<T> {};
+
+struct any {
+  union _Storage {
+    void *_M_ptr;
+    unsigned char _M_buffer[sizeof(void *)];
+  };
+  void (*_M_manager)(int, const any *, void *);
+  _Storage _M_storage;
+  template <class T> struct _Manager_internal {
+    static void _S_manage(int op, const any *, void *out) { *(int *)out = op + (int)sizeof(T); }
+  };
+  template <class T> struct _Manager_external {
+    static void _S_manage(int op, const any *, void *out) { *(int *)out = op - (int)sizeof(T); }
+  };
+};
 
 template <class T, size_t N> struct array {
   T _M_elems[N];
@@ -337,6 +351,14 @@ int main() {
   put<short>(hashed[1], 43);
   hashed[0]._M_nxt = &hashed[1];
   std::unordered_set<short> bag = {{nullptr, 0, {&hashed[0]}, 2}};
+  std::any held = {};
+  held._M_manager = std::any::_Manager_internal<int>::_S_manage;
+  *(int *)held._M_storage._M_buffer = 21;
+  std::any far = {};
+  far._M_manager = std::any::_Manager_external<point>::_S_manage;
+  far._M_storage._M_ptr = &first;
+  std::any hollow = {};
+  kept = (held._M_manager != nullptr) + (far._M_storage._M_ptr != nullptr) + (hollow._M_manager != nullptr);
   const void *volatile used[] = {&owner, &lent, &freed, &loose};
   kept = (int)view._M_len + (used[0] == used[1]) + (used[1] == used[2]) + *line._M_impl._M_start._M_cur + (once._M_impl._M_head._M_next != nullptr) + (int)flags._M_impl._M_start._M_offset + place._M_index + lost._M_index + shared._M_ptr->x + some._M_payload._M_engaged + nothing._M_payload._M_engaged +
          three._M_elems[0] + part._M_ptr[0] + all._M_ptr[0] + (int)small._M_string_length + (int)empty._M_t._M_impl._M_node_count +

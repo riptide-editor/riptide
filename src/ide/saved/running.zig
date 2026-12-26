@@ -10,6 +10,7 @@ const std = @import("std");
 const vt = @import("rstd").vt;
 const acp_form = @import("acp.zig");
 const agents_form = @import("agents.zig");
+const dap_form = @import("dap.zig");
 const debugger_form = @import("debugger.zig");
 const servers_form = @import("servers.zig");
 const session_form = @import("session.zig");
@@ -147,6 +148,7 @@ project: Project = .{},
 agents: agents_form.Saved = .{},
 acp: acp_form.Saved = .{},
 debugger: debugger_form.Saved = .{},
+adapters: dap_form.Saved = .{},
 session: session_form.Saved = .{},
 
 const Running = @This();
@@ -155,11 +157,12 @@ const Running = @This();
 /// frame's own, and what is handed over in `giver`. Nothing changes.
 pub fn take(fr: *const Frame, giver: *Giver) Allocator.Error!Running {
     var out: Running = .{
-        .terminals = try .take(giver, &fr.terminals),
+        .terminals = try .take(giver, &fr.terminals, &fr.kept_terminals),
         .servers = try .take(giver, &fr.servers),
         .agents = try .take(giver, fr),
         .acp = try .take(giver, &fr.acp),
         .debugger = try .take(giver, &fr.debugger),
+        .adapters = try .take(giver, &fr.debugger.dap),
         .session = try .take(giver, &fr.session),
     };
     if (fr.projects.current) |*p| {
@@ -178,11 +181,12 @@ pub fn put(self: *const Running, arena: Allocator, io: std.Io, handles: *const H
         if (self.project.build != 0) p.build.process = try taker.process(self.project.build);
         if (self.project.listing != 0) p.listing = try taker.process(self.project.listing);
     }
-    try self.terminals.put(&taker, &fr.terminals);
+    try self.terminals.put(&taker, &fr.terminals, &fr.kept_terminals);
     try self.servers.put(&taker, &fr.servers);
     try self.agents.put(&taker, fr);
     try self.acp.put(&taker, &fr.acp);
     try self.debugger.put(&taker, &fr.debugger);
+    try self.adapters.put(&taker, &fr.debugger.dap);
     try self.session.put(&taker, &fr.session);
     try taker.finish();
 }
@@ -199,5 +203,6 @@ pub fn letGo(fr: *Frame) void {
     fr.claude_ide.letGo();
     fr.acp.letGo();
     fr.debugger.engine = null;
+    fr.debugger.dap.letGo();
     fr.session.letGo();
 }

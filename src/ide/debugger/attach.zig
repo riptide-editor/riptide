@@ -12,6 +12,7 @@ const debug = @import("../../debug/__root__.zig");
 const ui = @import("../../ui/__root__.zig");
 const dap_link = @import("dap_link.zig");
 const snapshot = @import("snapshot.zig");
+const stub_attach = @import("stub_attach.zig");
 const Frame = @import("../Frame.zig");
 const engine = debug.engine;
 
@@ -23,7 +24,7 @@ const Status = ui.commands.Availability.Status;
 pub const Kind = enum { attach, detach };
 
 pub const specs = [_]Spec{
-    .{ .name = "attach", .display_name = "Attach", .icon = .scheduler, .description = "Attaches to a process that is already running on the local machine.", .search_tags = "process,debug" },
+    .{ .name = "attach", .display_name = "Attach", .icon = .scheduler, .description = "Attaches to a process that is already running, on this machine or behind a stub a target names.", .search_tags = "process,debug" },
     .{ .name = "detach", .display_name = "Detach", .description = "Detaches the specified attached process(es)." },
 };
 
@@ -68,14 +69,26 @@ pub fn run(fr: *Frame, kind: Kind, regs: ui.commands.Regs, arena: Allocator) All
             try fr.debugger.detach(process);
         },
         .attach => {
+            if (try stub_attach.run(fr, regs.string)) return;
             const id = pid orelse return ask(fr, processes_tag, regs);
-            const name = try nameOf(arena, id);
+            if (!adapter) return withEngine(fr, arena, id);
             if (!fr.debugger.active()) try fr.debugger.lines.renew(fr);
-            if (adapter) return dap_link.attach(fr, arena, id, name);
-            if (!fr.debugger.active()) if (fr.projects.current) |*p| p.settings.debugging.resetHits();
-            try fr.debugger.attach(id, name);
+            try dap_link.attach(fr, arena, id, try nameOf(arena, id));
         },
     }
+}
+
+/// Attaches to the process `pid` with RIPTIDE's engine.
+pub fn withEngine(fr: *Frame, arena: Allocator, pid: u32) Allocator.Error!void {
+    try begin(fr);
+    try fr.debugger.attach(pid, try nameOf(arena, pid));
+}
+
+/// Before an attach: where nothing is debugged yet, all is counted anew.
+pub fn begin(fr: *Frame) Allocator.Error!void {
+    if (fr.debugger.active()) return;
+    try fr.debugger.lines.renew(fr);
+    if (fr.projects.current) |*p| p.settings.debugging.resetHits();
 }
 
 fn ask(fr: *Frame, tag: []const u8, regs: ui.commands.Regs) void {
@@ -146,7 +159,8 @@ pub fn debuggeeItems(fr: *Frame, arena: Allocator) Allocator.Error![]const Item 
     return out.items;
 }
 
-/// The lister's rows of the processes that run: each one's name, its ID
+/// The lister's rows of the processes that run, after one for each stub the
+/// project's targets name (#952): each one's name, its ID
 /// the detail, choosing it attaching to it. The system's idle process has
 /// no ID to attach to; what the engine debugs, and RIPTIDE itself, it does
 /// not attach to.
@@ -157,6 +171,7 @@ pub fn items(fr: *Frame, arena: Allocator) Allocator.Error![]const Item {
     var it: ProcessIter = .init();
     defer it.deinit();
     var out: std.ArrayList(Item) = .empty;
+    if (!adapter) try stub_attach.stubItems(fr, arena, &out);
     while (try it.next(arena)) |p| {
         if (p.pid == 0 or (!adapter and p.pid == own)) continue;
         const has = for (list) |x| {

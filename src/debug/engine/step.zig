@@ -6,12 +6,12 @@
 //! both record) at d33d0a49 (MIT; Epic Games Tools).
 const std = @import("std");
 const rstd = @import("rstd");
+const exception_codes = @import("exception_codes.zig");
 const types = @import("types.zig");
 const hits = @import("hits.zig");
 const call = @import("call.zig");
 const thrown = @import("thrown.zig");
 const next_event = @import("next_event.zig");
-const output_pipe = @import("output_pipe.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
@@ -48,6 +48,7 @@ pub fn past(c: *Ctrl, arena: Allocator, m: *const Msg, thread: Handle, stuck: bo
 /// `d_ctrl_thread__single_step`: the message's thread steps one
 /// instruction; a breakpoint there stops it as a user breakpoint.
 pub fn singleStep(c: *Ctrl, arena: Allocator, m: *const Msg) Allocator.Error!void {
+    if (c.exception) |x| c.exception_goes = exception_codes.gives(x.code, false);
     c.exception = null;
     try call.settle(c, arena, m);
     try c.pushEvents(&.{.{ .kind = .started, .msg_id = m.msg_id }});
@@ -82,7 +83,7 @@ pub fn singleStep(c: *Ctrl, arena: Allocator, m: *const Msg) Allocator.Error!voi
 /// The `stopped` event of a run or a step that `ev` ended, `hit` the
 /// breakpoint that stops it, if one does.
 pub fn pushStopped(c: *Ctrl, m: *const Msg, ev: demon.Event, cause: EventCause, hit: hits.Hit) Allocator.Error!void {
-    output_pipe.settle(c);
+    c.launcher.output.settle();
     c.exception = if (cause == .interrupted_by_exception) .of(ev) else null;
     var scratch: std.heap.ArenaAllocator = .init(c.gpa);
     defer scratch.deinit();
@@ -93,6 +94,7 @@ pub fn pushStopped(c: *Ctrl, m: *const Msg, ev: demon.Event, cause: EventCause, 
         .entity = ev.thread,
         .parent = ev.process,
         .exception_code = ev.code,
+        .exception_repeated = ev.exception_repeated,
         .exception_kind = ev.exception_kind,
         .vaddr_rng = .{ .min = ev.address, .max = ev.address },
         .rip_vaddr = ev.instruction_pointer,

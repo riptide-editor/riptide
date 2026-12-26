@@ -87,7 +87,7 @@ fn create(fr: *Frame, agents: *Agents, c: *Connection, agent_tab: u64, ask: Conn
     for (run.env) |v| if (!has(cr.env, v.name)) try env.append(arena, v);
     for (cr.env) |v| try env.append(arena, .{ .name = v.name, .value = v.value });
     const t = try openTab(fr, agent_tab);
-    const s = try fr.terminals.open(t.id, start_size, .{ .command = run.command, .title = line, .cwd = cwd, .env = env.items, .rerun = false });
+    const s = try fr.terminals.open(t.id, start_size, .{ .command = run.command, .title = line, .cwd = cwd, .env = env.items, .rerun = false, .expr = if (fr.kept_terminals.on) "" else null });
     if (s.failed) {
         fr.tree.closeTab(t);
         return try Client.answerError(gpa, ask.id, files.refused, "The command could not be started.");

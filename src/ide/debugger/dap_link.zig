@@ -132,6 +132,7 @@ fn giveBreakpoints(fr: *Frame, arena: Allocator) Allocator.Error!void {
 pub fn setNext(fr: *Frame, file: []const u8, line: u32) Allocator.Error!?[]const u8 {
     const s = live(&fr.debugger) orelse return "Must have a selected thread to set its next statement.";
     if (!s.isStopped()) return "Must halt before setting the next statement.";
+    if (s.dump) return "Cannot write register values to dump file threads.";
     if (!s.caps.goto_targets) return "The debug adapter does not set the next statement";
     try s.setNext(file, line);
     return null;
@@ -179,11 +180,15 @@ fn live(d: *Debugger) ?*Session {
 fn run(fr: *Frame, arena: Allocator, cmd: Debugger.Cmd) Allocator.Error!void {
     const d = &fr.debugger;
     const there = d.dap.anyLive();
+    if (refusedOnDump(d, cmd)) |text| {
+        d.endRunTo();
+        return fr.setStatus(text);
+    }
     switch (cmd) {
         .launch_and_run, .launch_and_step_into => try launch(fr, arena, cmd == .launch_and_step_into),
         .kill_all => try dap_group.kill(d),
         .run => if (there) try dap_group.goOn(d, null) else try launch(fr, arena, false),
-        .@"continue", .continue_with_exception => try dap_group.goOn(d, null),
+        .@"continue", .continue_exception_opposite => try dap_group.goOn(d, null),
         .restart => if (there) {
             d.dap.relaunch = false;
             for (d.dap.members.items) |m| if (dap_group.isLive(m.session)) try m.session.kill();
@@ -201,6 +206,16 @@ fn run(fr: *Frame, arena: Allocator, cmd: Debugger.Cmd) Allocator.Error!void {
         .step_over_line => try dap_group.goOn(d, .{ .kind = .over }),
         .step_out, .step_to_exit => try dap_group.goOn(d, .{ .kind = .out }),
     }
+}
+
+/// What the status says where `cmd` would run a crash dump, in the words
+/// the engine has for its own.
+fn refusedOnDump(d: *const Debugger, cmd: Debugger.Cmd) ?[]const u8 {
+    return switch (cmd) {
+        .run, .@"continue", .continue_exception_opposite => if (d.dumps != 0 and d.live() == 0) "Cannot run with only dump file threads." else null,
+        .step_into, .step_over, .step_into_inst, .step_over_inst, .step_into_line, .step_over_line, .step_out, .step_to_exit, .step_into_call => if (d.onDump()) "Cannot step a thread from a dump file." else null,
+        .launch_and_run, .launch_and_step_into, .kill_all, .restart, .halt, .soft_halt_refresh => null,
+    };
 }
 
 /// Whether a debuggee can be let go.
@@ -267,6 +282,10 @@ fn launch(fr: *Frame, arena: Allocator, into: bool) Allocator.Error!void {
     if (d.dap.session != null) try dap_group.goOn(d, null);
     for (list) |t| {
         if (any_enabled and !t.enabled) continue;
+        if (t.address.len != 0) {
+            fr.setStatus("A target with an address is debugged by RIPTIDE's own engine: take debug_adapter out of the project's settings");
+            continue;
+        }
         if (t.gdb.len != 0) {
             fr.setStatus("A target with gdb is debugged by RIPTIDE's own engine: take debug_adapter out of the project's settings");
             continue;
@@ -381,8 +400,11 @@ fn fillStack(d: *Debugger, s: *Session) Allocator.Error!void {
     if (s.threadOf(st.thread) == null or s.threadOf(st.thread) != s.frames_thread) return;
     const a = d.stack.arena.allocator();
     const rows = try a.alloc(frames.Row, s.frames.len);
-    for (rows, s.frames) |*r, f| {
+    var unwinds: u64 = 0;
+    for (rows, s.frames, 0..) |*r, f, i| {
         const vaddr = if (f.instruction_pointer) |ip| dap_types.address(ip) orelse 0 else 0;
+        // a function inlined into the next has its address
+        if (i != 0 and (vaddr == 0 or vaddr != rows[i - 1].vaddr)) unwinds += 1;
         var regs = std.mem.zeroes(frames.RegBlock);
         regs.rip = vaddr;
         r.* = .{
@@ -394,11 +416,13 @@ fn fillStack(d: *Debugger, s: *Session) Allocator.Error!void {
             },
             .vaddr = vaddr,
             .regs = regs,
+            .unwind_count = unwinds,
         };
     }
     d.stack.rows = rows;
     d.stack.done = true;
-    d.stack.selected = 0;
+    // the first, but after a reload (#842)
+    d.stack.selected = @min(s.selected, rows.len -| 1);
     d.tables.evaluator.invalidate();
     if (rows.len != 0) st.vaddr = rows[0].vaddr;
     if (!d.place_pending) return;

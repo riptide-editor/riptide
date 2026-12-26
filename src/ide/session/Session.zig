@@ -15,6 +15,7 @@ const samePath = @import("../../project/__root__.zig").CompileCommands.samePath;
 const settings_text = @import("../settings_text.zig");
 const panels = @import("../../ui/__root__.zig").panels;
 const Frame = @import("../Frame.zig");
+const KeptTerminals = @import("../KeptTerminals.zig");
 const Job = @import("Job.zig");
 const Store = @import("Store.zig");
 const unfinished = @import("../unfinished.zig");
@@ -106,6 +107,7 @@ pub fn begin(fr: *Frame, folder: ?[]const u8, project: ?[]const u8, alone: bool)
         if (fr.projects.current) |p| root = p.root;
     }
     const had = try open(fr, arena, root, .window);
+    try KeptTerminals.begin(fr, .window);
     // the panels in the user's file have the tabs of the project before
     if (!had and self.store != null and root.len != 0 and before.len != 0 and !samePath(root, before)) kept.closeFileTabs(fr);
 }
@@ -204,6 +206,7 @@ pub fn change(fr: *Frame, folder: []const u8) Allocator.Error!void {
     self.store = null;
     defer if (old) |*s| s.close(io);
     _ = try open(fr, arena_state.allocator(), root, .files);
+    try KeptTerminals.begin(fr, .files);
     // the files came along, and are the project's session's now
     if (old) |*s| if (was_kept and !from_project and self.store != null) if (try keep(fr)) s.remove(io);
 }
@@ -222,6 +225,7 @@ pub fn turn(fr: *Frame, on: bool) Allocator.Error!void {
     self.on = on;
     const io = fr.io orelse return;
     self.wait();
+    defer if (!on) if (fr.kept_terminals.link) |l| l.stop();
     if (!on) {
         if (self.store) |*s| {
             if (!s.blocked) s.remove(io);
@@ -242,6 +246,7 @@ pub fn turn(fr: *Frame, on: bool) Allocator.Error!void {
         error.CannotOpen => return fr.setStatus("The session cannot be kept: its folder could not be written"),
     };
     self.written_key = null;
+    try KeptTerminals.begin(fr, .files);
     const store = &(self.store orelse return);
     const bytes = store.read(arena, io) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,

@@ -99,7 +99,7 @@ pub fn build(self: *TabSettings, ui: *State, ctx: Context, content: Bounds, wind
     const row_h = @floor(fs * View.settings_row_ems);
     const rows_h = row_h * @as(f32, @floatFromInt(1 + if (own) |o| o.rows else 0));
     const pad = @floor(fs * 0.5);
-    const rect = widgets.insideWindow(cmds.Lister.queryRect(content, row_h + rows_h + pad * 2), window);
+    const rect = widgets.insideWindow(cmds.Lister.queryRect(content, row_h + rows_h + pad * 2, fs), window);
     const slow_rate = 1 - std.math.pow(f32, 2, -50 * ui.dt());
     const open_t = try ui.animate(.fromString(.zero, "floating_view_open_tab_settings"), 1, .{ .rate = slow_rate, .reset = self.reset_open });
     self.reset_open = false;

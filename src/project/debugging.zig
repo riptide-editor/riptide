@@ -45,9 +45,19 @@ pub const Target = struct {
     /// The programs it starts are debugged too, but those of 32 bits, as the
     /// reference's (#700).
     debug_subprocesses: bool = false,
+    /// The stub, `HOST:PORT`, that starts and debugs the program on its
+    /// machine (#766), as the reference names its server's; its paths, but
+    /// `executable`, are that machine's.
+    address: []const u8 = "",
+    /// RIPTIDE's: where the program is there; `executable`'s path where
+    /// none is given.
+    remote_executable: []const u8 = "",
     /// RIPTIDE's (#820): the gdb server, `HOST:PORT`, whose target runs
-    /// `executable`, an ELF image: it is connected to, and nothing started.
+    /// `executable`, an ELF image: it is connected to, and nothing started
+    /// but `start`.
     gdb: []const u8 = "",
+    /// The command run before that, which starts the server (#919).
+    start: []const u8 = "",
     /// How far from its own addresses the image is loaded there.
     load_offset: u64 = 0,
     /// Launched by `run` with the other enabled ones; with none enabled, the
@@ -151,7 +161,10 @@ pub const Debugging = struct {
                     .launch_arguments = try field(a, n, "launch_arguments"),
                     .environment = try environment.read(a, n),
                     .debug_subprocesses = settings_text.flag(try field(a, n, "debug_subprocesses")) orelse false,
+                    .address = try field(a, n, "address"),
+                    .remote_executable = try field(a, n, "remote_executable"),
                     .gdb = try field(a, n, "gdb"),
+                    .start = try field(a, n, "start"),
                     .load_offset = wide(try field(a, n, "load_offset")) orelse 0,
                     .enabled = settings_text.flag(try field(a, n, "enabled")) orelse false,
                 });
@@ -207,7 +220,10 @@ pub const Debugging = struct {
             try put(arena, n, "launch_arguments", t.launch_arguments);
             for (t.environment) |v| try put(arena, n, "environment", v);
             if (t.debug_subprocesses) try put(arena, n, "debug_subprocesses", "1");
+            try put(arena, n, "address", t.address);
+            try put(arena, n, "remote_executable", t.remote_executable);
             try put(arena, n, "gdb", t.gdb);
+            try put(arena, n, "start", t.start);
             if (t.load_offset != 0) try put(arena, n, "load_offset", try arena.print("0x{x}", .{t.load_offset}));
             try put(arena, n, "enabled", if (t.enabled) "1" else "0");
             try parts.append(arena, try metadesk.text(arena, n));
@@ -380,8 +396,14 @@ pub const Debugging = struct {
                     &t.stdin_path
                 else if (eql(u8, name, "launch_arguments"))
                     &t.launch_arguments
+                else if (eql(u8, name, "address"))
+                    &t.address
+                else if (eql(u8, name, "remote_executable"))
+                    &t.remote_executable
                 else if (eql(u8, name, "gdb"))
                     &t.gdb
+                else if (eql(u8, name, "start"))
+                    &t.start
                 else if (eql(u8, name, "load_offset")) {
                     t.load_offset = wide(text) orelse return false;
                     return true;

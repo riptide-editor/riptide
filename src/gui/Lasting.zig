@@ -10,7 +10,7 @@ const agent_socket = @import("agent_socket.zig");
 const debug_engine = @import("debug_engine.zig");
 const line = @import("table.zig");
 const process_group = @import("process_group.zig");
-const shell_pty = @import("../ide/terminal/shell_pty.zig");
+const Keepers = @import("keeper/Keepers.zig");
 const Process = @import("../project/Process.zig");
 const SymbolSettings = @import("../debug/info/symbols.zig").Settings;
 
@@ -27,14 +27,14 @@ rdis_dir: ?[]const u8,
 wake: *const fn (?*anyopaque) void,
 /// What the debugger's converters run in.
 debug_job: ?Job,
-pty_base: shell_pty.Base,
+keepers: Keepers,
 pipe_base: agent_pipe.Base,
 socket_base: agent_socket.Base,
 
 /// The terminals' shells start with the variables of `environ`; the
 /// debugger keeps its RDIs in `rdis_dir`, and is not there without it, and
-/// its threads ask for frames with `wake`.
-pub fn init(gpa: Allocator, io: std.Io, environ: *const std.process.Environ.Map, rdis_dir: ?[]const u8, wake: *const fn (?*anyopaque) void) Lasting {
+/// its threads ask for frames with `wake`. `version` is RIPTIDE's.
+pub fn init(gpa: Allocator, io: std.Io, environ: *const std.process.Environ.Map, rdis_dir: ?[]const u8, wake: *const fn (?*anyopaque) void, version: []const u8) Lasting {
     return .{
         .gpa = gpa,
         .io = io,
@@ -42,7 +42,7 @@ pub fn init(gpa: Allocator, io: std.Io, environ: *const std.process.Environ.Map,
         .rdis_dir = rdis_dir,
         .wake = wake,
         .debug_job = Job.create() catch null,
-        .pty_base = .{ .io = io, .environ = environ },
+        .keepers = .init(gpa, io, environ, .{ .version = version }),
         .pipe_base = .{ .io = io },
         .socket_base = .{ .io = io },
     };
@@ -50,6 +50,7 @@ pub fn init(gpa: Allocator, io: std.Io, environ: *const std.process.Environ.Map,
 
 /// Once everything started here has ended.
 pub fn deinit(self: *Lasting) void {
+    self.keepers.deinit();
     if (self.debug_job) |j| j.close();
     self.arena.deinit();
 }
@@ -58,7 +59,8 @@ pub fn deinit(self: *Lasting) void {
 pub fn starters(self: *Lasting) line.Starters {
     return .{
         .process = .{ .ctx = self, .begin = beginProcess },
-        .terminal = shell_pty.starter(&self.pty_base),
+        .terminal = self.keepers.starter(),
+        .keeping = self.keepers.keeping(),
         .agent_pipe = agent_pipe.starter(&self.pipe_base),
         .agent_socket = agent_socket.starter(&self.socket_base),
         .ctx = self,
@@ -67,8 +69,9 @@ pub fn starters(self: *Lasting) line.Starters {
 }
 
 fn beginProcess(ctx: ?*anyopaque, process: *Process) bool {
-    const self: *const Lasting = @ptrCast(@alignCast(ctx orelse return false));
+    const self: *Lasting = @ptrCast(@alignCast(ctx orelse return false));
     process.io = self.io;
+    if (self.keepers.beginProcess(process)) return true;
     process.group = process_group.group;
     process.begin() catch return false;
     return true;

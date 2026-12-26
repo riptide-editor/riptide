@@ -224,7 +224,8 @@ fn init(self: *Interface, start: *const line.Start, made: *line.Made) !void {
         // the project's, which is there now
         try fr.applyTheme();
     } else {
-        try ide.Session.begin(fr, sessions, start.project, start.open != null);
+        try ide.Session.begin(fr, sessions, start.project, start.open != null or start.attach != null);
+        fr.debugger.crash = start.attach;
         if (start.open) |path| try fr.openFile(path);
         try ide.unfinished.open(fr);
     }
@@ -269,6 +270,7 @@ fn bind(self: *Interface) void {
     fr.designs.on_release = forgetDesign;
     fr.projects.process_options.runner = self.starters.process;
     fr.terminals.starter = self.starters.terminal;
+    fr.kept_terminals.link = self.starters.keeping;
     // RIPTIDE's MCP server, its endpoint made with the first agent's tab
     fr.mcp.starter = self.starters.agent_pipe;
     // Claude Code's `ide` server, made with the first Claude Code tab (#464)
@@ -391,6 +393,7 @@ fn buildFrame(self: *Interface, in: *const line.FrameIn, out: *line.FrameOut) co
     const fr = &self.frame;
     owner = in.hwnd;
     // the events become commands, which run with those asked for last frame
+    try self.input.hold();
     const events_arena = self.input.events_arena.allocator();
     try fr.beginFrame(&self.input.events, events_arena);
     if (fr.close_asked) |closing| {
@@ -445,7 +448,7 @@ fn draw(handle: *Handle, painter: line.Painter, bucket: **const rgl.drawlist.Buc
 fn next(handle: *Handle, out: *line.Next) callconv(.c) void {
     const self = of(handle);
     out.* = .{
-        .again = self.state.animating() or self.frame.queue.pending(),
+        .again = self.state.animating() or self.frame.queue.pending() or self.input.pending(),
         .redraw_in_us = self.frame.redraw_in_us,
         .cursor = if (self.state.output.cursor) |c| messages.cursorName(c) else null,
     };
@@ -485,6 +488,7 @@ fn questionText(self: *Interface, question: line.Question) Allocator.Error!?[:0]
 
 /// Whether the session is written, all that is not saved in it.
 fn keptAll(self: *Interface) Allocator.Error!bool {
+    try ide.KeptTerminals.closing(&self.frame);
     self.frame.session.closed = try ide.Session.keep(&self.frame);
     return self.frame.session.closed;
 }
@@ -524,7 +528,12 @@ fn goOn(self: *Interface, question: line.Question, given: line.Answer) Allocator
 fn save(handle: *Handle, unsaved: *?[]const u8) callconv(.c) Result {
     const self = of(handle);
     unsaved.* = null;
-    if (!self.frame.session.closed) _ = ide.Session.keep(&self.frame) catch |err| return self.failed(err);
+    var written = self.frame.session.closed;
+    if (!written) {
+        ide.KeptTerminals.closing(&self.frame) catch |err| return self.failed(err);
+        written = ide.Session.keep(&self.frame) catch |err| return self.failed(err);
+    }
+    ide.KeptTerminals.leave(&self.frame, written) catch |err| return self.failed(err);
     if (self.frame.session.closed) ide.unfinished.forget(&self.frame) catch |err| return self.failed(err);
     self.takePlace();
     const path = self.frame.user_path orelse return .ok;

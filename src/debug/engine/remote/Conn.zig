@@ -4,14 +4,13 @@
 //! The control thread's but for `readRegs`, `writeRegs`, `read` and
 //! `write`, which `Remote.zig` lets others call while it stands still.
 
-// cspell:ignore gdbremote unhex
-
 const std = @import("std");
 const rstd = @import("rstd");
 const types = @import("../types.zig");
 const TrapSet = @import("traps.zig").Set;
 const Wire = @import("wire.zig").Wire;
 const address_text = @import("address.zig");
+const Start = @import("Start.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -29,6 +28,14 @@ pub const Params = struct {
     image: []const u8,
     /// How far from its own addresses the image was loaded.
     load_offset: u64 = 0,
+    /// The user allowed an address of another machine.
+    elsewhere: bool = false,
+    /// The command that starts the server, which is then waited for until
+    /// it ends or `away` says so.
+    start: ?Start = null,
+    away: ?Away = null,
+
+    pub const Away = struct { ctx: *anyopaque, call: *const fn (ctx: *anyopaque) bool };
 };
 
 /// A thread; `regs` as last read since it stopped.
@@ -117,12 +124,18 @@ fn connect(c: *Conn, arena: Allocator, p: Params, why: *[]const u8, stage: anyty
         return error.Failed;
     };
     // the protocol has no password and no encryption
-    if (!address_text.isLoopback(address)) {
-        why.* = "it is not on this machine, and a gdb server is reached there only through a tunnel, such as SSH's";
+    if (!p.elsewhere and !address_text.isLoopback(address)) {
+        why.* = "it is on another machine, which the user has not allowed";
         return error.Failed;
     }
-    c.stream = address.connect(c.io, .{ .mode = .stream }) catch |err| {
-        why.* = if (err == error.ConnectionRefused) try arena.print("nothing listens at {s}", .{p.address}) else try arena.print("{s} could not be reached ({t})", .{ p.address, err });
+    c.stream = while (true) break address.connect(c.io, .{ .mode = .stream }) catch |err| {
+        why.* = if (err != error.ConnectionRefused)
+            try arena.print("{s} could not be reached ({t})", .{ p.address, err })
+        else if (p.start) |s| why: {
+            if (p.away) |a| if (a.call(a.ctx)) break :why "it was stopped before anything listened there";
+            const code = s.ended() orelse continue;
+            break :why try arena.print("the start command ended with code {d} before anything listened there", .{code});
+        } else try arena.print("nothing listens at {s}", .{p.address});
         return error.Failed;
     };
     stage.* = .stream;

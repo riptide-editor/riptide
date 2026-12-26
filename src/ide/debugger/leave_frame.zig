@@ -72,7 +72,6 @@ pub fn run(fr: *Frame, kind: Kind, regs: ui.commands.Regs, arena: Allocator) All
     } else return fr.setStatus("Nothing called the selected frame's function");
     const arch = e.ctrl.archOf(s.thread);
     const now = try e.ctrl.regBlock(s.thread);
-    // cspell:ignore cetssp
     if (now.cetssp != 0) return fr.setStatus("The program keeps its return addresses in a shadow stack, which is not changed");
     if (debug.engine.kernel_wait.isIn(e.ctrl, s.process, arch, now.rip)) return fr.setStatus("The thread is in a call to Windows, which puts registers back: step out of it first");
     if (kind == .restart_frame and arch != .x64) return fr.setStatus("Restart Frame is for 64-bit programs: a 32-bit function's parameters may be used again");

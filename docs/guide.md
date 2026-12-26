@@ -21,8 +21,6 @@ Many keys are Visual Studio's; those of the debugger, the panels and the tabs ar
 
 ### Themes and fonts
 
-<!-- cspell:ignore Arimo -->
-
 - **Themes:** the palette lists eleven, among them light and dark ones after Visual Studio and Solarized. Edit User Theme opens User Settings, where you change single colors, copy a whole theme to change it (Fork Theme) and save the result under a name; it becomes a file in the folder `themes` beside the user file. Packages can add themes. A project can have a theme of its own, which Use Project Theme turns off for you.
 - **Fonts:** `main_font` is the interface's and `code_font` the code's, each a font file's path or an installed font's name; with Use Alternative Font For UI off, `font` is both. Where you name none, RIPTIDE's own are used, Arimo and JetBrains Mono, both with the icons of Nerd Fonts for the terminal's prompts. Forms are drawn in Windows's Segoe UI, as the programs made from them are. Alt+= and Alt+- change the window's font size, and Ctrl+Shift with the wheel a text tab's.
 - **What those fonts lack** is drawn with the fonts `fallback_fonts` names, then installed font packages, then two more that RIPTIDE carries (Droid Sans Fallback for Chinese, Japanese and Korean, Noto Color Emoji for emoji), then Windows's own.
@@ -128,8 +126,29 @@ RIPTIDE's debugger is a port of the RAD Debugger's engine. It debugs x64 and x86
 - **Targets**, in the view of that name, each have a program, its arguments, working directory and variables, where its console goes (`console`: `output`, `new` or `none`), the file it reads as its input, and whether the programs it starts are debugged too.
 - **Halt** is Pause, **Kill All** Shift+F5 and **Restart** Ctrl+Shift+F5.
 - **Attach** (Shift+F6) debugs a program that already runs, and Detach lets one go on by itself. Closing the window while a program is debugged asks first.
-- **A guest of QEMU:** a target with `gdb: "127.0.0.1:1234"` is connected to instead of started, and Run goes on from there. Start QEMU yourself with `-S -gdb tcp:127.0.0.1:1234`; the target's `executable` is the guest's x86-64 ELF file with its DWARF, and `load_offset` says how far from its own addresses it is loaded, if it is. Breakpoints, stepping, the call stack and the values work as in a program. A breakpoint's condition is evaluated by RIPTIDE, so one that is passed often slows the guest. Kill All ends the guest and Detach lets it go. This is new and has not been tried with a real QEMU yet.
+- **Attach from the command line**: `riptide attach PID` opens the window attached to the process PID, which stays stopped. `riptide attach PID --event HANDLE` is what Windows needs of a debugger that it starts for a program that crashed (just-in-time debugging): RIPTIDE attaches, signals the event, and stops at the crash. A folder at the end opens its project. To have Windows do that for any program that crashes, write two string values in the registry key `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug`, as an administrator: `Debugger`, which is `"C:\path\to\riptide.exe" attach %ld --event %ld`, and `Auto`, which is `1`, or `0` for Windows to ask first. For 32-bit programs the key is `HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\AeDebug`. Keep what the values were, to put them back; RIPTIDE writes nothing in the registry itself.
+- **Windows Defender** may flag a program that is debugged in a folder it does not exclude. If you trust the program, you can exclude the folder it is built in, in Windows Security.
+- **A guest of QEMU:** a target with `gdb: "127.0.0.1:1234"` is connected to instead of started, and Run goes on from there. Its `start` is the command that starts QEMU, such as `start: "qemu-system-x86_64 -kernel zig-out/kernel.elf -S -gdb tcp:127.0.0.1:1234"`: RIPTIDE runs it, shows its output in the Output view, and waits until it listens; Halt gives that up. Without `start`, start QEMU yourself. The target's `executable` is the guest's x86-64 ELF file with its DWARF, and `load_offset` says how far from its own addresses it is loaded, if it is. Breakpoints, stepping, the call stack and the values work as in a program. A breakpoint's condition is evaluated by RIPTIDE, so one that is passed often slows the guest. Kill All ends the guest and Detach lets it go. Before it connects to an address of another machine, RIPTIDE asks, as a gdb server asks for no password and encrypts nothing. This is new and has not been tried with a real QEMU yet.
 - **Crash dumps:** Open Crash Dump shows a Windows minidump (`NAME.dmp`) in the same views, at the thread that crashed; the Files view and the command line open one too. Where the project names a debug adapter, that adapter opens it, and Open Crash Dump with RIPTIDE's Engine is the second choice. A module of the dump that is not on the machine is downloaded from the symbol servers when its code is needed. Write Crash Dump writes one of the stopped program, with all its memory when `full_memory_crash_dumps` is on.
+
+### A program on another machine
+
+A program on another x64 Windows machine is debugged as one on yours, through a stub: `riptide-stub.exe`, one file that `zig build` makes beside `riptide.exe` and that needs nothing else there.
+
+1. Copy `riptide-stub.exe` and the program to the other machine, and start the stub there in a terminal. It says its address and a secret, which is another one at each start.
+2. The stub takes connections from its own machine alone. Bring its port to yours with a tunnel, which also encrypts what goes over it: `ssh -L 7274:127.0.0.1:7274 USER@MACHINE`, left open while you debug.
+3. Give the target its `address`, `127.0.0.1:7274`, and the program's path there as `remote_executable`; `executable` stays the program as it was built here, where its debug information is found. The working directory (else the program's folder) and `stdin_path` are paths of the other machine.
+4. Run (F5) asks for the secret once and keeps it in memory until RIPTIDE closes. It is not written to the project or anywhere else. After a wrong one, or once the stub was started again, it asks anew.
+
+Whoever has the secret and reaches the port can start programs there as the user who started the stub, so end it with Ctrl+C when you are done. Its console says who connected and what was started. It takes one debugger at a time, and ends after ten wrong secrets.
+
+- The program that runs there has to be the one built here: RIPTIDE does not copy it. If they differ, breakpoints have no code to stop at.
+- To attach to a program that runs there already, choose Attach: before the processes of your own machine it has a row for each stub your targets name, and choosing one lists the processes there.
+- When the connection is lost, or RIPTIDE closes, the stub ends the programs it started and lets go those it attached to.
+- A stub and a RIPTIDE of different versions may refuse each other, and say so; then copy the stub again.
+- Through a stub there is no Write Crash Dump, and programs on both machines are not debugged at once.
+- `riptide-stub --port N` takes another port than 7274.
+- This is new and was tried on one machine only so far, not yet between two.
 
 ### Breakpoints and stepping
 
@@ -139,14 +158,14 @@ RIPTIDE's debugger is a port of the RAD Debugger's engine. It debugs x64 and x86
 - **Stepping:** Step Into (F11), Step Over (F10) and Step Out (Shift+F11) go by lines, Alt+F11 and Alt+F10 by instructions. Step Into Function (Shift+Alt+F11) lists the calls of the line and steps into the one you choose, `h` of `f(g(), h())`. Run To Line (Ctrl+F10) runs to the cursor, and Set Next Statement (Ctrl+Shift+F10) moves the thread there without running what lies between. After Step Out, Locals shows what the function returned, as `$returned`, until the program runs on. Where RIPTIDE cannot be sure of the value, there is none.
 - **Leaving a function:** with a frame selected in Call Stack, Return From Frame (Debug menu) goes back to its caller at once, and Return From Frame With Value asks for an expression to return. Restart Frame calls the function again with what it was given, where RIPTIDE can tell what that was, in 64-bit C and C++ programs. No destructor runs, and what the function already did stays done.
 - **At a stop** the status bar says why, and the line opens and is marked. A terminal or an agent's tab you are typing in keeps the focus.
-- **Exceptions:** the Project Settings view lists those that stop a program before it can handle them, a C++ `throw` among them, which is off at first. Run then goes on as if the debugger had handled the exception; Run With Exception gives it to the program. A C++ exception always goes to the program. At a stop by one the status bar says the type thrown and the text of a `std::exception`, and Locals shows the object first, as `$exception`, which is a name to use in Watch too.
+- **Exceptions:** the Project Settings view lists those that stop a program before it can handle them, a C++ `throw` among them, which is off at first. Run then gives the program the exceptions that programs handle, such as an access violation, a division by zero or Ctrl+C, and keeps from it those meant for a debugger: an assertion that failed, a sanitizer's report, DirectX's debug layer. The status bar says which it will be, and Run, Exception the Other Way does the opposite, to try an access again after you mended the address, say. A C++ exception always goes to the program. At a stop by one the status bar says the type thrown and the text of a `std::exception`, and Locals shows the object first, as `$exception`, which is a name to use in Watch too.
 
 ### Looking at the program
 
 - **Values:** Locals shows the selected frame's variables, and Watch the expressions you type; rest the mouse on a name in the code for its value. Values open to their members, and an edit is written to the program. Alt+W adds the expression at the cursor to Watch, and Alt+Shift+W the one under the mouse. While you type an expression, in Watch, a breakpoint's condition or an address, RIPTIDE lists the names that fit: the variables in scope, the members after a `.` or `->`, and the program's functions, types and globals. The arrows and Return, or Tab, take one.
 - **How a value is shown** can be part of an expression: `hex(x)`, `slice(s)`, `array(p, n)`, `bitmap(p, w, h)` for an image, `color(c)` for a color with pickers.
 - **Stepping past functions:** Step Into passes over the functions and source files you name, in the project's file or your own: `step_past: { function: "std::*" }`, or `step_past: { file: "**/lib/std/**" }` for Zig's standard library.
-- **Type views:** what the values of a type show is yours to say, in the project's file or your own, as an expression of its members: `type_view: { type: "point", expr: "y" }`, or `type: "list<?>"` for every `list<...>`. Yours come before the project's, and `raw(value)` shows the value as it is. The containers, strings and smart pointers of the C++ library that Zig builds with, LLVM's, and of GCC's show their elements (of a list, map or set the first 16,384, with a last row that says how many there are), and the vectors, strings and unique pointers of MSVC's too, which `use_default_stl_type_views: 0` in the project's file turns off.
+- **Type views:** what the values of a type show is yours to say, in the project's file or your own, as an expression of its members: `type_view: { type: "point", expr: "y" }`, or `type: "list<?>"` for every `list<...>`. Yours come before the project's, and `raw(value)` shows the value as it is. The containers, strings and smart pointers of the C++ library that Zig builds with, LLVM's, and of GCC's show their elements (of a list, map or set the first 16,384, with a last row that says how many there are), a `std::any` shows what it holds, and the vectors, strings and unique pointers of MSVC's too, which `use_default_stl_type_views: 0` in the project's file turns off.
 - **Kernel dumps:** Open Crash Dump also opens the dump that Windows writes at a bug check (`MEMORY.DMP`, or a small one of `Minidump`), of 64-bit machines with an x64 processor. The status bar says the bug check with its name and parameters, the threads are the processors, the modules the kernel and its drivers, and their PDBs come from the symbol servers: the kernel's as the dump opens, a driver's when a call stack goes through it. Only the memory of the process that ran is there besides the kernel's. So far this was tried only on dumps made for the tests.
 - **Programs of 32 bits** are debugged like the others, their crash dumps too. A call stack goes through functions compiled without a frame pointer, as optimized ones often are, where their PDB or DWARF is at hand; without it they are left out.
 - **Threads and code:** Call Stack, Threads, Processes, Modules and Registers show the program's; a click on a frame or a thread selects it. Globals, Thread Locals, Types and Procedures list what the debug information has.
@@ -176,6 +195,7 @@ RIPTIDE has an adapter of its own too: `debug_adapter: "dbgeng"` debugs through 
 - **In it:** drag to select, or double-click for words and triple-click for lines; Ctrl+Shift+C copies, as does Ctrl+C while text is selected. Ctrl and a click follows a link, the wheel scrolls back through `terminal_scrollback` lines, and Return starts a shell that ended again.
 - **Lines and blocks:** box drawing, block and powerline characters fill their cells without gaps, at any size and whatever `code_font` is.
 - **Its host:** terminals run on a console server of RIPTIDE's own, inside the program. `terminal_host` (Terminal Host in User Settings) chooses the one of the terminals opened after it: `server`, the default, or `system`, Windows's own.
+- **To let them go on when the window closes:** turn on Go On When the Window Closes in User Settings (`keep_running: 1`; off by default, and not finished). Terminals, builds, runs of your program and Agent tabs started from then on run in a process of the project's own, a second `riptide.exe` without a window. When you close RIPTIDE, or it crashes, what runs goes on, and the next window on that project shows it in the same tab, an agent in the middle of what it was doing. After a crash an agent is ended instead, as what it said is lost with the window, and its tab offers its session again. Tests and what you debug end with the window. A shell in which nothing runs ends when you close, and its tab gets a new one, under the old text and in the same folder if your shell tells RIPTIDE where it is (`OSC 7`), else in the one it was started in. The process ends by itself once nothing is left in it. It needs the console server `server` and a session that is kept (Reopen As It Was Left); an agent's terminal still ends with the window.
 
 ## Git
 
@@ -207,7 +227,7 @@ New Agent Terminal (View menu, Terminals and Agents) runs the agent's own progra
 - **RIPTIDE's tools:** the agent reaches RIPTIDE's own MCP server through `riptide mcp`, a relay over a named pipe that only you can open. Claude Code is given it when it starts; for opencode, User Settings shows the entry to add to its configuration.
 - **They read** the open files, the selection, the problems and the project, and the debugger's state: why it stopped, threads and call stacks, locals, watches, registers, any expression, memory, disassembly, modules, breakpoints and the program's output.
 - **They control the debugger**, and RIPTIDE asks you about each call: breakpoints and watches set and removed, run, step, halt, kill, and values and memory written.
-- **Claude Code's `ide` connection:** a Claude Code tab also connects to RIPTIDE as it does to other editors, over a WebSocket on this machine alone. It sees your selection as it changes and the problems, and opens files in RIPTIDE; it has a file with unsaved changes saved only once you say yes. An edit it proposes opens as a diff in a tab, with Accept and Reject for the whole and for each hunk; Claude Code then writes what you accepted.
+- **Claude Code's `ide` connection:** a Claude Code tab also connects to RIPTIDE as it does to other editors, over a WebSocket on this machine alone. It sees your selection as it changes and the problems, and opens files in RIPTIDE; it has a file with unsaved changes saved only once you say yes. An edit it proposes opens as a diff in a tab, with Accept and Reject for the whole and for each hunk; Claude Code then writes what you accepted. Where that would take back lines you changed and did not save, RIPTIDE asks first: accept anyway, or go back to the diff.
 
 ### In an Agent tab
 
@@ -244,6 +264,7 @@ trusted_projects: { "C:/work/app/default.riptide_project": { agents_run_commands
 | `riptide rdi --out:FILE [--threads:N] FILE` | Converts a PDB, or a program or ELF file with DWARF in it, to an RDI file |
 | `riptide rdi --dump FILE` | Writes an RDI file as text |
 | `riptide package check\|fetch\|list\|install\|remove` | Works with [packages](#packages) |
+| `riptide keep FILE FOLDER` | The process that keeps a project's terminals, which a window starts |
 | `riptide mcp` | The relay that a coding agent in a terminal tab starts |
 | `riptide dap dbgeng` | The debug adapter that `debug_adapter: "dbgeng"` starts |
 | `riptide version`, `riptide help` | The version, and every command with its options |
@@ -253,11 +274,19 @@ trusted_projects: { "C:/work/app/default.riptide_project": { agents_run_commands
 A build for work on RIPTIDE's own code takes a change of its interface while it runs, without ending it:
 
 1. `zig build -Dhot-reload` makes the program with its interface in a DLL beside it, `riptide-ui.dll`. Start it on the repository with `zig-out/bin/riptide.exe .`, with Zig on `PATH` or named by `zig` in the project's settings.
-2. After a change, Build (Ctrl+Shift+B) makes that DLL alone, in about a minute: the repository's `default.riptide_project` has the configuration Hot reload for it, which runs `zig build interface -Dhot-reload`. You can run that in a terminal too. The configuration Program builds the whole program, for a RIPTIDE that is not the one being built.
+2. After a change, `zig build interface -Dhot-reload` in a terminal makes that DLL alone, in about a minute. For Build (Ctrl+Shift+B) to do it, give your `default.riptide_project` the configurations below; Program builds the whole program, for a RIPTIDE that is not the one being built.
 3. The window goes over to the new DLL by itself within a second, with the tabs, the changes not saved and all that runs as they were. The status bar says so. A build with errors changes nothing.
+
+The project file is not in the repository, since RIPTIDE keeps your breakpoints and the chosen configuration in it:
+
+```text
+current_configuration: "Hot reload"
+configuration: {name: "Hot reload", build_step: interface, options: "-Dhot-reload"}
+configuration: {name: Program}
+```
 
 A change of what the interface keeps from one frame to the next (a field added, say) is taken too: the running interface writes what it keeps as text and the new one is made from that, with the changes not saved, the undo steps, and the shells, servers, agents and debugged programs that run. It waits, and the status bar says for what, while a question, a menu or a list is open, a file is being read or a debug adapter's session runs. A form's preview is closed. If the new code cannot read a part, nothing is taken: the status bar names the part and the interface that ran goes on.
 
-If the window's own side changed, the status bar says it and the code that was running goes on: save, build with `zig build -Dhot-reload` with RIPTIDE closed, and start it again. New code that crashes takes the program with it, so save first.
+If the window's own side changed, the status bar says it and the code that was running goes on: save, build with `zig build -Dhot-reload`, and start it again. New code that crashes takes the program with it, so save first.
 
 The copies of the DLL that were loaded are in the folder `live` beside the program; RIPTIDE deletes the older ones. A build without the option, and every release, is one program with nothing of this.

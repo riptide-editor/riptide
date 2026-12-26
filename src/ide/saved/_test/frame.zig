@@ -123,24 +123,23 @@ test "ide saved frame: every field of what the frame keeps is written or begun a
         "undo_tree_design",        "disk_checked",   "projects",       "terminal_watch",  "status",        "status_buf",      "packages",
         // the user's file's text (`Frame.userText`), and the parts named
         "key_map",                 "theme_settings", "font_settings",  "symbols",         "renderer",      "unusual_marking", "infer_parameters",
-        "full_memory_crash_dumps", "trust",          "user_path_maps", "user_debugging",  "session",       "window_place",
+        "full_memory_crash_dumps", "trust",          "user_path_maps", "user_debugging",  "session",       "kept_terminals",  "window_place",
         // forms of their own: `ui/panels/Saved.zig`, `tabs.zig`, `texts.zig`
-           "tree",
-        "panel_frame",             "documents",      "designs",
+        "tree",                    "panel_frame",    "documents",      "designs",
     }, &.{
         // given again by the window
-        "fonts",            "io",                  "user_path", "shell",          "clipboard_has_text", "clipboard_has_image", "clipboard_image",
+        "fonts",          "io",                  "user_path", "shell",          "clipboard_has_text", "clipboard_has_image", "clipboard_image",
         // made again from the others
-        "problem_list",     "placements",          "theme",     "theme_arenas",   "theme_arena",        "fonts_changed",       "git",
-        "git_diffs",        "git_blames",          "analysis",  "sessions",
+        "problem_list",   "placements",          "theme",     "theme_arenas",   "theme_arena",        "fonts_changed",       "git",
+        "git_diffs",      "git_blames",          "analysis",  "sessions",
         // of one frame, of a menu or of a question that is answered first
               "queue",              "lister",              "rebind",
-        "text_edit_mode",   "text_edit_multiline", "assist",    "link_asked",     "disk_asked",         "popup_keys",          "copy_text",
-        "redraw_in_us",     "window_focused",      "menu_open", "exit_requested", "exit_question",      "close_asked",         "close_answer",
-        "status_of_window",
+        "text_edit_mode", "text_edit_multiline", "assist",    "link_asked",     "disk_asked",         "popup_keys",          "copy_text",
+        "redraw_in_us",   "window_focused",      "menu_open", "exit_requested", "exit_question",      "unsaved_question",    "close_asked",
+        "close_answer",   "status_of_window",
         // what runs (#787, the parts that follow)
-        "debugger",            "servers",   "new_project",    "terminals",          "mcp",                 "claude_ide",
-        "acp",
+           "debugger",  "servers",        "new_project",        "terminals",           "mcp",
+        "claude_ide",     "acp",
     });
     try expectFields(ui.panels.Frame, &.{ "states", "frames_alive", "attention" }, &.{ "gpa", "tree", "rules", "user", "queue", "specs", "bindings", "availability", "layout_reset", "last_content", "drag", "query_open", "tab_settings", "menu_bar", "split_new", "hoist" });
     try expectFields(@FieldType(Frame, "projects"), &.{ "current", "named", "recent" }, &.{ "gpa", "process_options", "cwd", "saver" });
