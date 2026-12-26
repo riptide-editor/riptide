@@ -57,7 +57,6 @@ pub fn accessEnd(m: *Machines) void {
     m.local.exclusiveAccessEnd();
 }
 
-
 pub fn attach(m: *Machines, pid: u32) Demon.AttachError!void {
     return m.local.attach(pid);
 }

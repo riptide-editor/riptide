@@ -104,7 +104,6 @@ pub fn halt(r: *Remote) bool {
     return true;
 }
 
-
 pub fn read(r: *Remote, process: Handle, vaddr: u64, dst: []u8) u64 {
     r.access.lock.lockSharedUncancelable(r.io);
     defer r.access.lock.unlockShared(r.io);
