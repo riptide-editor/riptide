@@ -34,6 +34,7 @@ pub const Thrown = @import("thrown.zig").Thrown;
 pub const Handle = types.Handle;
 pub const isDump = types.isDump;
 pub const isRemote = types.isRemote;
+pub const isStub = types.isStub;
 pub const gdb_address = @import("remote/address.zig");
 pub const MsgId = types.MsgId;
 pub const EntityId = types.EntityId;
@@ -60,6 +61,7 @@ test {
     _ = leaving;
     _ = step_targets;
     _ = @import("_test/remote.zig");
+    _ = @import("_test/stub.zig");
     _ = @import("_test/engine.zig");
     _ = @import("_test/embedded.zig");
     _ = @import("_test/debug_link.zig");
