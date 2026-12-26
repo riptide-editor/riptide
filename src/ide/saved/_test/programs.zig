@@ -1,13 +1,16 @@
 //! Tests: programs that run go on in a new frame that has the old one's
 //! state by way of the text (#787): a language server, an agent asked in
-//! the middle of its turn, and a program under the debugger.
+//! the middle of its turn, a program under the debugger, and those of a
+//! debug adapter (#842).
 
 const std = @import("std");
 const build_options = @import("build_options");
+const dap_test = @import("../../debugger/_test/dap.zig");
 const dbg_test = @import("../../debugger/_test/debugger.zig");
 const engine_harness = @import("../../../debug/engine/_test/harness.zig");
 const over = @import("over.zig").over;
 const problems = @import("../../problems.zig");
+const eval = @import("../../../debug/eval/__root__.zig");
 const Connection = @import("../../agents/__root__.zig").acp.Connection;
 const FakeEndpoint = @import("../../agents/_test/fake_endpoint.zig");
 const Fixture = @import("../../_test/frame.zig").Fixture;
@@ -179,4 +182,95 @@ fn elsewhere(f: *Fixture) bool {
 
 fn ended(f: *Fixture) bool {
     return !f.frame.debugger.active();
+}
+
+fn bothStopped(f: *Fixture) bool {
+    for (f.frame.debugger.dap.members.items) |m| if (m.session.state != .stopped or !m.session.framesReady()) return false;
+    return f.frame.debugger.dap.members.items.len == 2 and dap_test.stopped(f);
+}
+
+test "ide saved programs: a debug adapter's sessions go on in a new frame, with the thread and frame shown" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var f: [2]Fixture = undefined;
+    try f[0].init();
+    var there: usize = 0;
+    defer f[there].deinit();
+    _ = try dap_test.projectOf(&f[0], &tmp, a, &.{ "", "--runs" });
+    try (try f[0].frame.projects.get(io)).setWatch(io, 0, "x + 1");
+    try f[0].frame.queue.push("run", .{});
+    try dap_test.stepUntil(&f[0], bothStopped);
+    {
+        const s = f[0].frame.debugger.dap.members.items[0].session;
+        try testing.expectEqual(s, f[0].frame.debugger.dap.session);
+        f[0].frame.debugger.stack.selected = 1;
+        for (0..500) |_| {
+            try f[0].step();
+            if (s.selected == 1 and !s.values.waiting() and s.asked.items.len == 0) break;
+            try io.sleep(.fromMilliseconds(10), .awake);
+        } else return error.TestTimedOut;
+    }
+    const old = f[0].frame.debugger.dap.members.items;
+    const processes = [_]*const anyopaque{ old[0].session.adapter.process, old[1].session.adapter.process };
+
+    try over(&f[0], &f[1], null);
+    there = 1;
+    const d = &f[1].frame.debugger;
+    const members = d.dap.members.items;
+    for (members, processes) |m, p| try testing.expectEqual(p, @as(*const anyopaque, m.session.adapter.process));
+    try f[1].step();
+    try testing.expectEqual(members[0].session, d.dap.session);
+    try testing.expectEqual(2, d.processes);
+    try testing.expect(d.stack.done and d.stack.selected == 1);
+    try testing.expectEqualStrings("start", d.stack.rows[1].place.procedure);
+    // nothing asked for twice
+    try testing.expectEqual(0, members[0].session.asked.items.len);
+    d.stack.selected = 0;
+    var view: eval.viz.View = .init(gpa);
+    defer view.deinit();
+    _ = try dap_test.rowsWhen(&f[1], a, &view, "query:locals", "y", "2");
+    _ = try dap_test.rowsWhen(&f[1], a, &view, "query:watches", "x + 1", "4");
+    try f[1].frame.queue.push("step_over", .{});
+    try dap_test.atLine(&f[1], 13);
+    try f[1].frame.queue.push("kill_all", .{});
+    try dap_test.stepUntil(&f[1], dap_test.ended);
+}
+
+test "ide saved programs: what a debug adapter was asked is answered in the new frame" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var f: [3]Fixture = undefined;
+    try f[0].init();
+    var there: usize = 0;
+    defer f[there].deinit();
+    _ = try dap_test.projectOf(&f[0], &tmp, a, &.{"--runs"});
+    try f[0].frame.queue.push("run", .{});
+    // asked to begin, with the breakpoints still to be given
+    for (0..2) |_| try f[0].step();
+    try testing.expectEqual(1, f[0].frame.debugger.dap.members.items.len);
+    try over(&f[0], &f[1], null);
+    there = 1;
+    try dap_test.stepUntil(&f[1], struct {
+        fn runs(x: *Fixture) bool {
+            const m = x.frame.debugger.dap.members.items;
+            return m.len == 1 and m[0].session.state == .running and m[0].session.asked.items.len == 0;
+        }
+    }.runs);
+    // asked to pause
+    try f[1].frame.queue.push("halt", .{});
+    for (0..2) |_| try f[1].step();
+    try over(&f[1], &f[2], null);
+    there = 2;
+    try dap_test.stepUntil(&f[2], dap_test.stopped);
+    try testing.expectEqual(@as(u32, 1), f[2].frame.debugger.processes);
+    try f[2].frame.queue.push("run", .{});
+    try f[2].step();
+    try f[2].frame.queue.push("kill_all", .{});
+    try dap_test.stepUntil(&f[2], dap_test.ended);
 }

@@ -171,21 +171,7 @@ pub const StartError = adapters.Error || std.Thread.SpawnError || error{
 pub fn start(gpa: Allocator, io: Io, argv: []const []const u8, cwd: []const u8, what: What, options: Process.Options) StartError!*Session {
     const self = try gpa.create(Session);
     errdefer gpa.destroy(self);
-    self.* = .{
-        .gpa = gpa,
-        .io = io,
-        .adapter = undefined,
-        .program = "",
-        .arguments = .null,
-        .launch_arena = .init(gpa),
-        .purpose_arena = .init(gpa),
-        .events_arena = .init(gpa),
-        .stop_arena = .init(gpa),
-        .module_arena = .init(gpa),
-        .values = .init(gpa),
-        .memory = .init(gpa),
-        .bps = .init(gpa),
-    };
+    self.* = empty(gpa, io, undefined);
     errdefer self.freeAll();
     const a = self.launch_arena.allocator();
     const name = adapters.nameOf(argv);
@@ -230,6 +216,40 @@ pub fn start(gpa: Allocator, io: Io, argv: []const []const u8, cwd: []const u8, 
     errdefer self.adapter.finish();
     try self.ask(.initialize, try self.adapter.client.initialize(gpa, .{ .client_id = "riptide", .client_name = "RIPTIDE", .adapter_id = name }));
     return self;
+}
+
+fn empty(gpa: Allocator, io: Io, adapter: *Adapter) Session {
+    return .{
+        .gpa = gpa,
+        .io = io,
+        .adapter = adapter,
+        .program = "",
+        .arguments = .null,
+        .launch_arena = .init(gpa),
+        .purpose_arena = .init(gpa),
+        .events_arena = .init(gpa),
+        .stop_arena = .init(gpa),
+        .module_arena = .init(gpa),
+        .values = .init(gpa),
+        .memory = .init(gpa),
+        .bps = .init(gpa),
+    };
+}
+
+/// A session with the adapter an earlier interface started as `process`;
+/// the rest is to be set (#842).
+pub fn adopt(gpa: Allocator, io: Io, process: *Process) Allocator.Error!*Session {
+    const self = try gpa.create(Session);
+    errdefer gpa.destroy(self);
+    self.* = empty(gpa, io, try Adapter.adopt(gpa, io, process));
+    return self;
+}
+
+/// Frees it all but the adapter's process, which another has.
+pub fn letGo(self: *Session) void {
+    self.adapter.letGo();
+    self.freeAll();
+    self.gpa.destroy(self);
 }
 
 /// Gives it another number, before its first event is taken.
