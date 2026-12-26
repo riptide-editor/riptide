@@ -131,6 +131,23 @@ RIPTIDE's debugger is a port of the RAD Debugger's engine. It debugs x64 and x86
 - **A guest of QEMU:** a target with `gdb: "127.0.0.1:1234"` is connected to instead of started, and Run goes on from there. Start QEMU yourself with `-S -gdb tcp:127.0.0.1:1234`; the target's `executable` is the guest's x86-64 ELF file with its DWARF, and `load_offset` says how far from its own addresses it is loaded, if it is. Breakpoints, stepping, the call stack and the values work as in a program. A breakpoint's condition is evaluated by RIPTIDE, so one that is passed often slows the guest. Kill All ends the guest and Detach lets it go. This is new and has not been tried with a real QEMU yet.
 - **Crash dumps:** Open Crash Dump shows a Windows minidump (`NAME.dmp`) in the same views, at the thread that crashed; the Files view and the command line open one too. Where the project names a debug adapter, that adapter opens it, and Open Crash Dump with RIPTIDE's Engine is the second choice. A module of the dump that is not on the machine is downloaded from the symbol servers when its code is needed. Write Crash Dump writes one of the stopped program, with all its memory when `full_memory_crash_dumps` is on.
 
+### A program on another machine
+
+A program on another x64 Windows machine is debugged as one on yours, through a stub: `riptide-stub.exe`, one file that `zig build` makes beside `riptide.exe` and that needs nothing else there.
+
+1. Copy `riptide-stub.exe` and the program to the other machine, and start the stub there in a terminal. It says its address and a secret, which is another one at each start.
+2. The stub takes connections from its own machine alone. Bring its port to yours with a tunnel, which also encrypts what goes over it: `ssh -L 7274:127.0.0.1:7274 USER@MACHINE`, left open while you debug.
+3. Give the target its `address`, `127.0.0.1:7274`, and the program's path there as `remote_executable`; `executable` stays the program as it was built here, where its debug information is found. The working directory (else the program's folder) and `stdin_path` are paths of the other machine.
+4. Run (F5) asks for the secret once and keeps it in memory until RIPTIDE closes. It is not written to the project or anywhere else. After a wrong one, or once the stub was started again, it asks anew.
+
+Whoever has the secret and reaches the port can start programs there as the user who started the stub, so end it with Ctrl+C when you are done. Its console says who connected and what was started. It takes one debugger at a time, and ends after ten wrong secrets.
+
+- The program that runs there has to be the one built here: RIPTIDE does not copy it. If they differ, breakpoints have no code to stop at.
+- When the connection is lost, or RIPTIDE closes, the stub ends the programs it started and lets go those it attached to.
+- A stub and a RIPTIDE of different versions may refuse each other, and say so; then copy the stub again.
+- Through a stub there is no Write Crash Dump, and programs on both machines are not debugged at once. The window's Attach lists the processes of your own machine only.
+- `riptide-stub --port N` takes another port than 7274. It was tried on one machine only so far, not yet between two.
+
 ### Breakpoints and stepping
 
 - **Breakpoints:** F9, or a click in the margin before the line numbers, puts one on a line or takes it out; Shift and a click turns it off or on. They move with their text as you edit. The Breakpoints view gives each a condition, a number of hits to let by, or a message to write to the Output view instead of stopping, with values in `{braces}`. Add Breakpoint also takes a function's name or an address.
