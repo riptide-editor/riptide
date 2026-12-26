@@ -138,7 +138,21 @@ test "ide agents claude diffs: hunks one by one, replaced, closed, the whole int
     try f.step();
     const p5 = props.byName("t5") orelse return error.TestUnexpectedResult;
     try testing.expectEqual(@as(usize, 2), p5.hunks.len);
+    // the line not saved would go (#934): back to the diff first, against
+    // the text as it is by now
     try ide_diffs.choose(&f.frame, p5, null, .accepted);
+    try testing.expect(p5.outcome == null and p5.decided());
+    var more = [_]@import("rstd").text.Replacement{.{ .range = .{ .min = 4, .max = 5 }, .text = "y" }};
+    try testing.expect(try @import("../../file_edits.zig").apply(doc, &more));
+    try f.step();
+    try f.popupKey(.esc);
+    try testing.expect(f.frame.unsaved_question.asked == null and p5.outcome == null and !p5.decided());
+    try testing.expectEqualStrings("z\nb\ny\n", p5.before[0..6]);
+    // by the last hunk too
+    for (0..p5.hunks.len) |i| try ide_diffs.choose(&f.frame, p5, i, .accepted);
+    try testing.expect(p5.outcome == null);
+    try f.step();
+    try f.click(.left, "###popup_yes");
     try f.step();
     try testing.expectEqualStrings("FILE_SAVED|" ++ new_text, try answerOf(&fake, a, 17));
     try testing.expect(doc.buf.isModified());

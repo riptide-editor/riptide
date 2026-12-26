@@ -16,6 +16,7 @@ const ide_files = @import("ide_files.zig");
 const proposal_view = @import("proposal_view.zig");
 const tools = @import("tools.zig");
 const Proposals = @import("Proposals.zig");
+const UnsavedQuestion = @import("UnsavedQuestion.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -140,7 +141,8 @@ fn closeTab(fr: *Frame, p: *Proposal) void {
 
 /// The user's Accept or Reject of hunk `hunk`, or of the whole (null):
 /// the whole's Accept takes the hunks not rejected, its Reject all of
-/// them; once each hunk is decided the call is answered.
+/// them; once each hunk is decided the call is answered, after the user is
+/// asked where lines not saved would go (#934).
 pub fn choose(fr: *Frame, p: *Proposal, hunk: ?usize, what: Proposals.Choice) Allocator.Error!void {
     if (p.outcome != null) return;
     if (hunk) |h| {
@@ -151,8 +153,22 @@ pub fn choose(fr: *Frame, p: *Proposal, hunk: ?usize, what: Proposals.Choice) Al
     // an edit of no change is accepted as it is
     if (p.hunks.len != 0 and !p.decided()) return;
     if (hunk == null and what == .rejected or p.hunks.len != 0 and !p.anyAccepted()) return end(fr, p, .rejected);
-    const text = try p.accepted(p.arena.allocator());
+    const arena = p.arena.allocator();
+    const text = try p.accepted(arena);
+    if (try UnsavedQuestion.replaces(fr, arena, p.path, text)) return UnsavedQuestion.askProposal(fr, p.serial, p.path);
     end(fr, p, try accept(fr, p, text));
+}
+
+/// Accepts `p` as its hunks are, whatever is not saved.
+pub fn acceptAnyway(fr: *Frame, p: *Proposal) Allocator.Error!void {
+    end(fr, p, try accept(fr, p, try p.accepted(p.arena.allocator())));
+}
+
+/// Back to the diff of `p`, whose accepted hunks are open again, against the
+/// file's text as it is now.
+pub fn back(fr: *Frame, p: *Proposal) Allocator.Error!void {
+    const d = ide_files.find(fr, p.path) orelse return p.reopen(p.before);
+    try p.reopen(try d.buf.slice(p.arena.allocator(), .{ .max = d.buf.len() }));
 }
 
 /// Gives `text` to Claude Code to write. An open file with changes not

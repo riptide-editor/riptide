@@ -233,6 +233,7 @@ menu_open: bool = false,
 exit_requested: bool = false,
 /// Asked before the window closes with live processes (#611).
 exit_question: ExitQuestion = .{},
+unsaved_question: agents.UnsavedQuestion,
 /// A close of tabs that waits for the window to ask whether to save what
 /// only they show (`unsaved.closeQuestion`).
 close_asked: ?unsaved.Closing = null,
@@ -340,6 +341,7 @@ pub fn init(self: *Frame, gpa: Allocator, fonts: Fonts, user: ?[]const u8) Alloc
         .mcp = .{ .gpa = gpa },
         .claude_ide = .init(gpa),
         .agent_changes = .init(gpa),
+        .unsaved_question = .init(gpa),
         .acp = .init(gpa),
         .trust = .init(gpa),
         .user_path_maps = .init(gpa),
@@ -421,6 +423,7 @@ pub fn deinit(self: *Frame) void {
     self.mcp.deinit();
     self.claude_ide.deinit(self.io);
     self.agent_changes.deinit();
+    self.unsaved_question.deinit();
     self.trust.deinit();
     self.user_path_maps.deinit();
     self.user_debugging.deinit();

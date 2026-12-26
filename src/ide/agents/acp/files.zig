@@ -14,6 +14,7 @@ const Agents = @import("Agents.zig");
 const Connection = @import("Connection.zig");
 const file_writes = @import("../file_writes.zig");
 const ide_files = @import("../ide_files.zig");
+const UnsavedQuestion = @import("../UnsavedQuestion.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -34,10 +35,10 @@ const guarded_files = [_][]const u8{ "opencode.json", "opencode.jsonc", ".mcp.js
 /// Answers the requests of `c` that can be answered now, in order; the
 /// first that waits for the user's answer holds up those after it.
 /// Whether any was answered.
-pub fn answer(fr: *Frame, agents: *Agents, c: *Connection, arena: Allocator) Allocator.Error!bool {
+pub fn answer(fr: *Frame, agents: *Agents, t: *const Agents.Tab, c: *Connection, arena: Allocator) Allocator.Error!bool {
     var any = false;
     while (c.files.items.len != 0) {
-        const body = try reply(fr, agents, c.files.items[0], arena) orelse break;
+        const body = try reply(fr, agents, t, c.files.items[0], arena) orelse break;
         try c.answerFile(0, body);
         any = true;
     }
@@ -45,7 +46,7 @@ pub fn answer(fr: *Frame, agents: *Agents, c: *Connection, arena: Allocator) All
 }
 
 /// The answer to `f`, in `gpa`; null while the user is asked.
-fn reply(fr: *Frame, agents: *Agents, f: Connection.FileAsk, arena: Allocator) Allocator.Error!?[]u8 {
+fn reply(fr: *Frame, agents: *Agents, t: *const Agents.Tab, f: Connection.FileAsk, arena: Allocator) Allocator.Error!?[]u8 {
     const gpa = agents.gpa;
     if (!path.isAbsolute(f.path)) return try Client.answerError(gpa, f.id, Client.invalid_params, "The path is not absolute.");
     const root = if (fr.projects.current) |*pr| pr.root else "";
@@ -64,8 +65,8 @@ fn reply(fr: *Frame, agents: *Agents, f: Connection.FileAsk, arena: Allocator) A
         try arena.print("It is outside the project's folder: {s}", .{f.path})
     else if (guarded(root, f.path))
         "It is a file that runs code or grants permissions."
-    else if (if (d) |doc| doc.buf.isModified() else false)
-        "Its changes not saved are replaced; Undo brings them back."
+    else if (d != null and d.?.buf.isModified() and std.mem.findScalar(u64, t.accepted_texts.items, UnsavedQuestion.textKey(f.path, f.content)) == null)
+        if (try UnsavedQuestion.replaces(fr, arena, f.path, f.content)) "Lines you changed and did not save are replaced; Undo brings them back." else "Its changes not saved are saved with it."
     else
         null;
     if (why) |w| {
