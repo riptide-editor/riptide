@@ -22,7 +22,8 @@
 //! refused, it runs until it is paused; let go, it writes that, and ended,
 //! that too; a launched program let go is said as well. It writes `launch`'s
 //! `greeting`, says an event no client knows when it starts, and a module.
-//! A crash dump, `attach`'s `coreFile`, is stopped in `main` and does not run.
+//! A crash dump, `attach`'s `coreFile`, is stopped in `main`, called at line
+//! 3 of the same file, and does not run.
 //! Started with the argument `--no-dll`, it ends at once as Windows ends a
 //! program that lacks a DLL.
 
@@ -63,6 +64,7 @@ const Fake = struct {
     bits: u32 = 64,
     words: enum { protocol, lldb, gdb } = .protocol,
     attached: bool = false,
+    dump: bool = false,
     paused: bool = false,
 
     const Bp = struct { id: i64, verified: bool = true, line: u64 };
@@ -193,6 +195,7 @@ const Fake = struct {
                 self.program = try self.gpa.dupe(u8, path);
                 self.file = try std.Io.Dir.path.join(self.gpa, &.{ std.Io.Dir.path.dirname(path) orelse ".", "main.c" });
                 self.stop_on_entry = true;
+                self.dump = true;
             }
             self.attached = true;
             try self.respond(r.seq, cmd, null);
@@ -280,7 +283,7 @@ const Fake = struct {
             const src: Src = .{ .name = std.Io.Dir.path.basename(self.file), .path = self.file };
             const frames = [_]F{
                 .{ .id = 1000 + thread * 10, .name = if (thread == 1) "main" else "work", .source = src, .line = self.line, .column = 1, .instructionPointerReference = "0x140001010" },
-                .{ .id = 1001 + thread * 10, .name = "start", .source = if (self.words == .lldb) .{ .name = "start", .path = "k.dll`start", .sourceReference = 1 } else null, .line = 0, .column = 0, .instructionPointerReference = "0x140000500" },
+                .{ .id = 1001 + thread * 10, .name = "start", .source = if (self.dump) src else if (self.words == .lldb) .{ .name = "start", .path = "k.dll`start", .sourceReference = 1 } else null, .line = if (self.dump) 3 else 0, .column = 0, .instructionPointerReference = "0x140000500" },
             };
             try self.respond(r.seq, cmd, .{ .stackFrames = &frames, .totalFrames = frames.len });
         } else if (eq(cmd, "scopes")) {
