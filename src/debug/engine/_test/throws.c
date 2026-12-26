@@ -1,6 +1,7 @@
 // The program the tests of what an exception stop goes on with debug
-// (#862, #864): it raises an integer division by zero twice, then the codes
-// of a C++ exception of MSVC's and of GCC's, and its exit code has a bit for
+// (#862, #864, #878): it raises an integer division by zero twice, then the codes
+// of a C++ exception of MSVC's and of GCC's and of an assertion that failed,
+// and its exit code has a bit for
 // each that its handler was given.
 #include <windows.h>
 
@@ -13,9 +14,9 @@ static LONG CALLBACK handler(EXCEPTION_POINTERS *info) {
 }
 
 int main(void) {
-  static const DWORD codes[] = {EXCEPTION_INT_DIVIDE_BY_ZERO, EXCEPTION_INT_DIVIDE_BY_ZERO, 0xE06D7363, 0x20474343};
+  static const DWORD codes[] = {EXCEPTION_INT_DIVIDE_BY_ZERO, EXCEPTION_INT_DIVIDE_BY_ZERO, 0xE06D7363, 0x20474343, 0xC0000420};
   AddVectoredExceptionHandler(1, handler);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     bit = 1 << i;
     RaiseException(codes[i], 0, 0, NULL);
   }
