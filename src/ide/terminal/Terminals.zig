@@ -55,6 +55,9 @@ pub const Session = struct {
     agent: ?Profiles.Agent = null,
     /// Whether it may be started again; not a command an ACP agent ran (#534).
     rerun: bool = true,
+    /// Its tab's expression, for one that is to outlive the window where it
+    /// can; null for one that is not.
+    expr: ?[]const u8 = null,
     /// The history and the change count last seen, of a screen that the
     /// console's host writes into itself.
     seen: Mark = .{ .total = 0, .count = 0 },
@@ -76,6 +79,7 @@ pub const Session = struct {
         gpa.free(self.command);
         gpa.free(self.title);
         gpa.free(self.cwd);
+        if (self.expr) |e| gpa.free(e);
         freeEnv(gpa, self.env);
     }
 
@@ -92,6 +96,13 @@ pub const Session = struct {
 
     pub fn letGo(self: *Session) void {
         if (self.lock()) |l| l.letGo();
+    }
+
+    /// How the keys go to the program that was started.
+    pub fn setKeys(self: *Session) void {
+        // rstd's console server takes records in any mode, and gives the
+        // program what its modes ask for
+        self.screen.win32_keys = if (self.pty) |p| (if (p.lock != null) .always else .asked) else .off;
     }
 
     fn lock(self: *const Session) ?Pty.Lock {
@@ -211,6 +222,19 @@ pub const Start = struct {
     env: []const Pty.Var = &.{},
     agent: ?Profiles.Agent = null,
     rerun: bool = true,
+    /// The tab's expression, where it is to outlive the window.
+    expr: ?[]const u8 = null,
+    /// What the tab showed when the window was last closed.
+    old: ?*const Old = null,
+};
+
+/// What a shell that ended with the window leaves to the next in its tab.
+pub const Old = struct {
+    tab: panels.Panel.Id = 0,
+    folder: []const u8 = "",
+    columns: u16 = 80,
+    /// Its last lines (`rstd.vt.replay.remains`).
+    text: []const u8 = "",
 };
 
 /// The session of `tab`, with `start` started on a screen of `size`,
@@ -234,6 +258,14 @@ pub fn open(self: *Terminals, tab: panels.Panel.Id, size: Pty.Size, start_with: 
     errdefer freeEnv(self.gpa, s.env);
     s.agent = start_with.agent;
     s.rerun = start_with.rerun;
+    if (start_with.expr) |e| s.expr = try self.gpa.dupe(u8, e);
+    errdefer if (s.expr) |e| self.gpa.free(e);
+    if (start_with.old) |old| {
+        // the lines wrap as they did, then for the width now
+        try screen.resize(old.columns, size.rows);
+        screen.feed(old.text);
+        try screen.resize(size.columns, size.rows);
+    }
     try self.list.append(self.gpa, s);
     // the newest agent's tab is the last one until another has the focus,
     // though another tab took the focus before it was drawn focused (#485)
@@ -284,7 +316,8 @@ fn start(self: *Terminals, s: *Session) Allocator.Error!void {
     };
     s.seen = s.mark();
     s.seen_version = s.screen.version;
-    const on: Pty.On = .{ .size = .{ .columns = s.screen.columns, .rows = s.screen.rows }, .host = self.profiles.host, .screen = s.screen };
+    var on: Pty.On = .{ .size = .{ .columns = s.screen.columns, .rows = s.screen.rows }, .host = self.profiles.host, .screen = s.screen };
+    if (s.expr) |e| on.keep = .{ .tab = s.tab, .expr = e, .title = s.title, .agent = s.agent, .rerun = s.rerun, .lines = self.profiles.lines() };
     s.pty = st.open(self.gpa, s.command, s.cwd, s.env, on, self.wake) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.CannotStart => blk: {
@@ -292,9 +325,7 @@ fn start(self: *Terminals, s: *Session) Allocator.Error!void {
             break :blk null;
         },
     };
-    // rstd's console server takes records in any mode, and gives the
-    // program what its modes ask for
-    s.screen.win32_keys = if (s.pty) |p| (if (p.lock != null) .always else .asked) else .off;
+    s.setKeys();
 }
 
 pub fn dupeEnv(gpa: Allocator, env: []const Pty.Var) Allocator.Error![]const Pty.Var {

@@ -1416,7 +1416,7 @@ It is one process since a console cannot be handed over: Windows takes `ConsoleC
 
 #### What the keeper is
 
-`riptide keep FILE`, the same program without a window. It has the console servers with a screen for each terminal, from which the programs' questions are answered, the pipes of the agents and the builds, and the jobs all of them run in. The window is its client over a named pipe, always and not only after a restart, and draws a screen of its own that follows the keeper's.
+`riptide keep FILE FOLDER` (`src/gui/keeper/`), the same program without a window. It has the console servers with a screen for each terminal, from which the programs' questions are answered, the pipes of the agents and the builds, and the jobs all of them run in. The window is its client over a named pipe, always and not only after a restart, and draws a screen of its own that follows the keeper's.
 
 - **When it starts:** with the first terminal, agent or build of a window that has its project's session (["Two windows on one project"](#two-windows-on-one-project)). A window without a session, or with the setting off, has what it starts in itself, as before.
 - **When it ends:** by itself, once nothing is left to keep and no window is connected. Nothing starts it but a window: no entry for the logon, no service, no task.
@@ -1427,7 +1427,7 @@ It is one process since a console cannot be handed over: Windows takes `ConsoleC
 #### Finding it, and who may connect
 
 - **FILE** is the session's own with `.keeper` after its name, in the same folder of the user's profile. The keeper writes it once it listens: the pipe's name, its process ID, its version, the project's folder. It deletes the file when it ends; a file whose pipe is not there is left from one that was killed, and is deleted by whoever finds it.
-- **The pipe's name** has 128 random bits, chosen by the window that starts the keeper, so no other program can take the name first and be given the commands.
+- **The pipe's name** has 128 random bits, chosen by the keeper, so no other program can take the name first and be given the commands. The window that starts one waits until FILE has the process ID it was given, and any window checks that the pipe's other end is the process FILE names.
 - **The pipe** is open to this user's account alone, refuses other machines, and is made so that a second one of the name fails (`rstd.windows.pipe`). Windows' integrity levels keep what runs lower than the keeper from writing to it, and a window without administrator rights from one that has them.
 - What runs as the same user with the same rights can connect. It could as well read the user's files or start programs itself; the keeper gives it nothing it does not have.
 - **One window at a time** has what is kept: the one with the session's lock. Others may ask what there is, and end it, which is what the list of all projects does.
@@ -1448,9 +1448,9 @@ Each message is its length (4 bytes), its kind (1), the number of what it is abo
 #### At a close, and after
 
 1. The window writes the session, then tells the keeper that it closes. The keeper ends each shell in which nothing runs. The session has the last 1000 lines of its text and its folder.
-2. **Nothing runs in a shell** when no program is in its job but those that were there when it was first typed into, with the shell's own name (Git's `bash` is started by another `bash`), and, for a shell that reads the console by the call that waits (`cmd`, PowerShell), it is waiting for a key: a command that PowerShell runs in itself is work too. Where this cannot be said, the shell stays.
+2. **Nothing runs in a shell** when no program is in its job but those that were there when it was first typed into, with the shell's own name (Git's `bash` is started by another `bash`), and, for a shell that reads the console by the call that waits (`cmd`, PowerShell), it is waiting for a key: a command that PowerShell runs in itself is work too. A batch file that waits for a line in `cmd` cannot be told from the prompt, and ends. Where this cannot be said, the shell stays.
 3. A program that is started by its profile and is no shell, as an agent, stays as long as it runs.
-4. **The next window** connects before it draws its first terminal. What is kept goes to the tab it was in, by the tab's number; what has no tab any more gets a new one, so that nothing runs unseen. A tab whose shell was ended gets a new one in the folder the old one last named (`OSC 7`), else the one it was started in, with the old text above it.
+4. **The next window** connects before it draws its first terminal. What is kept goes to the tab it was in, by the tab's number; what has no tab any more gets a new one, so that nothing runs unseen. A tab whose shell was ended gets a new one in the folder the old one last named (`OSC 7`), else the one it was started in (`cmd` names none), with the old text above it.
 5. **A program that ended meanwhile** has its last screen, and its tab says that it ended. The keeper has it until a window has seen it.
 
 #### Crashes
@@ -1461,11 +1461,11 @@ Each message is its length (4 bytes), its kind (1), the number of what it is abo
 
 #### A build or an update while it runs
 
-Windows does not let a running program's file be written over, but lets it be renamed. So whatever puts a new `riptide.exe` in place renames the old one first, to `riptide.exe.old-N`, and deletes such files that are no longer in use; the keeper goes on from the renamed file. `zig build` of RIPTIDE itself does so in its install step. The keeper does not run from a copy: a second copy of the program in the user's folder, started without a window, is what a scanner and a user would rightly wonder about.
+Windows does not let a running program's file be written over, but lets it be renamed. So whatever puts a new `riptide.exe` in place renames the old one first, to `riptide.exe.old-N`, and deletes such files that are no longer in use; the keeper goes on from the renamed file. `zig build` of RIPTIDE itself does so in its install step (`build/move_aside.zig`), so it can also be built while its window is open. The keeper does not run from a copy: a second copy of the program in the user's folder, started without a window, is what a scanner and a user would rightly wonder about.
 
 #### Defender
 
-A program without a window that outlives the one that started it, holds shells and listens on a pipe looks, from outside, like a remote shell. What speaks for it: the same signed file, started by the window alone, nothing that starts it with Windows, nothing written into other processes, and an end of its own. An empty one was to be tried before anything was built on it. A detection stops the work and is reported; nothing is done around it.
+A program without a window that outlives the one that started it, holds shells and listens on a pipe looks, from outside, like a remote shell. What speaks for it: the same signed file, started by the window alone, nothing that starts it with Windows, nothing written into other processes, and an end of its own. An empty one was tried before anything was built on it (2026-12-26, a debug build in the excluded build folder: nothing was detected). A signed one outside that folder was not. A detection stops the work and is reported; nothing is done around it.
 
 #### Hot reload
 
@@ -1473,12 +1473,12 @@ The keeper's client is the window's (["Where the lines run in RIPTIDE"](#where-t
 
 #### Where the keeper stands
 
-Nothing is written yet but this. The steps, each landing by itself:
+The steps, each landing by itself:
 
-1. An empty keeper, tried against Defender from the excluded build folder.
-2. The terminals, behind the user setting `keep_running`, off until the whole works.
-3. Agents and running builds.
-4. The list of what is kept.
+1. An empty keeper, tried against Defender from the excluded build folder: done.
+2. The terminals, behind the user setting `keep_running`, off until the whole works: done, for terminals on rstd's console server (`terminal_host: server`, the default). Those of the other hosts, and the agents', end with the window.
+3. Agents and running builds: not begun.
+4. The list of what is kept: not begun. Until then a keeper is seen in the Task Manager, and what it has in the tabs of the project's next window.
 
 ## Dependencies and licenses
 

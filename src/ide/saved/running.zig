@@ -155,7 +155,7 @@ const Running = @This();
 /// frame's own, and what is handed over in `giver`. Nothing changes.
 pub fn take(fr: *const Frame, giver: *Giver) Allocator.Error!Running {
     var out: Running = .{
-        .terminals = try .take(giver, &fr.terminals),
+        .terminals = try .take(giver, &fr.terminals, &fr.kept_terminals),
         .servers = try .take(giver, &fr.servers),
         .agents = try .take(giver, fr),
         .acp = try .take(giver, &fr.acp),
@@ -178,7 +178,7 @@ pub fn put(self: *const Running, arena: Allocator, io: std.Io, handles: *const H
         if (self.project.build != 0) p.build.process = try taker.process(self.project.build);
         if (self.project.listing != 0) p.listing = try taker.process(self.project.listing);
     }
-    try self.terminals.put(&taker, &fr.terminals);
+    try self.terminals.put(&taker, &fr.terminals, &fr.kept_terminals);
     try self.servers.put(&taker, &fr.servers);
     try self.agents.put(&taker, fr);
     try self.acp.put(&taker, &fr.acp);

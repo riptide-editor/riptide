@@ -194,6 +194,7 @@ RIPTIDE has an adapter of its own too: `debug_adapter: "dbgeng"` debugs through 
 - **In it:** drag to select, or double-click for words and triple-click for lines; Ctrl+Shift+C copies, as does Ctrl+C while text is selected. Ctrl and a click follows a link, the wheel scrolls back through `terminal_scrollback` lines, and Return starts a shell that ended again.
 - **Lines and blocks:** box drawing, block and powerline characters fill their cells without gaps, at any size and whatever `code_font` is.
 - **Its host:** terminals run on a console server of RIPTIDE's own, inside the program. `terminal_host` (Terminal Host in User Settings) chooses the one of the terminals opened after it: `server`, the default, or `system`, Windows's own.
+- **To let them go on when the window closes:** turn on Go On When the Window Closes in User Settings (`keep_running: 1`; off by default, and not finished). Terminals opened from then on run in a process of the project's own, a second `riptide.exe` without a window. When you close RIPTIDE, or it crashes, what runs in them goes on, and the next window on that project shows it in the same tab. A shell in which nothing runs ends when you close, and its tab gets a new one, under the old text and in the same folder if your shell tells RIPTIDE where it is (`OSC 7`), else in the one it was started in. The process ends by itself once nothing is left in it. It needs the console server `server` and a session that is kept (Reopen As It Was Left); an agent's terminal still ends with the window.
 
 ## Git
 
@@ -262,6 +263,7 @@ trusted_projects: { "C:/work/app/default.riptide_project": { agents_run_commands
 | `riptide rdi --out:FILE [--threads:N] FILE` | Converts a PDB, or a program or ELF file with DWARF in it, to an RDI file |
 | `riptide rdi --dump FILE` | Writes an RDI file as text |
 | `riptide package check\|fetch\|list\|install\|remove` | Works with [packages](#packages) |
+| `riptide keep FILE FOLDER` | The process that keeps a project's terminals, which a window starts |
 | `riptide mcp` | The relay that a coding agent in a terminal tab starts |
 | `riptide dap dbgeng` | The debug adapter that `debug_adapter: "dbgeng"` starts |
 | `riptide version`, `riptide help` | The version, and every command with its options |
@@ -284,6 +286,6 @@ configuration: {name: Program}
 
 A change of what the interface keeps from one frame to the next (a field added, say) is taken too: the running interface writes what it keeps as text and the new one is made from that, with the changes not saved, the undo steps, and the shells, servers, agents and debugged programs that run. It waits, and the status bar says for what, while a question, a menu or a list is open, a file is being read or a debug adapter's session runs. A form's preview is closed. If the new code cannot read a part, nothing is taken: the status bar names the part and the interface that ran goes on.
 
-If the window's own side changed, the status bar says it and the code that was running goes on: save, build with `zig build -Dhot-reload` with RIPTIDE closed, and start it again. New code that crashes takes the program with it, so save first.
+If the window's own side changed, the status bar says it and the code that was running goes on: save, build with `zig build -Dhot-reload`, and start it again. New code that crashes takes the program with it, so save first.
 
 The copies of the DLL that were loaded are in the folder `live` beside the program; RIPTIDE deletes the older ones. A build without the option, and every release, is one program with nothing of this.

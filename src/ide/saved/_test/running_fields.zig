@@ -22,7 +22,8 @@ fn Item(comptime T: type, comptime field: []const u8) type {
 test "ide saved running: every field of the terminals is written or begun again" {
     try expectFields(Terminals, &.{ "list", "profiles", "keys_tab", "agent_tab", "behind", "wrote" }, &.{ "gpa", "starter", "wake", "now_us", "blink_ms" });
     // what the mouse does begins again, and the colors are the theme's
-    try expectFields(Terminals.Session, &.{ "tab", "screen", "pty", "exit", "failed", "scroll", "selection", "command", "title", "cwd", "env", "agent", "rerun", "seen", "seen_version", "output" }, &.{ "selecting", "unit", "mouse_cell", "mouse_held", "drag_scroll_us", "blink_from_us", "colors", "drawn" });
+    try expectFields(Terminals.Session, &.{ "tab", "screen", "pty", "exit", "failed", "scroll", "selection", "command", "title", "cwd", "env", "agent", "rerun", "expr", "seen", "seen_version", "output" }, &.{ "selecting", "unit", "mouse_cell", "mouse_held", "drag_scroll_us", "blink_from_us", "colors", "drawn" });
+    try expectFields(@FieldType(Frame, "kept_terminals"), &.{ "on", "old" }, &.{ "gpa", "link", "ends" });
 }
 
 test "ide saved running: every field of the language servers is written or begun again" {
