@@ -147,7 +147,7 @@ fn translate(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event) Alloc
 
 /// A module on a stub's machine, its image here where there is one.
 fn loadStubModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, out: *std.ArrayList(Event)) Allocator.Error!void {
-    const image = try stub_images.find(c, arena, &ev);
+    const image = try stub_images.find(c, arena, &ev, msg.path_maps);
     var mi: demon.ModuleInfo = if (ev.module_info) |p| p.* else .{};
     // another machine's share is not looked into for it
     if (paths.isShare(mi.debug_info_path)) mi.debug_info_path = paths.fileName(mi.debug_info_path);

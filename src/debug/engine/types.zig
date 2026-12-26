@@ -10,6 +10,7 @@ const std = @import("std");
 const returned = @import("returned.zig");
 const rstd = @import("rstd");
 const exception_codes = @import("exception_codes.zig");
+const path_maps = @import("../../project/path_maps.zig");
 const call_ = @import("call.zig");
 const Thrown = @import("thrown.zig").Thrown;
 
@@ -312,6 +313,9 @@ pub const Msg = struct {
     stub: []const u8 = "",
     stub_secret: ?demon.link.handshake.Secret = null,
     local_images: []const []const u8 = &.{},
+    /// The file path maps that hold (#953), for the images on this machine of
+    /// what a stub's machine loads.
+    path_maps: []const path_maps.PathMap = &.{},
     /// The sender's, who waits for it.
     call: ?*call_.Call = null,
     /// A crash dump has all the process's memory.
@@ -331,6 +335,9 @@ pub const Msg = struct {
         r.start = try arena.dupe(u8, m.start);
         r.stub = try arena.dupe(u8, m.stub);
         r.local_images = try cloneStrings(arena, m.local_images);
+        const maps = try arena.alloc(path_maps.PathMap, m.path_maps.len);
+        for (maps, m.path_maps) |*d, p| d.* = .{ .source = try arena.dupe(u8, p.source), .dest = try arena.dupe(u8, p.dest) };
+        r.path_maps = maps;
         r.cmd_line = try cloneStrings(arena, m.cmd_line);
         r.env = try cloneStrings(arena, m.env);
         r.entry_points = try cloneStrings(arena, m.entry_points);
