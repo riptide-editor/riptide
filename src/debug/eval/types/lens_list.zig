@@ -68,8 +68,8 @@ fn gather(c: *Ctx, a: Allocator, space: core.Space, base_off: u64, link_off: u64
 }
 
 /// `E_TYPE_IREXT_FUNCTION_DEF(list)`.
-pub fn irext(c: *Ctx, a: Allocator, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
-    _ = expr;
+pub fn irext(c: *Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
+    _ = .{ parent, expr };
     const t = try cache.typeFromKey(c, irtree.type_key);
     const node_key = try ops.unwrap(c, irtree.type_key, ops.Unwrap.all);
     const link = try linkMember(c, t, node_key);

@@ -479,10 +479,12 @@ fn parseTokens(c: *Ctx, a: Allocator, text: []const u8, tokens: []const Token, f
                 }
                 if (bin_prec != 0 and bin_prec <= max_prec) {
                     var rhs_parse = try parseTokens(c, a, text, tokens, it + 1, bin_prec - 1, 1, qualifiers);
-                    result.msgs.concatInPlace(&rhs_parse.msgs);
-                    it = rhs_parse.last_token;
-                    if (rhs_parse.expr == nil and bin_kind == .mul) {
-                        // an unfinished `*` is a pointer type
+                    // an unfinished `*` is a pointer type, and the next one a
+                    // pointer to that (`T **`; the reference takes one)
+                    const is_pointer = rhs_parse.expr == nil and bin_kind == .mul;
+                    it = if (is_pointer) it + 1 else rhs_parse.last_token;
+                    if (!is_pointer) result.msgs.concatInPlace(&rhs_parse.msgs);
+                    if (is_pointer) {
                         const target = atom;
                         atom = try expr_.push(a, .ptr, t.range);
                         expr_.pushChild(atom, target);
