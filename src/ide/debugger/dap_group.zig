@@ -64,6 +64,13 @@ pub const Link = struct {
         self.arena.deinit();
     }
 
+    /// Forgets the sessions without ending them, as another has them.
+    pub fn letGo(self: *Link) void {
+        for (self.members.items) |m| m.session.letGo();
+        self.members.clearRetainingCapacity();
+        self.session = null;
+    }
+
     pub fn reserve(self: *Link) Allocator.Error!void {
         try self.members.ensureUnusedCapacity(self.gpa, 1);
         try self.dumps.ensureUnusedCapacity(self.gpa, 1);

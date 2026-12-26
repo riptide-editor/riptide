@@ -3,7 +3,8 @@
 //! is written: whether they run, the last stop and the frame selected, and
 //! what is expanded in the watch tables. Values, call stacks and
 //! disassemblies are read from the engine again. No commands or messages
-//! wait at a reload (`settled.zig`), and no debug adapter runs.
+//! wait at a reload (`settled.zig`). A debug adapter's sessions are
+//! `dap.zig`'s.
 
 const std = @import("std");
 const debug = @import("../../debug/__root__.zig");
