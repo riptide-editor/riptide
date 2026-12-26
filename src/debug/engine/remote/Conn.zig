@@ -4,8 +4,6 @@
 //! The control thread's but for `readRegs`, `writeRegs`, `read` and
 //! `write`, which `Remote.zig` lets others call while it stands still.
 
-// cspell:ignore gdbremote unhex
-
 const std = @import("std");
 const rstd = @import("rstd");
 const types = @import("../types.zig");

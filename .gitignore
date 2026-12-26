@@ -11,3 +11,6 @@ compile_commands.json
 .zigversion
 
 *.log
+
+# RIPTIDE writes the breakpoints and the chosen configuration there (docs/guide.md)
+/default.riptide_project

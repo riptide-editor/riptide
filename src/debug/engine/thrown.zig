@@ -136,7 +136,6 @@ fn gnu(m: Memory, params: []const u64) Allocator.Error!?Thrown {
     if (params.len < 1 or m.pointer_size != 8) return null;
     const header = params[0];
     const class = m.int(u64, header) orelse return null;
-    // cspell:ignore CLNGC GNUCC
     // `CLNGC++` or `GNUCC++`, and 1 after it where another one is thrown again
     if (class >> 8 & 0xffffff != 0x432b2b) return null;
     const ty = m.pointer(header -% 80) orelse return null;
