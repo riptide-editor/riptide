@@ -108,6 +108,11 @@ test "widgets: a line edit shows its value until double-clicked, then edits it" 
     try testing.expectEqualStrings("xz", h.state.output.clipboard_text orelse "");
     try testing.expectEqualStrings("", edit.text());
 
+    // with nothing selected, a copy leaves the clipboard as it is
+    try key(&h, .edit, 0, .char, ef.copy | ef.keep_mark);
+    sig = try frame(&h, &edit, null);
+    try testing.expectEqual(null, h.state.output.clipboard_text);
+
     // accept commits and gives up the focus
     try text(&h, "done");
     try h.push(.{ .kind = .press, .slot = .accept, .key = .@"return" });
