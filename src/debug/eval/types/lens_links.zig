@@ -165,13 +165,13 @@ fn gather(c: *Ctx, a: Allocator, irtree: *const IrTreeAndType, comptime links: u
     return .{ .user_data = ext };
 }
 
-pub fn linksIrext(c: *Ctx, a: Allocator, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
-    _ = expr;
+pub fn linksIrext(c: *Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
+    _ = .{ parent, expr };
     return gather(c, a, irtree, 1);
 }
 
-pub fn treeIrext(c: *Ctx, a: Allocator, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
-    _ = expr;
+pub fn treeIrext(c: *Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
+    _ = .{ parent, expr };
     return gather(c, a, irtree, 2);
 }
 

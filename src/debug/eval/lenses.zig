@@ -11,6 +11,7 @@ const std = @import("std");
 const core = @import("core.zig");
 const keys = @import("types/keys.zig");
 const expand = @import("types/expand.zig");
+const lens_blocks = @import("types/lens_blocks.zig");
 const lens_slice = @import("types/lens_slice.zig");
 const lens_links = @import("types/lens_links.zig");
 const lens_list = @import("types/lens_list.zig");
@@ -56,6 +57,8 @@ pub const table = [_]Lens{
     // for the C++ libraries' containers (#875), not the reference's
     .{ .name = "links", .array_like = true, .irext = &lens_links.linksIrext, .access = &lens_links.access, .expand = .{ .info = &lens_links.expandInfo, .range = &lens_links.expandRange } },
     .{ .name = "tree", .array_like = true, .irext = &lens_links.treeIrext, .access = &lens_links.access, .expand = .{ .info = &lens_links.expandInfo, .range = &lens_links.expandRange } },
+    .{ .name = "blocks", .array_like = true, .irext = &lens_blocks.blocksIrext, .access = &lens_blocks.access, .expand = .{ .info = &lens_blocks.expandInfo, .range = &expand.indexRange } },
+    .{ .name = "bits", .array_like = true, .irext = &lens_blocks.bitsIrext, .access = &lens_blocks.access, .expand = .{ .info = &lens_blocks.expandInfo, .range = &expand.indexRange } },
     // the interface's views
     .{ .name = "text" },
     .{ .name = "disasm" },

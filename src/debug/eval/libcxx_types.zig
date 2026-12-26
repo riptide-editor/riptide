@@ -2,10 +2,12 @@
 //! `zig c++` builds with. Its names are in the namespace `std::__1`, and what
 //! a view reads is looked at first, so that a layout of another version shows
 //! its members as they are. Not the reference's, whose views are MSVC's.
+// cspell:ignore deque
 
 const std = @import("std");
 const core = @import("core.zig");
 const cache = @import("types/cache.zig");
+const keys = @import("types/keys.zig");
 const ops = @import("types/ops.zig");
 const template_name = @import("template_name.zig");
 
@@ -25,6 +27,9 @@ const Container = enum {
     array,
     span,
     list,
+    forward_list,
+    deque,
+    variant,
     map,
     multimap,
     set,
@@ -42,7 +47,11 @@ pub fn hookFromType(c: *Ctx, a: Allocator, key: core.TypeKey) core.Error!?[]cons
     if (!std.mem.startsWith(u8, t.name, namespace)) return null;
     const name = template_name.split(t.name[namespace.len..]) orelse return null;
     switch (std.meta.stringToEnum(Container, name.base) orelse return null) {
-        .vector => return try with(c, key, &.{ "__begin_", "__end_" }, "array($.__begin_, $.__end_ - $.__begin_)"),
+        .vector => {
+            if (try with(c, key, &.{ "__begin_", "__end_" }, "array($.__begin_, $.__end_ - $.__begin_)")) |e| return e;
+            // one of `bool` keeps bits
+            return try with(c, key, &.{ "__begin_", "__size_" }, "bits($.__begin_, 0, $.__size_)");
+        },
         .basic_string => return stringExpr(c, key),
         .basic_string_view => return try with(c, key, &.{ "__data_", "__size_" }, "array($.__data_, $.__size_)"),
         .unique_ptr, .shared_ptr, .weak_ptr => return try with(c, key, &.{"__ptr_"}, "$.__ptr_"),
@@ -58,6 +67,35 @@ pub fn hookFromType(c: *Ctx, a: Allocator, key: core.TypeKey) core.Error!?[]cons
             "links(cast(`{s}__list_node<{s}{s}void *>` *)$.__end_.__next_, __next_, __value_, $.__size_)",
             .{ namespace, name.arg(0) orelse return null, name.separator() },
         )),
+        // it has no count: a null pointer is its end
+        .forward_list => return try with(c, key, &.{"__before_begin_"}, try a.print(
+            "links(cast(`{s}__forward_list_node<{s}{s}void *>` *)$.__before_begin_.__next_, __next_, __value_)",
+            .{ namespace, name.arg(0) orelse return null, name.separator() },
+        )),
+        .deque => {
+            const map = try cache.memberFromName(c, key, "__map_");
+            if (map.kind != .data_field) return null;
+            const blocks = try cache.memberFromName(c, try ops.unwrap(c, map.type_key, ops.Unwrap.all_decorative), "__begin_");
+            if (blocks.kind != .data_field) return null;
+            const size = keys.byteSizeFromKey(c, try ops.unwrap(c, try ops.unwrap(c, blocks.type_key, ops.Unwrap.all), ops.Unwrap.all));
+            if (size == 0) return null;
+            // `__deque_block_size`
+            return try with(c, key, &.{ "__start_", "__size_" }, try a.print("blocks($.__map_.__begin_, {d}, $.__start_, $.__size_)", .{if (size < 256) 4096 / size else 16}));
+        },
+        .variant => {
+            if (try with(c, key, &.{"__impl_"}, "") == null) return null;
+            var out: std.ArrayList(u8) = .empty;
+            var held: std.ArrayList(u8) = .empty;
+            try held.appendSlice(a, "$.__impl_.__data");
+            var i: usize = 0;
+            while (name.arg(i) != null) : (i += 1) {
+                try out.print(a, "$.__impl_.__index == {d} ? {s}.__head.__value : (", .{ i, held.items });
+                try held.appendSlice(a, ".__tail");
+            }
+            try out.appendSlice(a, "\"valueless\"");
+            try out.appendNTimes(a, ')', i);
+            return out.items;
+        },
         .map, .multimap, .set, .multiset => {
             const tree = try inner(c, key, "__tree_", "__tree") orelse return null;
             return try a.print(

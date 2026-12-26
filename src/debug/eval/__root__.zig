@@ -107,6 +107,7 @@ test {
     _ = @import("_test/entry_values.zig");
     _ = @import("_test/lenses.zig");
     _ = @import("_test/lens_links.zig");
+    _ = @import("_test/lens_blocks.zig");
     _ = @import("_test/viz.zig");
     _ = @import("_test/decls.zig");
 }

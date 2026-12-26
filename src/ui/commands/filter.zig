@@ -16,7 +16,8 @@ const Allocator = std.mem.Allocator;
 
 /// The commands of `specs` to show, in their order: with `filter_tag`
 /// empty those listed in the interface, else those with that filter tag;
-/// each matching all of `needle`'s parts somewhere.
+/// each matching all of `needle`'s parts somewhere. The one whose name is
+/// `needle`, in any case, comes first.
 pub fn listed(arena: Allocator, specs: []const Spec, key_map: *const KeyMap, filter_tag: []const u8, needle: []const u8) Allocator.Error![]const *const Spec {
     var out: std.ArrayList(*const Spec) = .empty;
     for (specs) |*s| {
@@ -27,7 +28,9 @@ pub fn listed(arena: Allocator, specs: []const Spec, key_map: *const KeyMap, fil
             (try fuzzy.find(arena, needle, s.search_tags)).all() or
             try bindingMatches(arena, key_map, s.name, needle))
         {
-            try out.append(arena, s);
+            // the command whose whole name was typed comes first, unlike the reference
+            const whole = std.ascii.eqlIgnoreCase(std.mem.trim(u8, needle, " "), s.display_name);
+            try out.insert(arena, if (whole) 0 else out.items.len, s);
         }
     }
     return out.items;
