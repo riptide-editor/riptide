@@ -28,8 +28,9 @@ pub fn init(self: *Fixture) !void {
     defer gpa.free(dir);
     const session = try std.Io.Dir.path.join(gpa, &.{ dir, "project.riptide_session" });
     errdefer gpa.free(session);
-    self.* = .{ .tmp = tmp, .session = session, .path = try place.pathOf(gpa, session), .environ = .init(gpa) };
+    self.* = .{ .tmp = tmp, .session = session, .path = try place.pathOf(gpa, session), .environ = try testing.environ.createMap(gpa) };
     errdefer gpa.free(self.path);
+    errdefer self.environ.deinit();
     try self.environ.put("RIPTIDE_KEEPER_TEST", "from the window");
 }
 
@@ -97,7 +98,13 @@ pub const Shown = struct {
             if (try self.has(want)) return;
             try io.sleep(.fromMilliseconds(5), .awake);
         }
-        std.debug.print("no \"{s}\" on the screen, whose program {s}\n", .{ want, if (self.pty.exitCode() == null) "runs" else "ended" });
+        const lock = self.pty.lock orelse return error.TestUnexpectedResult;
+        lock.hold();
+        defer lock.letGo();
+        var text: std.Io.Writer.Allocating = .init(gpa);
+        defer text.deinit();
+        rstd.vt.replay.remains(&self.screen, 100, &text.writer) catch {};
+        std.debug.print("no \"{s}\" on the screen, whose program {s}: {s}\n", .{ want, if (self.pty.exitCode() == null) "runs" else "ended", text.written() });
         return error.TestTimedOut;
     }
 
