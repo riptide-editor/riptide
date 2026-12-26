@@ -98,27 +98,37 @@ test "engine: an exception the program handles stops it where its code's filter 
     return error.TestUnexpectedResult;
 }
 
-test "engine: Run keeps an exception from the program or gives it, and always gives a C++ one" {
+test "engine: Run gives the program its exceptions, the other command keeps them, and a C++ one is always given" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
     var filters = exception_codes.defaults();
     for ([_]u32{ 0xc0000094, 0xe06d7363, 0x20474343 }) |code| filters.set(exception_codes.indexOf(code) orelse return error.TestUnexpectedResult);
     _ = try h.push(.{ .kind = .launch, .cmd_line = &.{build_options.throws_exe}, .no_window = true, .job = h.job.handle });
-    for ([_]u32{ 0xc0000094, 0xc0000094, 0xe06d7363, 0x20474343 }, 0..) |code, i| {
+    for ([_]u32{ 0xc0000094, 0xc0000094, 0xe06d7363, 0x20474343, 0xc0000420 }, 0..) |code, i| {
         // each run is from the stop before
-        const stop = try h.waitStopped(try h.push(.{ .kind = .run, .exception_filters = filters, .run_flags = .{ .give_exception = i == 2 } }));
+        const stop = try h.waitStopped(try h.push(.{ .kind = .run, .exception_filters = filters, .run_flags = .{ .opposite_exception = i >= 2 } }));
         try testing.expectEqual(engine.EventCause.interrupted_by_exception, stop.cause);
         try testing.expectEqual(code, stop.exception_code);
     }
     _ = try h.waitStopped(try h.push(.{ .kind = .run, .exception_filters = filters }));
-    // the first alone was kept from it
-    try testing.expectEqual(@as(?u64, 2 + 4 + 8), h.exitCode());
+    // the second was kept from it, and the assertion by Run
+    try testing.expectEqual(@as(?u64, 1 + 4 + 8), h.exitCode());
 }
 
 test "engine: exception codes by name, and their filters' defaults" {
     try testing.expectEqualStrings("Access Violation", exception_codes.display(0xc0000005));
     try testing.expectEqualStrings("", exception_codes.display(0x12345678));
+    // what programs handle and what is meant for a debugger
+    for ([_]u32{ 0xc0000005, 0xc0000094, 0x40010005, 0x40010008, 0x12345678 }) |code| {
+        try testing.expect(exception_codes.gives(code, false));
+        try testing.expect(!exception_codes.gives(code, true));
+    }
+    for ([_]u32{ 0xc0000420, 0xe073616e, 0x0000087a, 0xc0000008 }) |code| {
+        try testing.expect(!exception_codes.gives(code, false));
+        try testing.expect(exception_codes.gives(code, true));
+    }
+    try testing.expect(exception_codes.gives(0xe06d7363, false) and exception_codes.gives(0xe06d7363, true));
     const defaults = exception_codes.defaults();
     try testing.expect(exception_codes.stops(defaults, 0xc0000005));
     try testing.expect(!exception_codes.stops(defaults, 0xc0000094));

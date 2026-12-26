@@ -44,7 +44,7 @@ pub const Kind = enum {
     kill_all,
     restart,
     halt,
-    run_with_exception,
+    run_exception_other_way,
     step_into,
     step_over,
     step_out,
@@ -69,7 +69,7 @@ pub const specs = [_]Spec{
     .{ .name = "kill_all", .display_name = "Kill All", .icon = .stop, .description = "Kills all attached processes.", .search_tags = "stop,kill,all" },
     .{ .name = "restart", .display_name = "Restart", .icon = .redo, .description = "Kills all attached processes, then launches all active targets.", .search_tags = "restart,retry" },
     .{ .name = "halt", .display_name = "Halt", .icon = .pause, .description = "Halts all attached processes.", .search_tags = "pause" },
-    .{ .name = "run_with_exception", .display_name = "Run With Exception", .icon = .play, .description = "Runs, giving the program the exception it is stopped at, which Run keeps from it.", .search_tags = "continue,pass,handle" },
+    .{ .name = "run_exception_other_way", .display_name = "Run, Exception the Other Way", .icon = .play, .description = "Runs, doing with the exception the program is stopped at what Run would not: keeps it from the program where Run gives it, and gives it where Run keeps it.", .search_tags = "continue,pass,handle" },
     .{ .name = "step_into", .display_name = "Step Into", .icon = .step_into, .description = "Steps once, possibly into function calls, for either source lines or instructions (whichever is selected)." },
     .{ .name = "step_over", .display_name = "Step Over", .icon = .step_over, .description = "Steps once, always over function calls, for either source lines or instructions." },
     .{ .name = "step_out", .display_name = "Step Out", .icon = .step_out, .description = "Runs to the first instruction after the current scope is exited." },
@@ -96,7 +96,7 @@ comptime {
 /// The Debug menu's commands, and their letters: the reference's Control
 /// menu, with the breakpoint's, run to line and set next statement after
 /// them.
-pub const menu = [_][]const u8{ "run", "kill_all", "restart", "halt", "run_with_exception", "", "step_into", "step_into_function", "step_over", "step_out", "", "attach", "detach", "open_crash_dump", "open_crash_dump_in_engine", "write_crash_dump", "", "toggle_breakpoint", "run_to_line", "set_next_statement", "return_from_frame", "return_from_frame_with_value", "restart_frame" };
+pub const menu = [_][]const u8{ "run", "kill_all", "restart", "halt", "run_exception_other_way", "", "step_into", "step_into_function", "step_over", "step_out", "", "attach", "detach", "open_crash_dump", "open_crash_dump_in_engine", "write_crash_dump", "", "toggle_breakpoint", "run_to_line", "set_next_statement", "return_from_frame", "return_from_frame_with_value", "restart_frame" };
 pub const menu_codepoints = [_]u21{ 'r', 'k', 's', 'h', 'x', 0, 'i', 'u', 'o', 't', 0, 'a', 'd', 'c', 'e', 'w', 0, 'b', 'l', 'n', 'f', 'v', 'm' };
 
 comptime {
@@ -116,7 +116,7 @@ pub fn status(fr: *Frame, kind: Kind) Status {
         .run, .restart => !d.waiting(),
         .kill_all => d.active(),
         .halt => d.running,
-        .run_with_exception => !adapter and d.stopped != null and !d.running and !d.onDump() and atException(d),
+        .run_exception_other_way => !adapter and d.stopped != null and !d.running and !d.onDump() and atException(d),
         .step_into, .step_over => !d.running,
         .step_out, .step_into_inst, .step_over_inst, .step_into_line, .step_over_line, .step_to_exit => d.processes != 0 and !d.running,
         .set_next_statement => (!adapter or dap_link.can(fr, "goto_targets")) and d.stopped != null and !d.running and inTextTab(fr),
@@ -161,7 +161,7 @@ pub fn run(fr: *Frame, kind: Kind, regs: ui.commands.Regs, arena: Allocator) All
         },
         .kill_all => if (d.active()) try d.push(.kill_all) else fr.setStatus("Nothing is being debugged"),
         .halt => if (d.running) try d.push(.halt) else fr.setStatus("Nothing is running"),
-        .run_with_exception => if (atException(d) and !d.running) try d.push(.continue_with_exception) else fr.setStatus("The program is not stopped at an exception"),
+        .run_exception_other_way => if (atException(d) and !d.running) try d.push(.continue_exception_opposite) else fr.setStatus("The program is not stopped at an exception"),
         .step_into, .step_over => {
             if (!d.active()) resetHits(fr);
             if (!d.active() and try buildFirst(fr, arena)) {
@@ -418,7 +418,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         pl.line = try d.lines.toNow(fr, pl.file, pl.line);
         // a Disassembly tab with the focus keeps its panel (`prefer_disasm`)
         if (!d.place_frame and (!d.prefer_disasm or !disasmFocused(fr))) try stop_focus.goTo(fr, arena, try arena.print("{s}:{d}:1", .{ pl.file, pl.line }));
-        if (!d.place_quiet) fr.setStatus(try arena.print("{s} at {s}:{d}", .{ try stopWhy(arena, d.last_stop), std.Io.Dir.path.basename(pl.file), pl.line }));
+        if (!d.place_quiet) fr.setStatus(try arena.print("{s} at {s}:{d}{s}", .{ try stopWhy(arena, d.last_stop), std.Io.Dir.path.basename(pl.file), pl.line, whatRunDoes(d, d.last_stop) }));
         d.place_quiet = false;
     }
     if (d.place_frame and d.stack.done and !d.place_pending) {
@@ -427,7 +427,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     }
     if (d.place_none and d.stack.done) {
         d.place_none = false;
-        if (d.engine) |*e| if (d.stopped) |s| fr.setStatus(try elsewhere(arena, e, d, s));
+        if (d.engine) |*e| if (d.stopped) |s| fr.setStatus(try arena.print("{s}{s}", .{ try elsewhere(arena, e, d, s), whatRunDoes(d, d.last_stop) }));
     }
 }
 
@@ -490,7 +490,7 @@ fn said(d: *const Debugger, arena: Allocator, ev: engine.Event) Allocator.Error!
         else if (d.processes == 0 and (ev.cause == .finished or ev.cause == .@"error"))
             (if (d.launch_error.items.len != 0) d.launch_error.items else null)
         else
-            try stopWhy(arena, ev),
+            try arena.print("{s}{s}", .{ try stopWhy(arena, ev), whatRunDoes(d, ev) }),
         .end_proc => if (engine.isDump(ev.entity)) "Closed the crash dump" else if (engine.isRemote(ev.entity) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
         .crash_dump_written => try arena.print("Wrote the crash dump {s}", .{std.Io.Dir.path.basename(ev.string)}),
         .@"error" => if (ev.msg_id != 0) ev.string else try arena.print("The debugger: {s}", .{ev.string}),
@@ -529,6 +529,16 @@ pub fn stopWhy(arena: Allocator, ev: ?engine.Event) Allocator.Error![]const u8 {
         .@"error" => "Stopped by an error",
         .null, .finished => "Stopped",
     };
+}
+
+/// What Run does with the exception of the stop `ev`, for the end of the
+/// status text; nothing for other stops, and for an adapter's, whose own
+/// choice it is.
+fn whatRunDoes(d: *const Debugger, ev: ?engine.Event) []const u8 {
+    const e = ev orelse return "";
+    if (e.cause != .interrupted_by_exception or d.dap.session != null or engine.isDump(e.entity)) return "";
+    if (!engine.exception_codes.gives(e.exception_code, false)) return "; Run keeps it from the program";
+    return if (e.exception_repeated and !engine.isRemote(e.entity)) "; the program did not handle it, and Run ends it" else "; Run gives it to the program";
 }
 
 /// The type thrown and its text, on one line.

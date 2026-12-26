@@ -36,6 +36,15 @@ fn atNullRead(f: *Fixture) bool {
     return stoppedByException(f) and ls.exception_code == 0xc0000005;
 }
 
+fn atNullReadAgain(f: *Fixture) bool {
+    const ls = f.frame.debugger.last_stop orelse return false;
+    return atNullRead(f) and ls.exception_repeated;
+}
+
+fn running(f: *Fixture) bool {
+    return f.frame.debugger.running;
+}
+
 fn outputShows(f: *Fixture) bool {
     var buf: [256]u8 = undefined;
     const b = &f.frame.output.buf;
@@ -126,9 +135,20 @@ test "ide exceptions: a code turned on in the project stops the program where it
     const st = f.frame.status;
     try testing.expect(std.mem.startsWith(u8, st, "Stopped by an exception: 0xc0000094 (Integer Division By Zero) in "));
     try testing.expect(std.mem.find(u8, st, try a.print("; the nearest line is exceptions.c:{d} in main (frame ", .{call})) != null);
+    try testing.expect(std.mem.endsWith(u8, st, "; Run gives it to the program"));
     // its handler is given it, and the program goes on to the null read
-    try f.frame.queue.push("run_with_exception", .{});
+    try f.frame.queue.push("run", .{});
     try dbg_test.stepUntil(&f, &woke, atNullRead);
-    try f.frame.queue.push("kill_all", .{});
+    try testing.expect(std.mem.endsWith(u8, f.frame.status, "; Run gives it to the program"));
+    // kept from it, the read is tried again
+    try f.frame.queue.push("run_exception_other_way", .{});
+    try dbg_test.stepUntil(&f, &woke, running);
+    try dbg_test.stepUntil(&f, &woke, atNullRead);
+    try testing.expect(!atNullReadAgain(&f));
+    // given it, the program has no handler, and ends the next time
+    try f.frame.queue.push("run", .{});
+    try dbg_test.stepUntil(&f, &woke, atNullReadAgain);
+    try testing.expect(std.mem.endsWith(u8, f.frame.status, "; the program did not handle it, and Run ends it"));
+    try f.frame.queue.push("run", .{});
     try dbg_test.stepUntil(&f, &woke, ended);
 }
