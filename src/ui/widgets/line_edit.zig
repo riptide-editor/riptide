@@ -151,8 +151,9 @@ fn keyed(ui: *State, edit: *Edit, pre_edit_value: []const u8, string: []const u8
             if ((evt.kind != .edit and evt.kind != .navigate and evt.kind != .text) or evt.delta_2s32.y != 0) continue;
             const s = edit.text();
             const op = try core.singleLineTxtOpFromEvent(arena, evt, s, .{ .min = 0, .max = s.len }, edit.cursor, edit.mark);
-            // copied before the replace overwrites it, unlike the reference
-            if (evt.flags & ef.copy != 0) ui.output.clipboard_text = try arena.dupe(u8, op.copy);
+            // copied before the replace overwrites it, and nothing selected leaves
+            // the clipboard as it is, unlike the reference
+            if (evt.flags & ef.copy != 0 and op.copy.len != 0) ui.output.clipboard_text = try arena.dupe(u8, op.copy);
             if (op.range.min != op.range.max or op.replace.len != 0) {
                 const new = try core.pushStringReplaceRange(arena, s, op.range, op.replace);
                 const len = @min(edit.buffer.len, new.len);
