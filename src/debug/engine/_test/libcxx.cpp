@@ -1,6 +1,8 @@
 // The containers of the C++ library that Zig builds with, LLVM's libc++, for
 // the tests of type views (#875).
 #include <array>
+#include <deque>
+#include <forward_list>
 #include <list>
 #include <map>
 #include <memory>
@@ -11,6 +13,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <variant>
 #include <vector>
 
 struct point {
@@ -43,6 +46,16 @@ int main() {
   std::unordered_map<int, int> table = {{1, 100}};
   std::unordered_set<int> bag = {42};
   std::map<std::string, std::vector<int>> nested = {{"one", {1}}, {"two", {1, 2}}};
+  std::deque<int> line = {7, 8, 9};
+  line.push_front(6); // in a block of its own
+  std::deque<int> gone;
+  std::forward_list<int> once = {4, 5, 6};
+  std::vector<bool> flags = {true, false, true};
+  std::vector<bool> many(70, true);
+  std::variant<int, std::string, point> either = std::string("held");
+  std::variant<int, std::string, point> number = 11;
+  std::variant<int, std::string, point> place = point{1, 2};
+  kept = line[0] + (int)gone.size() + once.front() + flags[0] + many[69] + (int)either.index() + (int)number.index() + (int)place.index();
   kept = numbers[0] + (int)none.size() + (int)small.size() + (int)wide.size() + (int)view.size() + owner->y + shared->y + some.value_or(0) +
          three[0] + part[0] + all[0] + (int)watcher.use_count() + (int)twice.size() + (int)chain.size() + (int)ages.size() + (int)marks.size() + (int)table.size() + (int)bag.size() +
          (int)nested.size() + (nobody ? 1 : 0) + nothing.value_or(0) + (int)empty.size(); // mark: stop

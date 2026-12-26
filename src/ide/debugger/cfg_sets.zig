@@ -136,8 +136,8 @@ pub fn cfgType(c: *eval.Ctx, s: Schema) Error!core.TypeKey {
     return keys.cons(c, .{ .kind = .set, .name = @tagName(s), .irext = &cfgIrext, .access = &cfgAccess, .expand = .{ .info = &entity_sets.schemaInfo, .range = &entity_sets.schemaRange } });
 }
 
-fn cfgIrext(c: *eval.Ctx, a: Allocator, expr: *core.Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
-    _ = .{ a, expr };
+fn cfgIrext(c: *eval.Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *core.Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
+    _ = .{ a, parent, expr };
     const ref = snapshot.cfgOfSpace(try snapshot.spaceOfTree(c, irtree.root)) orelse return .{};
     const cfg = snapshot.cfgOf(cfgs(c), ref.schema, ref.index) orelse return .{};
     return .{ .user_data = @constCast(cfg) };

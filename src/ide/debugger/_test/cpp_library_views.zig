@@ -35,6 +35,16 @@ const libcxx = [_]Value{
     .{ "owner->y", "9" },
     .{ "shared->x", "6" },
     .{ "watcher->x", "6" },
+    .{ "line", "[6, 7, 8, 9]" },
+    .{ "line[1]", "7" },
+    .{ "gone", "[]" },
+    .{ "once", "[4, 5, 6]" },
+    .{ "flags", "[true, false, true]" },
+    .{ "many[69]", "true" },
+    .{ "either", "\"held\"" },
+    .{ "number", "11" },
+    .{ "place", "{1, 2}" },
+    .{ "place.y", "2" },
 };
 
 const gnu_cxx = [_]Value{
@@ -55,6 +65,15 @@ const gnu_cxx = [_]Value{
     .{ "marks[0]->y", "9" },
     .{ "owner->y", "9" },
     .{ "shared->x", "4" },
+    .{ "lent->y", "9" },
+    .{ "freed->x", "4" },
+    .{ "loose[1]", "5" },
+    .{ "line", "[6, 7, 8]" },
+    .{ "line[2]", "8" },
+    .{ "once", "[4, 5]" },
+    .{ "flags", "[false, true, true, false]" },
+    .{ "place", "{1, 2}" },
+    .{ "lost", "\"valueless\"" },
 };
 
 /// `value` without where its texts are.
