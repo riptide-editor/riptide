@@ -167,7 +167,7 @@ RIPTIDE's debugger is a port of the RAD Debugger's engine. It debugs x64 and x86
 
 `debug_adapter` in the project's settings names the command line of a debug adapter that debugs in place of RIPTIDE's engine, through the same commands and views. It does not do all that the engine does: Write Crash Dump, for one, and the Disassembly view's symbols and source lines, are the engine's alone. RIPTIDE knows the arguments of `lldb-dap` and `gdb`, and a target's `launch_arguments` adds others as JSON.
 
-RIPTIDE has an adapter of its own too: `debug_adapter: "dbgeng"` debugs through Windows's Debugger Engine, the engine of WinDbg, which is part of Windows. It finds PDBs beside the program, in the folders of `symbol_path` and among those RIPTIDE has downloaded, but downloads none.
+RIPTIDE has an adapter of its own too: `debug_adapter: "dbgeng"` debugs through Windows's Debugger Engine, the engine of WinDbg, which is part of Windows. It finds PDBs beside the program, in the folders of `symbol_path` and among those RIPTIDE has downloaded; it downloads them for a kernel dump alone.
 
 ## The terminal
 

@@ -135,19 +135,5 @@ pub fn bugCheck(d: *const Dump, arena: Allocator) Allocator.Error![]const u8 {
         .program => return "",
         .kernel => |*k| k,
     };
-    const b = &k.bug_check;
-    if (b.code == 0) return "";
-    const name = kerneldump.bugcheck.name(b.code);
-    const p = &b.parameters;
-    return arena.print("{s} 0x{x}{s}{s}{s} with 0x{x}, 0x{x}, 0x{x}, 0x{x}", .{
-        if (k.isLive()) "Live dump of a machine that went on:" else "Stopped by bug check",
-        b.code,
-        if (name.len != 0) " (" else "",
-        name,
-        if (name.len != 0) ")" else "",
-        p[0],
-        p[1],
-        p[2],
-        p[3],
-    });
+    return k.bug_check.text(arena);
 }
