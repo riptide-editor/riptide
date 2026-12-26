@@ -61,6 +61,7 @@ test {
     _ = @import("_test/remote.zig");
     _ = @import("_test/engine.zig");
     _ = @import("_test/embedded.zig");
+    _ = @import("_test/debug_link.zig");
     _ = @import("_test/stack.zig");
     _ = @import("_test/paths.zig");
     _ = @import("_test/step.zig");
@@ -69,6 +70,7 @@ test {
     _ = @import("_test/attach.zig");
     _ = @import("_test/conditions.zig");
     _ = @import("_test/ignored_hits.zig");
+    _ = @import("_test/module_stops.zig");
     _ = @import("_test/environment.zig");
     _ = @import("_test/children.zig");
     _ = @import("_test/export_names.zig");
@@ -76,6 +78,7 @@ test {
     _ = @import("_test/output_order.zig");
     _ = @import("_test/crash_dump.zig");
     _ = @import("_test/crash_dump_wow64.zig");
+    _ = @import("_test/kernel_dump.zig");
     _ = @import("_test/wow64.zig");
     _ = @import("_test/find.zig");
     _ = @import("_test/frames.zig");

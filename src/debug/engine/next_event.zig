@@ -30,7 +30,7 @@ const Msg = types.Msg;
 pub fn next(c: *Ctrl, arena: Allocator, msg: *const Msg, ctrls: *demon.RunCtrls) Allocator.Error!demon.Event {
     var scratch_state = std.heap.ArenaAllocator.init(c.gpa);
     defer scratch_state.deinit();
-    const ev: demon.Event = while (true) {
+    var ev: demon.Event = while (true) {
         // the queued events first, skipping the first-chance exceptions not asked for
         if (c.dmn_head < c.dmn_events.items.len) {
             const e = c.dmn_events.items[c.dmn_head];
@@ -59,6 +59,10 @@ pub fn next(c: *Ctrl, arena: Allocator, msg: *const Msg, ctrls: *demon.RunCtrls)
             c.bumpGens();
         }
         if (!new_events) break .{ .kind = .@"error", .error_kind = .not_attached };
+    };
+    // its entity goes with the event
+    if (ev.kind == .unload_module) if (c.store.fromHandle(ev.module)) |m| {
+        ev.string = try arena.dupe(u8, m.string);
     };
     try translate(c, arena, msg, ev);
     return ev;
@@ -146,8 +150,8 @@ fn fits(c: *Ctrl, d: FromDump, mi: *const demon.ModuleInfo, path: []const u8) Al
 }
 
 /// What is known of a module of a crash dump besides: the dump's folder,
-/// and whether its image's file is there.
-pub const FromDump = struct { folder: []const u8, has_image: bool };
+/// whether its image's file is there, and whether its PDB is fetched now.
+pub const FromDump = struct { folder: []const u8, has_image: bool, fetch: bool };
 
 /// A loaded module: its info stored, its first debug-info path picked and
 /// opened, and the events saying so.
@@ -180,6 +184,8 @@ pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, 
     const exe_no_ext = paths.chopLastDot(exe);
     try candidates.append(arena, try arena.print("{s}.pdb", .{exe_no_ext}));
     try candidates.append(arena, try arena.print("{s}.pdb", .{exe}));
+    // converted with the image, which names it, before an RDI left of that
+    if (try embedded.namesDwarf(c.gpa, c.io, exe)) try candidates.append(arena, exe);
     try candidates.append(arena, try arena.print("{s}.rdi", .{exe_no_ext}));
     try candidates.append(arena, try arena.print("{s}.rdi", .{exe}));
     // the symbol path's folders, then the symbol cache (#387)
@@ -198,7 +204,7 @@ pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, 
         }
     }
     // none found: the cache's, which the debug-info cache fetches as it loads
-    if (initial.len == 0) if (places) |p| if (p.download) {
+    if (initial.len == 0 and (if (from_dump) |d| d.fetch else true)) if (places) |p| if (p.download) {
         initial = try paths.normalized(arena, p.cache);
     };
 
