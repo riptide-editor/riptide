@@ -20,6 +20,7 @@ const selection = @import("selection.zig");
 const stepping = @import("stepping.zig");
 pub const CrashRequest = @import("crash_attach.zig").Request;
 const Lines = @import("text_lines.zig").Lines;
+const StubSecrets = @import("StubSecrets.zig");
 const MemorySearch = @import("memory/Search.zig");
 const DisasmStore = @import("disasm/Store.zig");
 const Tables = @import("watch/Tables.zig");
@@ -182,6 +183,8 @@ prefer_disasm: bool = false,
 user_error: ?[]const u8 = null,
 /// The Disassembly tabs' disassemblies and text.
 disasm: DisasmStore,
+/// The secrets of the stubs programs are debugged through (#766).
+stubs: StubSecrets,
 /// The last of what the debuggees wrote since the first of them started,
 /// for the agents' tools (#462).
 output: std.ArrayList(u8) = .empty,
@@ -192,7 +195,7 @@ entities: []const snapshot.Entity = &.{},
 dap: dap_group.Link,
 
 pub fn init(gpa: Allocator) Debugger {
-    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .dap = .init(gpa) };
+    return .{ .gpa = gpa, .msg_arena = .init(gpa), .stop_arena = .init(gpa), .stack = .init(gpa), .tables = .init(gpa), .calls = .init(gpa), .disasm = .init(gpa), .lines = .init(gpa), .stubs = .init(gpa), .dap = .init(gpa) };
 }
 
 pub fn deinit(self: *Debugger) void {
@@ -214,6 +217,7 @@ pub fn deinit(self: *Debugger) void {
     self.deferred.deinit(self.gpa);
     self.disasm.deinit();
     self.lines.deinit();
+    self.stubs.deinit();
     self.output.deinit(self.gpa);
 }
 
@@ -405,7 +409,8 @@ pub fn newId(self: *Debugger) dbg_engine.MsgId {
 /// The launch message of a target: its program and arguments, split at
 /// spaces outside quotes as the reference splits them, in its working
 /// folder, else `folder`; with the console the target asks for. One with a
-/// gdb server is connected to there.
+/// gdb server is connected to there, one with an address started there
+/// through its stub, with that machine's paths.
 fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Allocator.Error!Msg {
     var argv: std.ArrayList([]const u8) = .empty;
     const exe = std.mem.trim(u8, t.executable, " \t");
@@ -423,6 +428,29 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
         .gdb = try a.dupe(u8, server),
         .load_offset = t.load_offset,
     };
+    const address = std.mem.trim(u8, t.address, " \t");
+    if (address.len != 0) {
+        const image = argv.items[0];
+        const there = std.mem.trim(u8, t.remote_executable, " \t");
+        if (there.len != 0) argv.items[0] = try a.dupe(u8, there);
+        return .{
+            .kind = .launch,
+            .msg_id = self.newId(),
+            .cmd_line = argv.items,
+            .path = if (wd.len != 0) try a.dupe(u8, wd) else std.Io.Dir.path.dirname(argv.items[0]) orelse "",
+            .stdin_path = if (t.console == .new) "" else try a.dupe(u8, std.mem.trim(u8, t.stdin_path, " \t")),
+            .entry_points = entries,
+            .debug_subprocesses = t.debug_subprocesses,
+            .env_inherit = true,
+            .env = try environment(a, t.environment),
+            .no_window = t.console != .new,
+            .new_console = t.console == .new,
+            .capture_output = t.console == .output,
+            .stub = try a.dupe(u8, address),
+            .stub_secret = self.stubs.of(address),
+            .local_image = try a.dupe(u8, image),
+        };
+    }
     const run_in = if (wd.len != 0) try project.debugging.absolute(a, folder, wd) else try a.dupe(u8, folder);
     const stdin = std.mem.trim(u8, t.stdin_path, " \t");
     return .{

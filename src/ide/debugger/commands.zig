@@ -33,6 +33,7 @@ const target_commands = @import("target_commands.zig");
 const watch_views = @import("watch/views.zig");
 const watch_toggle = @import("watch/toggle.zig");
 const Frame = @import("../Frame.zig");
+const StubSecrets = @import("StubSecrets.zig");
 
 const Allocator = std.mem.Allocator;
 const Spec = ui.commands.Spec;
@@ -378,6 +379,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     const evs = if (adapter) try dap_link.poll(fr, arena) else try d.poll(arena);
     for (evs) |ev| {
         if (try said(d, arena, ev)) |text| fr.setStatus(text);
+        if (ev.cause == .wrong_secret) try StubSecrets.refused(fr);
         // what the program writes, to the debugger or on its console (#329)
         if (ev.kind == .debug_string or ev.kind == .output) {
             try fr.output.write(ev.string);
@@ -393,10 +395,11 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         if (adapter and ev.kind == .stopped and ev.cause == .user_breakpoint) countHit(fr, ev.u64_code, null);
     }
     if (d.dap.members.items.len == 0) d.dap.detached.clearRetainingCapacity();
+    const waits = !adapter and try StubSecrets.waits(fr, arena);
     if (adapter) {
         try step_into_function.poll(fr);
         try dap_link.tick(fr, arena);
-    } else d.tick(try inputs(fr, arena)) catch |err| switch (err) {
+    } else if (!waits) d.tick(try inputs(fr, arena)) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NoTarget => fr.setStatus("No target to run: add one (Add Target), or enable one in Targets"),
     };
@@ -407,7 +410,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     if (!adapter) try path_map_commands.poll(fr, arena);
     // the view its output goes to, as a build's (#650)
     for (d.msgs.items) |m| if (m.kind == .launch and m.capture_output) try beside_terminal.showOutput(fr);
-    if (!d.launch_after_build) d.launch_only = null;
+    if (!d.launch_after_build and !waits) d.launch_only = null;
     if (d.user_error) |text| {
         fr.setStatus(text);
         d.user_error = null;
@@ -493,7 +496,7 @@ fn said(d: *const Debugger, arena: Allocator, ev: engine.Event) Allocator.Error!
             (if (d.launch_error.items.len != 0) d.launch_error.items else null)
         else
             try arena.print("{s}{s}", .{ try stopWhy(arena, ev), whatRunDoes(d, ev) }),
-        .end_proc => if (engine.isDump(ev.entity)) "Closed the crash dump" else if (engine.isRemote(ev.entity) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
+        .end_proc => if (engine.isDump(ev.entity)) "Closed the crash dump" else if ((engine.isRemote(ev.entity) or engine.isStub(ev.entity)) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
         .crash_dump_written => try arena.print("Wrote the crash dump {s}", .{std.Io.Dir.path.basename(ev.string)}),
         .@"error" => if (ev.msg_id != 0) ev.string else try arena.print("The debugger: {s}", .{ev.string}),
         else => null,
