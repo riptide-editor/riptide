@@ -20,10 +20,7 @@ const shells: std.StaticStringMapWithEql(bool, std.static_string_map.eqlAsciiIgn
     .{ "zsh", false },
     .{ "fish", false },
     .{ "ksh", false },
-    .{ "mksh", false },
-    .{ "tcsh", false },
     .{ "nu", false },
-    .{ "xonsh", false },
 });
 
 /// A process of a terminal, by the name of its program without `.exe`;

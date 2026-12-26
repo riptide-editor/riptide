@@ -1,5 +1,5 @@
-//! Tests: the terminals over a restart (`KeptTerminals`), with a keeper and
-//! ptys of the tests' own: an ended shell's text and folder come back in its
+//! Tests: the terminals over a restart (`KeptTerminals`), with a keeper
+//! and terminals of the tests' own: an ended shell's text and folder come back in its
 //! tab, and what a keeper has is shown in its tab, or in a new one.
 
 const std = @import("std");

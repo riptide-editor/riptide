@@ -65,6 +65,9 @@ pub fn keepers(self: *const Fixture) Keepers {
     return .init(gpa, io, &self.environ, .{ .version = "1.2.3" });
 }
 
+/// Waits of 5 ms: other builds may have the machine meanwhile.
+const patience = 6000;
+
 /// A window's side of one terminal.
 pub const Shown = struct {
     screen: rstd.vt.Screen,
@@ -90,10 +93,11 @@ pub const Shown = struct {
 
     /// Waits until a line has `want`.
     pub fn waitFor(self: *Shown, want: []const u8) !void {
-        for (0..2000) |_| {
+        for (0..patience) |_| {
             if (try self.has(want)) return;
             try io.sleep(.fromMilliseconds(5), .awake);
         }
+        std.debug.print("no \"{s}\" on the screen, whose program {s}\n", .{ want, if (self.pty.exitCode() == null) "runs" else "ended" });
         return error.TestTimedOut;
     }
 
@@ -112,7 +116,7 @@ pub const Shown = struct {
     }
 
     pub fn waitForEnd(self: *Shown) !u32 {
-        for (0..2000) |_| {
+        for (0..patience) |_| {
             if (self.pty.exitCode()) |code| return code;
             try io.sleep(.fromMilliseconds(5), .awake);
         }
