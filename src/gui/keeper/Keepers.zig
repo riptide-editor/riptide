@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const sysinfo = @import("builtin");
 const Client = @import("Client.zig");
 const Keeping = @import("../../ide/terminal/Keeping.zig");
 const Pty = @import("../../ide/terminal/Pty.zig");
@@ -44,7 +45,7 @@ clients: std.ArrayList(*Client) = .empty,
 /// Whose keeper gets what is started; its strings in `gpa`.
 project: ?Project = null,
 trouble: []const u8 = "",
-/// Whether it was said that this window's own job ends its programs.
+/// Whether it was said that the job this window is in ends its programs.
 job_said: bool = false,
 
 pub fn init(gpa: Allocator, io: Io, environ: *const std.process.Environ.Map, program: Program) Keepers {
@@ -225,7 +226,7 @@ fn begin(self: *Keepers, arena: Allocator, p: Project) (Allocator.Error || error
     };
     if (!self.job_said and windows.job.endsWithJob()) {
         self.job_said = true;
-        self.trouble = "Terminals end with this window: it runs in a job that ends what it starts";
+        self.trouble = "This window runs in a job that ends what it starts: its terminals may end with it";
     }
     var waited: u32 = 0;
     while (waited < start_ms) : (waited += 10) {
@@ -242,5 +243,5 @@ fn begin(self: *Keepers, arena: Allocator, p: Project) (Allocator.Error || error
 }
 
 test {
-    if (@import("builtin").target.os.tag == .windows) _ = @import("_test/keepers.zig");
+    if (sysinfo.target.os.tag == .windows) _ = @import("_test/keepers.zig");
 }
