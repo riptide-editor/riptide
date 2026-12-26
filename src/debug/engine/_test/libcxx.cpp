@@ -1,5 +1,6 @@
 // The containers of the C++ library that Zig builds with, LLVM's libc++, for
 // the tests of type views (#875).
+#include <any>
 #include <array>
 #include <deque>
 #include <forward_list>
@@ -55,6 +56,12 @@ int main() {
   std::variant<int, std::string, point> either = std::string("held");
   std::variant<int, std::string, point> number = 11;
   std::variant<int, std::string, point> place = point{1, 2};
+  std::any held = 21;
+  std::any words = std::string("in itself");
+  std::any far = std::array<int, 9>{4, 5, 6};
+  std::any spot = point{3, 4};
+  std::any hollow;
+  kept = (int)held.has_value() + (int)words.has_value() + (int)far.has_value() + (int)spot.has_value() + (int)hollow.has_value();
   kept = line[0] + (int)gone.size() + once.front() + flags[0] + many[69] + (int)either.index() + (int)number.index() + (int)place.index();
   kept = numbers[0] + (int)none.size() + (int)small.size() + (int)wide.size() + (int)view.size() + owner->y + shared->y + some.value_or(0) +
          three[0] + part[0] + all[0] + (int)watcher.use_count() + (int)twice.size() + (int)chain.size() + (int)ages.size() + (int)marks.size() + (int)table.size() + (int)bag.size() +

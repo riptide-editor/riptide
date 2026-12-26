@@ -259,7 +259,7 @@ pub fn begin(self: *Evaluator, in: Input) core.Error!void {
         .frames = entry_frames,
         .infer = in.infer,
         .calls = in.calls,
-    }, .{ .type_views = views, .hook_fallback = if (in.stl_type_views) eval.cpp_types.hookFromType else eval.zig_types.hookFromType });
+    }, .{ .type_views = views, .hook_fallback = if (in.stl_type_views) eval.cpp_types.hookFromType else eval.zig_types.hookFromType, .held_by_any = in.stl_type_views });
     // zwanzig-disable-next-line optional-unwrap -- `scope.begin` always makes the macro map
     const macro_map = s.ir.macro_map.?;
     if (in.dap != null) try dap_sets.insert(&self.ctx, a, macro_map) else try collections.insert(&self.ctx, a, macro_map);
