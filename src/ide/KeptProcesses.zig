@@ -20,6 +20,7 @@ const Frame = @import("Frame.zig");
 const Keeping = @import("terminal/Keeping.zig");
 
 const Allocator = std.mem.Allocator;
+const Var = Keeping.Var;
 const Connection = agents.acp.Connection;
 const Process = project.Process;
 
@@ -184,6 +185,13 @@ fn showAgent(fr: *Frame, link: Keeping, k: *const Keeping.KeptProcess, a: *const
         if (m.from == x.tab) break m.to;
     } else 0;
     try agents.acp.Agents.watchFiles(fr, io, c.cwd);
+    // its MCP servers have the way to the window before
+    for (c.servers) |s| {
+        const env = try c.gpa.alloc(Var, s.env.len);
+        defer c.gpa.free(env);
+        for (env, s.env) |*to, v| to.* = .{ .name = v.name, .value = v.value };
+        try fr.mcp.goOn(env);
+    }
     return true;
 }
 
