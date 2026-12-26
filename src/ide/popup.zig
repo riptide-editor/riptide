@@ -10,7 +10,8 @@
 //! file back (#458), the shield's before a project is trusted or no longer
 //! is (#588), the Sessions view's before one with texts not saved is
 //! deleted (#896), that of an agent's edit which would replace lines not
-//! saved (#934), and the window's before it closes with live processes
+//! saved (#934), that for the secret of a stub a program is debugged
+//! through (#766), and the window's before it closes with live processes
 //! (#611).
 //!
 //! After the popup of `rd_window_frame` and its accept and cancel commands
@@ -30,6 +31,7 @@ const git_actions = @import("git_actions.zig");
 const linked_undo = @import("linked_undo.zig");
 const remove_question = @import("../designer/remove_question.zig");
 const Session = @import("../designer/Session.zig");
+const StubSecrets = @import("debugger/StubSecrets.zig");
 const sessions_view = @import("sessions_view.zig");
 const trust = @import("trust.zig");
 const ui = @import("../ui/__root__.zig");
@@ -43,7 +45,8 @@ const widgets = ui.widgets;
 pub const Answer = enum { yes, no, more };
 
 /// The words on the buttons: Return's, the one no key gives, and Escape's.
-pub const Labels = struct { yes: []const u8 = "Yes", more: ?[]const u8 = null, no: []const u8 = "No" };
+/// `field` is a text asked for, which has the keyboard.
+pub const Labels = struct { yes: []const u8 = "Yes", more: ?[]const u8 = null, no: []const u8 = "No", field: ?*widgets.Edit = null };
 
 const detail = "On a page, a control is drawn over the tab control and moves with it.";
 
@@ -55,7 +58,7 @@ pub fn asking(fr: *const Frame) ?*Design {
 
 /// Whether a question is asked.
 pub fn open(fr: *const Frame) bool {
-    return fr.exit_question.asked != null or asking(fr) != null or fr.git_writes.asking != null or fr.link_asked != null or fr.disk_asked != null or fr.trust.asked != null or fr.sessions.asked != null or fr.agent_changes.asking != null or fr.unsaved_question.asked != null or fr.mcp.asked() != null or fr.claude_ide.core.asked() != null or fr.acp.asked() != null;
+    return fr.exit_question.asked != null or fr.debugger.stubs.asked != null or asking(fr) != null or fr.git_writes.asking != null or fr.link_asked != null or fr.disk_asked != null or fr.trust.asked != null or fr.sessions.asked != null or fr.agent_changes.asking != null or fr.unsaved_question.asked != null or fr.mcp.asked() != null or fr.claude_ide.core.asked() != null or fr.acp.asked() != null;
 }
 
 /// Asks the window's question before it closes (`exit_question.zig`), if
@@ -70,6 +73,7 @@ pub fn open(fr: *const Frame) bool {
 /// form, to git, to the files or to the call.
 pub fn build(fr: *Frame, s: *State, window: Bounds) core.Error!void {
     if (fr.exit_question.asked != null) return exit_question.build(fr, s, window);
+    if (fr.debugger.stubs.asked != null) return StubSecrets.build(fr, s, window);
     const d = asking(fr) orelse {
         if (fr.git_writes.asking == null) {
             if (fr.link_asked != null) return linked_undo.build(fr, s, window);
@@ -136,6 +140,27 @@ fn wrap(fr: *const Frame, s: *State, desc: []const u8, max: f32) core.Error![]co
     return out.items;
 }
 
+/// The row of a question's text field, in the code font.
+fn field(fr: *const Frame, s: *State, edit: *widgets.Edit) core.Error!void {
+    _ = try s.push(.pref_height, s.em(2.5, 1));
+    defer _ = s.pop(.pref_height);
+    _ = try s.rowBegin();
+    defer _ = s.rowEnd();
+    _ = try s.spacer(s.em(3, 1));
+    _ = try s.push(.focus_hot, .on);
+    _ = try s.push(.focus_active, .on);
+    _ = try s.push(.font, fr.fonts.code);
+    _ = try s.push(.text_alignment, .left);
+    defer {
+        _ = s.pop(.text_alignment);
+        _ = s.pop(.font);
+        _ = s.pop(.focus_active);
+        _ = s.pop(.focus_hot);
+    }
+    _ = try widgets.lineEditFocused(s, edit, "###popup_field");
+    _ = try s.spacer(s.em(3, 1));
+}
+
 /// Builds the question `title`, with `desc` under it, over `window`: Yes or
 /// Return, No or Escape, the keys only once `fr.popup_keys` lets them; null
 /// while it is not answered.
@@ -183,10 +208,12 @@ pub fn askWith(fr: *Frame, s: *State, title: []const u8, desc: []const u8, label
     // the panel, centered
     const width = @min(fs * 48, window.size().x);
     const lines = try wrap(fr, s, desc, width - fs * 4);
-    const extra = if (lines.len > 1) fs * 1.5 * @as(f32, @floatFromInt(lines.len - 1)) else 0;
+    const extra = (if (lines.len > 1) fs * 1.5 * @as(f32, @floatFromInt(lines.len - 1)) else 0) + (if (labels.field != null) fs * 3.5 else 0);
     const size: core.PointF32 = .{ .x = width, .y = @min(fs * 15 + extra, window.size().y) };
     const c = window.center();
     var answer: ?Answer = null;
+    // before the field sees it
+    if (labels.field != null and s.slotPress(.accept)) answer = .yes;
     {
         _ = try s.push(.parent, bg);
         defer _ = s.pop(.parent);
@@ -210,6 +237,7 @@ pub fn askWith(fr: *Frame, s: *State, title: []const u8, desc: []const u8, label
             _ = try widgets.label(s, line);
         }
         if (lines.len > 1) _ = try s.spacer(s.em(1.5, 1));
+        if (labels.field) |edit| try field(fr, s, edit);
         _ = try s.spacer(s.em(1.5, 1));
         _ = try s.setNext(.pref_height, s.em(3.5, 1));
         _ = try s.rowBegin();

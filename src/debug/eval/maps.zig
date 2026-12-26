@@ -152,6 +152,9 @@ pub const AutoHookMap = struct {
     /// The hook expression of a type that no name or pattern matched, or
     /// null; not the reference's (`zig_types.zig`).
     fallback: ?*const fn (c: *Ctx, a: Allocator, type_key: TypeKey) core.Error!?[]const u8 = null,
+    /// Whether a `std::any` shows what its value holds, where its type has
+    /// no hook (`any_types.zig`).
+    held_by_any: bool = false,
 
     /// `e_auto_hook_map_insert_new_`: a pattern that names a type is
     /// keyed by that type's name; others are matched part by part, `?`

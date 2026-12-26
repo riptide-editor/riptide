@@ -44,6 +44,13 @@ const libcxx = [_]Value{
     .{ "number", "11" },
     .{ "place", "{1, 2}" },
     .{ "place.y", "2" },
+    .{ "held", "21" },
+    .{ "words", "\"in itself\"" },
+    .{ "far", "[4, 5, 6, 0, 0, 0, 0, 0, 0]" },
+    .{ "far[1]", "5" },
+    .{ "spot", "{3, 4}" },
+    .{ "spot.y", "4" },
+    .{ "hollow", "\"empty\"" },
 };
 
 const gnu_cxx = [_]Value{
@@ -73,6 +80,10 @@ const gnu_cxx = [_]Value{
     .{ "flags", "[false, true, true, false]" },
     .{ "place", "{1, 2}" },
     .{ "lost", "\"valueless\"" },
+    .{ "held", "21" },
+    .{ "far", "{4, 9}" },
+    .{ "far.y", "9" },
+    .{ "hollow", "\"empty\"" },
 };
 
 /// `value` without where its texts are.

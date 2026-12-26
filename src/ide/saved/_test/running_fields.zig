@@ -68,15 +68,17 @@ test "ide saved running: every field of the debugger is written or begun again" 
                  "lines",
     }, &.{
         // read from the engine again
-        "disasm",   "entities",      "rich_hover",
+        "disasm",   "entities",     "rich_hover",
         // over before a reload
-        "cmds",     "msgs",          "msg_arena",
-        "deferred", "step_retries",  "user_error",
+        "cmds",     "msgs",         "msg_arena",
+        "deferred", "step_retries", "user_error",
         // made again by a press of Return
         "calls",
+        // asked for again, since a secret is written nowhere
+           "stubs",
         // waited for, or found again by asking
-           "memory_search", "dap",
-        "gpa",      "stop_arena",
+               "memory_search",
+        "dap",      "gpa",          "stop_arena",
     });
     try expectFields(running.Handles, &.{ "processes", "terminals", "endpoints", "engine", "exe", "symbols_dir", "session_lock" }, &.{});
     try expectFields(@import("../../session/Session.zig"), &.{ "store", "failed" }, &.{

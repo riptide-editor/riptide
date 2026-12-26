@@ -69,6 +69,8 @@ const target = [_]Member{
     .{ .name = "launch_arguments", .kind = .string },
     .{ .name = "environment", .kind = .string },
     .{ .name = "debug_subprocesses", .kind = .bool },
+    .{ .name = "address", .kind = .string },
+    .{ .name = "remote_executable", .kind = .string },
     .{ .name = "gdb", .kind = .string },
     .{ .name = "load_offset", .kind = .string },
     .{ .name = "enabled", .kind = .bool, .no_expand = true },
