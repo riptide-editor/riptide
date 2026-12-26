@@ -44,6 +44,7 @@ const font_settings_mod = @import("font_settings.zig");
 const fnt = @import("rstd").rgl.font.cache;
 const symbol_settings = @import("symbol_settings.zig");
 const dump_setting = @import("dump_setting.zig");
+const KeptTerminals = @import("KeptTerminals.zig");
 const infer_setting = @import("infer_setting.zig");
 pub const renderer_setting = @import("renderer_setting.zig");
 const unusual_setting = @import("unusual_setting.zig");
@@ -256,6 +257,8 @@ full_memory_crash_dumps: bool = false,
 window_place: ?window_place_setting.Place = null,
 /// What is kept on the disk to open again as it was left (#772).
 session: Session,
+/// The terminals that outlive the window (#772).
+kept_terminals: KeptTerminals,
 /// The sessions of all projects, for the Sessions view (#896).
 sessions: SessionListing,
 /// Built from `theme_settings` in one of `theme_arenas`; the other holds
@@ -297,6 +300,7 @@ pub fn init(self: *Frame, gpa: Allocator, fonts: Fonts, user: ?[]const u8) Alloc
     const infer_parameters = if (user) |text| try infer_setting.read(gpa, text) else true;
     const full_memory_crash_dumps = if (user) |text| try dump_setting.read(gpa, text) else false;
     const session: Session = try .init(gpa, user);
+    const kept_terminals: KeptTerminals = try .init(gpa, user);
     var theme_arenas: [2]std.heap.ArenaAllocator = .{ .init(gpa), .init(gpa) };
     errdefer for (&theme_arenas) |*a| a.deinit();
     const theme = try theme_settings.build(theme_arenas[0].allocator(), null);
@@ -313,6 +317,7 @@ pub fn init(self: *Frame, gpa: Allocator, fonts: Fonts, user: ?[]const u8) Alloc
         .infer_parameters = infer_parameters,
         .full_memory_crash_dumps = full_memory_crash_dumps,
         .session = session,
+        .kept_terminals = kept_terminals,
         .theme = theme,
         .theme_arenas = theme_arenas,
         .fonts = fonts,
@@ -416,6 +421,7 @@ pub fn deinit(self: *Frame) void {
     self.git_writes.deinit();
     self.git_blames.deinit();
     self.terminals.deinit();
+    self.kept_terminals.deinit();
     self.acp.deinit();
     // after the agents' tabs
     self.mcp.deinit();
@@ -877,7 +883,7 @@ pub fn endStatus(self: *Frame, how: []const u8) void {
 /// the fonts, the symbol settings, the recent projects, the package index,
 /// the terminal's settings, the agents', the trusted projects, the file
 /// path maps, the type views, the renderer, which unusual characters are
-/// marked, whether the session is kept and where the window was.
+/// marked, whether the session and what runs are kept and where the window was.
 pub fn userText(self: *const Frame, gpa: Allocator) Allocator.Error![]u8 {
     const layout = try panels.config.write(gpa, self.tree);
     defer gpa.free(layout);
@@ -913,9 +919,11 @@ pub fn userText(self: *const Frame, gpa: Allocator) Allocator.Error![]u8 {
     defer gpa.free(full_dumps);
     const session = try self.session.write(gpa);
     defer gpa.free(session);
+    const keep_running = try self.kept_terminals.write(gpa);
+    defer gpa.free(keep_running);
     const place = try window_place_setting.write(gpa, self.window_place);
     defer gpa.free(place);
-    return std.mem.concat(gpa, u8, &.{ layout, bindings, theme, fonts, symbols, recent, package_index, terminal_settings, acp_settings, trusted, maps, debugging, renderer, unusual, infer, full_dumps, session, place });
+    return std.mem.concat(gpa, u8, &.{ layout, bindings, theme, fonts, symbols, recent, package_index, terminal_settings, acp_settings, trusted, maps, debugging, renderer, unusual, infer, full_dumps, session, keep_running, place });
 }
 
 /// Writes the user's file for a change that is not to wait for the window

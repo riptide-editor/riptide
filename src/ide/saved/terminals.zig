@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const vt = @import("rstd").vt;
+const KeptTerminals = @import("../KeptTerminals.zig");
 const running = @import("running.zig");
 const Profiles = @import("../terminal/Profiles.zig");
 const Pty = @import("../terminal/Pty.zig");
@@ -23,6 +24,7 @@ pub const Session = struct {
     env: []const Pty.Var = &.{},
     agent: ?Profiles.Agent = null,
     rerun: bool = true,
+    expr: ?[]const u8 = null,
     seen: Terminals.Session.Mark = .{ .total = 0, .count = 0 },
     seen_version: u64 = 0,
     /// The output not drawn yet.
@@ -35,8 +37,10 @@ pub const Saved = struct {
     agent_tab: u64 = 0,
     behind: bool = false,
     wrote: @FieldType(Terminals, "wrote") = null,
+    /// Of the tabs not shown since the window was opened.
+    old: []const Terminals.Old = &.{},
 
-    pub fn take(giver: *running.Giver, t: *const Terminals) Allocator.Error!Saved {
+    pub fn take(giver: *running.Giver, t: *const Terminals, ended: *const KeptTerminals) Allocator.Error!Saved {
         const list = try giver.arena.alloc(Session, t.list.items.len);
         for (list, t.list.items) |*to, s| to.* = .{
             .tab = s.tab,
@@ -51,14 +55,15 @@ pub const Saved = struct {
             .env = s.env,
             .agent = s.agent,
             .rerun = s.rerun,
+            .expr = s.expr,
             .seen = s.seen,
             .seen_version = s.seen_version,
             .output = s.output.items[s.drawn..],
         };
-        return .{ .list = list, .keys_tab = t.keys_tab, .agent_tab = t.agent_tab, .behind = t.behind, .wrote = t.wrote };
+        return .{ .list = list, .keys_tab = t.keys_tab, .agent_tab = t.agent_tab, .behind = t.behind, .wrote = t.wrote, .old = ended.old.items };
     }
 
-    pub fn put(self: *const Saved, taker: *running.Taker, t: *Terminals) running.Error!void {
+    pub fn put(self: *const Saved, taker: *running.Taker, t: *Terminals, ended: *KeptTerminals) running.Error!void {
         const gpa = t.gpa;
         for (self.list) |*x| {
             const handed = try taker.terminal(x.number);
@@ -73,6 +78,7 @@ pub const Saved = struct {
             s.env = try Terminals.dupeEnv(gpa, x.env);
             s.agent = x.agent;
             s.rerun = x.rerun;
+            if (x.expr) |e| s.expr = try gpa.dupe(u8, e);
             s.seen = x.seen;
             s.seen_version = x.seen_version;
             try s.output.appendSlice(gpa, x.output);
@@ -81,5 +87,6 @@ pub const Saved = struct {
         t.agent_tab = self.agent_tab;
         t.behind = self.behind;
         t.wrote = self.wrote;
+        try ended.put(self.old);
     }
 };

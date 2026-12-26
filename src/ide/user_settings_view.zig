@@ -31,6 +31,7 @@ const ui = @import("../ui/__root__.zig");
 const launch = @import("agents/launch.zig");
 const trust = @import("trust.zig");
 const Frame = @import("Frame.zig");
+const KeptTerminals = @import("KeptTerminals.zig");
 const Session = @import("session/Session.zig");
 const unusual_setting = @import("unusual_setting.zig");
 
@@ -66,6 +67,7 @@ const Row = union(enum) {
     font: FontField,
     unusual_characters,
     restore_session,
+    keep_running,
     package_index,
     auto_download,
     symbol_path,
@@ -115,7 +117,7 @@ fn buildOf(ctx: Context, target: Target) core.Error!void {
                 try rows.appendSlice(arena, &.{ .{ .font = .main_font }, .{ .font = .code_font } });
             } else try rows.append(arena, .{ .font = .font });
             try rows.append(arena, .{ .font = .fallback_fonts });
-            try rows.appendSlice(arena, &.{ .{ .heading = "Editor" }, .unusual_characters, .restore_session, .{ .heading = "Packages" }, .package_index, .{ .heading = "Debug info" }, .auto_download, .symbol_path, .infer_parameters, .{ .heading = "Crash dumps" }, .full_memory_crash_dumps, .{ .heading = "Terminal" }, .terminal_default, .terminal_scrollback, .terminal_host });
+            try rows.appendSlice(arena, &.{ .{ .heading = "Editor" }, .unusual_characters, .restore_session, .{ .heading = "Packages" }, .package_index, .{ .heading = "Debug info" }, .auto_download, .symbol_path, .infer_parameters, .{ .heading = "Crash dumps" }, .full_memory_crash_dumps, .{ .heading = "Terminal" }, .terminal_default, .terminal_scrollback, .terminal_host, .keep_running });
             for (0..fr.terminals.profiles.own.items.len) |i| try rows.append(arena, .{ .terminal_profile = i });
             try rows.append(arena, .terminal_add);
             try rows.appendSlice(arena, &.{ .{ .heading = "Agents in trusted projects, without asking" }, .{ .agents = .control }, .{ .agents = .commands }, .{ .agents = .every } });
@@ -247,6 +249,12 @@ fn row(fr: *Frame, s: *core.State, st: *TabState, target: Target, tab: u64, r: R
             try nameCell(s, "Reopen As It Was Left");
             const sig = try widgets.toggleSwitch(s, fr.session.on, "###restore_session");
             if (sig.pressed()) try Session.turn(fr, !fr.session.on);
+            return .{ .pressed = sig.pressed() };
+        },
+        .keep_running => {
+            try nameCell(s, "Go On When the Window Closes");
+            const sig = try widgets.toggleSwitch(s, fr.kept_terminals.on, "###keep_running");
+            if (sig.pressed()) try KeptTerminals.turn(fr, !fr.kept_terminals.on);
             return .{ .pressed = sig.pressed() };
         },
         .package_index => {

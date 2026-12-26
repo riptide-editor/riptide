@@ -11,6 +11,7 @@ pub const fallback_fonts = @import("fallback_fonts.zig");
 pub const font_settings = @import("font_settings.zig");
 pub const language_servers = @import("language_servers.zig");
 pub const Frame = @import("Frame.zig");
+pub const KeptTerminals = @import("KeptTerminals.zig");
 pub const popup = @import("popup.zig");
 pub const saved = @import("saved/__root__.zig");
 pub const Session = @import("session/Session.zig");

@@ -3,6 +3,7 @@
 //! output and writes its keys through this, and tests give one of their own.
 const std = @import("std");
 const rstd = @import("rstd");
+const Keeping = @import("Keeping.zig");
 const Process = @import("../../project/Process.zig");
 
 const Allocator = std.mem.Allocator;
@@ -33,8 +34,9 @@ pub const Lock = struct {
 };
 
 /// What a shell is started on: a console of `size`, kept by `host`, whose
-/// `screen` is written into where the host does that itself.
-pub const On = struct { size: Size, host: Host = .system, screen: *rstd.vt.Screen };
+/// `screen` is written into where the host does that itself; `keep` where it
+/// is to outlive the window.
+pub const On = struct { size: Size, host: Host = .system, screen: *rstd.vt.Screen, keep: ?Keeping.Keep = null };
 
 /// Starts `command_line` in the folder `cwd` (the working folder if empty),
 /// with `env` added to the window's environment or replacing its variables,
@@ -45,11 +47,7 @@ pub const Starter = struct {
     start: *const fn (ctx: ?*anyopaque, gpa: Allocator, command_line: []const u8, cwd: []const u8, env: []const Var, on: On, wake: ?Process.Wake) Started,
 
     pub fn open(self: Starter, gpa: Allocator, command_line: []const u8, cwd: []const u8, env: []const Var, on: On, wake: ?Process.Wake) StartError!Pty {
-        return switch (self.start(self.ctx, gpa, command_line, cwd, env, on, wake)) {
-            .pty => |p| p,
-            .out_of_memory => error.OutOfMemory,
-            .cannot_start => error.CannotStart,
-        };
+        return self.start(self.ctx, gpa, command_line, cwd, env, on, wake).get();
     }
 };
 
@@ -65,6 +63,14 @@ pub const Started = union(enum) {
             error.OutOfMemory => .out_of_memory,
             error.CannotStart => .cannot_start,
         } };
+    }
+
+    pub fn get(self: Started) StartError!Pty {
+        return switch (self) {
+            .pty => |p| p,
+            .out_of_memory => error.OutOfMemory,
+            .cannot_start => error.CannotStart,
+        };
     }
 };
 
@@ -82,6 +88,10 @@ pub const VTable = struct {
     kill: *const fn (ctx: *anyopaque) void,
     /// Ends the shell and what it started, and frees the pty.
     close: *const fn (ctx: *anyopaque) void,
+    /// Tells what the view draws with, for the program's questions, where
+    /// they are answered from another screen than the view's; false when out
+    /// of memory.
+    setColors: ?*const fn (ctx: *anyopaque, colors: *const rstd.vt.Screen.Colors) bool = null,
 };
 
 ctx: *anyopaque,
@@ -89,7 +99,7 @@ vtable: *const VTable,
 /// Set where the host writes into the screen itself: then `take` gives
 /// nothing, the screen's answers are the host's, `resize` gives the screen its
 /// size too, and the screen is used only while this is held. Nothing here is
-/// called while it is, but `write` and `exitCode`.
+/// called while it is, but `write`, `setColors` and `exitCode`.
 lock: ?Lock = null,
 
 pub fn take(self: Pty, gpa: Allocator, out: *std.ArrayList(u8)) Allocator.Error!void {
@@ -114,4 +124,9 @@ pub fn kill(self: Pty) void {
 
 pub fn close(self: Pty) void {
     self.vtable.close(self.ctx);
+}
+
+pub fn setColors(self: Pty, colors: *const rstd.vt.Screen.Colors) Allocator.Error!void {
+    const f = self.vtable.setColors orelse return;
+    if (!f(self.ctx, colors)) return error.OutOfMemory;
 }

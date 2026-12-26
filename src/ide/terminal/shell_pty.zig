@@ -120,7 +120,12 @@ const Shell = struct {
 
 /// What shells start with: the `io` their threads lock with, and the
 /// environment variables are added to (none: no variables are added).
-pub const Base = struct { io: Io, environ: ?*const std.process.Environ.Map = null };
+pub const Base = struct {
+    io: Io,
+    environ: ?*const std.process.Environ.Map = null,
+    /// Whether `environ` is another one than this process's own.
+    other: bool = false,
+};
 
 /// The starter of shells on `base`, which outlives them.
 pub fn starter(base: *const Base) Pty.Starter {
@@ -133,7 +138,7 @@ fn start(ctx: ?*anyopaque, gpa: Allocator, command_line: []const u8, cwd: []cons
 
 fn open(ctx: ?*anyopaque, gpa: Allocator, command_line: []const u8, cwd: []const u8, env: []const Pty.Var, on: Pty.On, wake: ?Wake) Pty.StartError!Pty {
     const base: *const Base = @ptrCast(@alignCast(ctx orelse return error.CannotStart));
-    const environment: ?rstd.pty.Env = if (env.len == 0) null else .{ .base = base.environ orelse return error.CannotStart, .changes = env };
+    const environment: ?rstd.pty.Env = if (env.len == 0 and !base.other) null else .{ .base = base.environ orelse return error.CannotStart, .changes = env };
     const self = try gpa.create(Shell);
     errdefer gpa.destroy(self);
     self.* = .{ .gpa = gpa, .io = base.io, .pty = undefined, .wake = wake };
@@ -159,6 +164,11 @@ fn open(ctx: ?*anyopaque, gpa: Allocator, command_line: []const u8, cwd: []const
         return error.CannotStart;
     };
     return .{ .ctx = self, .vtable = &vtable, .lock = if (shared) .{ .io = self.io, .mutex = &self.screen_lock } else null };
+}
+
+/// The pseudo terminal of `p`, one of `starter`'s.
+pub fn terminalOf(p: Pty) *const SystemPty {
+    return &shellOf(p.ctx).pty;
 }
 
 const vtable: Pty.VTable = .{ .take = take, .write = write, .resize = resize, .exitCode = exitCode, .kill = kill, .close = close };
