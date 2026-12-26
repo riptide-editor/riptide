@@ -82,6 +82,9 @@ var window: Window = undefined;
 /// `environ`, to which a tab adds its own. `_NT_SYMBOL_PATH`'s value gives the
 /// symbol path where the user file has none.
 pub fn run(gpa: Allocator, io: std.Io, out: *std.Io.Writer, user_path: ?[]const u8, project: ?[]const u8, open: ?[]const u8, rdis_dir: ?[]const u8, local_dir: ?[]const u8, profiles: []const Profile, environ: *const std.process.Environ.Map, nt_symbol_path: ?[]const u8) !u8 {
+    // a parent that ignores Ctrl+C hands that on, and the terminals' programs
+    // would inherit it: Ctrl+C would stop none of them
+    _ = win32.SetConsoleCtrlHandler(null, 0);
     var live_arena: std.heap.ArenaAllocator = .init(gpa);
     defer live_arena.deinit();
     var live: if (current.hot_reload) Live else void = if (current.hot_reload) Live.init(gpa, live_arena.allocator(), io) catch |err| {
