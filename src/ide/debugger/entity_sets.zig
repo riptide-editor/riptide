@@ -132,8 +132,8 @@ pub fn entityType(c: *eval.Ctx, s: Schema) Error!core.TypeKey {
 }
 
 /// `E_TYPE_IREXT_FUNCTION_DEF(schema)`, for an entity: the entity.
-fn entityIrext(c: *eval.Ctx, a: Allocator, expr: *core.Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
-    _ = .{ a, expr };
+fn entityIrext(c: *eval.Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *core.Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
+    _ = .{ a, parent, expr };
     const space = try snapshot.spaceOfTree(c, irtree.root);
     const e = snapshot.entityOf(entities(c), snapshot.handleOfSpace(space)) orelse return .{};
     return .{ .user_data = @constCast(e) };

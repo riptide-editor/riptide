@@ -33,8 +33,8 @@ const SliceExt = struct {
 
 /// `E_TYPE_IREXT_FUNCTION_DEF(slice)`: the first integer member is the
 /// count, the first pointer the base, a second pointer the end.
-pub fn irext(c: *Ctx, a: Allocator, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
-    _ = expr;
+pub fn irext(c: *Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *Expr, irtree: *const IrTreeAndType) Error!core.IrExt {
+    _ = .{ parent, expr };
     const ext = try a.create(SliceExt);
     ext.* = .{};
     const struct_key = try ops.unwrap(c, irtree.type_key, ops.Unwrap.all);

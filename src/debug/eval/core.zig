@@ -393,7 +393,8 @@ pub const TypeExpandInfo = struct {
 pub const Error = Allocator.Error;
 
 /// `E_TYPE_IREXT_FUNCTION_SIG`.
-pub const IrExtFn = *const fn (c: *Ctx, a: Allocator, expr: *Expr, irtree: *const IrTreeAndType) Error!IrExt;
+/// `parent` is what `$` is there, for a lens's arguments (#908).
+pub const IrExtFn = *const fn (c: *Ctx, a: Allocator, parent: ?*const IrTreeAndType, expr: *Expr, irtree: *const IrTreeAndType) Error!IrExt;
 /// `E_TYPE_ACCESS_FUNCTION_SIG`.
 pub const AccessFn = *const fn (c: *Ctx, a: Allocator, overridden: ?*const IrTreeAndType, expr: *Expr, lhs_irtree: *const IrTreeAndType) Error!IrTreeAndType;
 /// `E_TYPE_EXPAND_INFO_FUNCTION_SIG`.

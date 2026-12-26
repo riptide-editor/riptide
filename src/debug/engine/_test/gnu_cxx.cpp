@@ -58,10 +58,22 @@ template <class C, class T = char_traits<C>> struct basic_string_view {
   const C *_M_str;
 };
 
+template <size_t I, class H, bool Empty> struct _Head_base {
+  H _M_head_impl;
+};
+template <size_t I, class H> struct _Head_base<I, H, true> {
+  [[no_unique_address]] H _M_head_impl;
+};
+template <class T> struct remove_extent {
+  using type = T;
+};
+template <class T> struct remove_extent<T[]> {
+  using type = T;
+};
+template <class T, class D, bool Empty> struct _Tuple_impl : _Head_base<1, D, Empty>, _Head_base<0, typename remove_extent<T>::type *, false> {};
+template <class T, class D> struct tuple : _Tuple_impl<T, D, __is_empty(D)> {};
 template <class T, class D> struct __uniq_ptr_impl {
-  struct tuple : D {
-    T *_M_head_impl;
-  } _M_t;
+  tuple<T, D> _M_t;
 };
 template <class T, class D> struct __uniq_ptr_data : __uniq_ptr_impl<T, D> {};
 template <class T, class D = default_delete<T>> struct unique_ptr {
@@ -140,6 +152,67 @@ template <class T, class A = allocator<T>> struct list : protected _List_base<T,
 };
 } // namespace __cxx11
 
+struct _Fwd_list_node_base {
+  _Fwd_list_node_base *_M_next;
+};
+template <class T> struct _Fwd_list_node : _Fwd_list_node_base {
+  __gnu_cxx::__aligned_membuf<T> _M_storage;
+};
+template <class T, class A> struct _Fwd_list_base {
+  struct _Fwd_list_impl : A {
+    _Fwd_list_node_base _M_head;
+  } _M_impl;
+};
+template <class T, class A = allocator<T>> struct forward_list : _Fwd_list_base<T, A> {};
+
+template <class T> struct _Deque_iterator {
+  T *_M_cur, *_M_first, *_M_last;
+  T **_M_node;
+};
+template <class T, class A> struct _Deque_base {
+  struct _Deque_impl_data {
+    T **_M_map;
+    size_t _M_map_size;
+    _Deque_iterator<T> _M_start, _M_finish;
+  };
+  struct _Deque_impl : A, _Deque_impl_data {
+  } _M_impl;
+};
+template <class T, class A = allocator<T>> struct deque : _Deque_base<T, A> {};
+
+struct _Bit_iterator_base {
+  unsigned long *_M_p;
+  unsigned int _M_offset;
+};
+struct _Bit_iterator : _Bit_iterator_base {};
+template <class A> struct _Bvector_base {
+  struct _Bvector_impl_data {
+    _Bit_iterator _M_start, _M_finish;
+    unsigned long *_M_end_of_storage;
+  };
+  struct _Bvector_impl : A, _Bvector_impl_data {
+  } _M_impl;
+};
+template <class A> struct vector<bool, A> : _Bvector_base<A> {};
+
+namespace __detail {
+namespace __variant {
+template <class T> struct _Uninitialized {
+  T _M_storage;
+};
+template <class... T> union _Variadic_union {};
+template <class F, class... R> union _Variadic_union<F, R...> {
+  _Uninitialized<F> _M_first;
+  _Variadic_union<R...> _M_rest;
+};
+template <class... T> struct _Variant_storage {
+  _Variadic_union<T...> _M_u;
+  unsigned char _M_index;
+};
+} // namespace __variant
+} // namespace __detail
+template <class... T> struct variant : __detail::__variant::_Variant_storage<T...> {};
+
 struct _Rb_tree_node_base {
   int _M_color;
   _Rb_tree_node_base *_M_parent, *_M_left, *_M_right;
@@ -177,6 +250,11 @@ struct point {
   int x, y;
 };
 
+struct returns {
+  int *to;
+  int count;
+};
+
 template <class T, class N> static void put(N &node, const T &value) {
   __builtin_memcpy(&node._M_storage, &value, sizeof(T));
 }
@@ -190,7 +268,38 @@ int main() {
   std::string small = "short text";
   std::basic_string_view<char> view = {4, "text and more"};
   point first = {4, 9};
-  std::unique_ptr<point> owner = {{{{{}, &first}}}};
+  std::unique_ptr<point> owner = {};
+  static_cast<std::_Head_base<0, point *, false> &>(owner._M_t._M_t)._M_head_impl = &first;
+  std::unique_ptr<point, returns> lent = {};
+  static_cast<std::_Head_base<1, returns, false> &>(lent._M_t._M_t)._M_head_impl = {some_numbers, 2};
+  static_cast<std::_Head_base<0, point *, false> &>(lent._M_t._M_t)._M_head_impl = &first;
+  std::unique_ptr<point, void (*)(point *)> freed = {};
+  static_cast<std::_Head_base<0, point *, false> &>(freed._M_t._M_t)._M_head_impl = &first;
+  std::unique_ptr<int[]> loose = {};
+  static_cast<std::_Head_base<0, int *, false> &>(loose._M_t._M_t)._M_head_impl = some_numbers;
+  static int blocks[2][128];
+  int *map[2] = {blocks[0], blocks[1]};
+  blocks[0][126] = 6, blocks[0][127] = 7, blocks[1][0] = 8;
+  std::deque<int> line = {};
+  line._M_impl._M_start = {&blocks[0][126], blocks[0], blocks[0] + 128, &map[0]};
+  line._M_impl._M_finish = {&blocks[1][1], blocks[1], blocks[1] + 128, &map[1]};
+  std::_Fwd_list_node<int> ahead[2] = {};
+  put<int>(ahead[0], 4);
+  put<int>(ahead[1], 5);
+  ahead[0]._M_next = &ahead[1];
+  std::forward_list<int> once = {};
+  once._M_impl._M_head._M_next = &ahead[0];
+  unsigned long words[2] = {0x80000000, 1};
+  std::vector<bool> flags = {};
+  flags._M_impl._M_start._M_p = &words[0];
+  flags._M_impl._M_start._M_offset = 30;
+  flags._M_impl._M_finish._M_p = &words[1];
+  flags._M_impl._M_finish._M_offset = 2;
+  std::variant<int, point> place = {};
+  place._M_u._M_rest._M_first._M_storage = {1, 2};
+  place._M_index = 1;
+  std::variant<int, point> lost = {};
+  lost._M_index = 255;
   std::shared_ptr<point> shared = {{&first, {nullptr}}};
   std::optional<int> some = {};
   some._M_payload._M_payload._M_value = 12;
@@ -228,7 +337,8 @@ int main() {
   put<short>(hashed[1], 43);
   hashed[0]._M_nxt = &hashed[1];
   std::unordered_set<short> bag = {{nullptr, 0, {&hashed[0]}, 2}};
-  kept = (int)view._M_len + owner._M_t._M_t._M_head_impl->y + shared._M_ptr->x + some._M_payload._M_engaged + nothing._M_payload._M_engaged +
+  const void *volatile used[] = {&owner, &lent, &freed, &loose};
+  kept = (int)view._M_len + (used[0] == used[1]) + (used[1] == used[2]) + *line._M_impl._M_start._M_cur + (once._M_impl._M_head._M_next != nullptr) + (int)flags._M_impl._M_start._M_offset + place._M_index + lost._M_index + shared._M_ptr->x + some._M_payload._M_engaged + nothing._M_payload._M_engaged +
          three._M_elems[0] + part._M_ptr[0] + all._M_ptr[0] + (int)small._M_string_length + (int)empty._M_t._M_impl._M_node_count +
          (int)bag._M_h._M_element_count + (int)marks._M_t._M_impl._M_node_count; // mark: stop
   return 0;

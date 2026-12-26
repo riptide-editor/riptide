@@ -3,7 +3,7 @@
 //! first, so that another version's layout shows as it is. A node keeps its
 //! value as bytes, so the value's type comes from the container's name.
 //! Not the reference's, whose views are MSVC's.
-// cspell:ignore cxx11 libstdc
+// cspell:ignore cxx11 deque libstdc
 
 const std = @import("std");
 const core = @import("core.zig");
@@ -28,6 +28,9 @@ const Container = enum {
     array,
     span,
     list,
+    forward_list,
+    deque,
+    variant,
     map,
     multimap,
     set,
@@ -49,8 +52,12 @@ pub fn hookFromType(c: *Ctx, a: Allocator, key: core.TypeKey) core.Error!?[]cons
     if (std.mem.startsWith(u8, rest, "__cxx11::")) rest = rest["__cxx11::".len..];
     const name = template_name.split(rest) orelse return null;
     switch (std.meta.stringToEnum(Container, name.base) orelse return null) {
-        // one of `bool` keeps bits, which no array shows
-        .vector => return if (std.mem.eql(u8, name.arg(0) orelse "", "bool")) null else try with(c, key, &.{ "_M_impl", "_M_start" }, "array($._M_impl._M_start, $._M_impl._M_finish - $._M_impl._M_start)"),
+        .vector => {
+            if (!std.mem.eql(u8, name.arg(0) orelse "", "bool")) return try with(c, key, &.{ "_M_impl", "_M_start" }, "array($._M_impl._M_start, $._M_impl._M_finish - $._M_impl._M_start)");
+            const start = "$._M_impl._M_start.";
+            const finish = "$._M_impl._M_finish.";
+            return try with(c, key, &.{ "_M_impl", "_M_start", "_M_p" }, "bits(" ++ start ++ "_M_p, " ++ start ++ "_M_offset, (" ++ finish ++ "_M_p - " ++ start ++ "_M_p) * sizeof(*" ++ start ++ "_M_p) * 8 + " ++ finish ++ "_M_offset - " ++ start ++ "_M_offset)");
+        },
         .basic_string => {
             if (!try has(c, key, &.{"_M_string_length"})) return null;
             return try with(c, key, &.{ "_M_dataplus", "_M_p" }, "array($._M_dataplus._M_p, $._M_string_length)");
@@ -60,11 +67,11 @@ pub fn hookFromType(c: *Ctx, a: Allocator, key: core.TypeKey) core.Error!?[]cons
             return try with(c, key, &.{"_M_str"}, "array($._M_str, $._M_len)");
         },
         .unique_ptr => {
-            // the pointer alone, where its deleter has nothing to keep
-            const size = keys.byteSizeFromKey(c, try keys.consPtr(c, c.base.primary_module.arch, keys.basic(.void), 1, 0));
-            if (!try has(c, key, &.{"_M_t"}) or t.byte_size != size) return null;
-            const element = try typeText(c, a, name.arg(0) orelse return null) orelse return null;
-            return try a.print("cast({s} *)(*(cast(uint{d} *)(&$)))", .{ element, size * 8 });
+            const at = try heldPointer(c, key) orelse return null;
+            const size = keys.byteSizeFromKey(c, at.type_key);
+            const held = name.arg(0) orelse return null;
+            const element = try typeText(c, a, std.mem.cutSuffix(u8, held, "[]") orelse held) orelse return null;
+            return try a.print("cast({s} *)(*(cast(uint{d} *)(cast(uint8 *)(&$) + {d})))", .{ element, size * 8, at.off });
         },
         .shared_ptr, .weak_ptr => {
             if (!try has(c, key, &.{"_M_refcount"})) return null;
@@ -90,6 +97,44 @@ pub fn hookFromType(c: *Ctx, a: Allocator, key: core.TypeKey) core.Error!?[]cons
                 "links(cast(`{s}` *)$._M_impl._M_node._M_next, _M_next, cast({s})_M_storage, $._M_impl._M_node._M_size)",
                 .{ node, element },
             ));
+        },
+        // it has no count: a null pointer is its end
+        .forward_list => {
+            const value = name.arg(0) orelse return null;
+            const node = try a.print("std::_Fwd_list_node<{s}>", .{try closed(a, value)});
+            const element = try typeText(c, a, value) orelse return null;
+            if (!isType(c, node)) return null;
+            return try with(c, key, &.{ "_M_impl", "_M_head", "_M_next" }, try a.print(
+                "links(cast(`{s}` *)$._M_impl._M_head._M_next, _M_next, cast({s})_M_storage)",
+                .{ node, element },
+            ));
+        },
+        .deque => {
+            const at = try memberAt(c, key, &.{ "_M_impl", "_M_start", "_M_cur" }) orelse return null;
+            const size = keys.byteSizeFromKey(c, try ops.unwrap(c, at.type_key, ops.Unwrap.all));
+            if (size == 0) return null;
+            const start = "$._M_impl._M_start.";
+            const finish = "$._M_impl._M_finish.";
+            const first = "(" ++ start ++ "_M_cur - " ++ start ++ "_M_first)";
+            const last = "(" ++ finish ++ "_M_cur - " ++ finish ++ "_M_first)";
+            // `__deque_buf_size`
+            const length = if (size < 512) 512 / size else 1;
+            return try a.print("blocks(" ++ start ++ "_M_node, {d}, " ++ first ++ ", (" ++ finish ++ "_M_node - " ++ start ++ "_M_node) * {d} + " ++ last ++ " - " ++ first ++ ")", .{ length, length });
+        },
+        .variant => {
+            if (!try has(c, key, &.{"_M_index"}) or !try has(c, key, &.{ "_M_u", "_M_first" })) return null;
+            var out: std.ArrayList(u8) = .empty;
+            var held: std.ArrayList(u8) = .empty;
+            try held.appendSlice(a, "$._M_u");
+            var i: usize = 0;
+            while (name.arg(i)) |arg| : (i += 1) {
+                const element = try typeText(c, a, arg) orelse return null;
+                try out.print(a, "$._M_index == {d} ? *(cast({s} *)(&{s}._M_first)) : (", .{ i, element, held.items });
+                try held.appendSlice(a, "._M_rest");
+            }
+            try out.appendSlice(a, "\"valueless\"");
+            try out.appendNTimes(a, ')', i);
+            return out.items;
         },
         .map, .multimap, .set, .multiset => {
             const value = try innerArg(c, key, "_M_t", "std::_Rb_tree", 1) orelse return null;
@@ -117,15 +162,39 @@ pub fn hookFromType(c: *Ctx, a: Allocator, key: core.TypeKey) core.Error!?[]cons
     }
 }
 
-/// Whether `key` has the member `path[0]`, its type the member `path[1]`, ...
-fn has(c: *Ctx, key: core.TypeKey, path: []const []const u8) core.Error!bool {
-    var at = key;
+/// The member `path[0]` of `key`, its type's member `path[1]`, ...: the last,
+/// with its offset in `key`; null where one is not there.
+fn memberAt(c: *Ctx, key: core.TypeKey, path: []const []const u8) core.Error!?core.Member {
+    var out: core.Member = .{ .type_key = key };
+    var off: u64 = 0;
     for (path) |name| {
-        const m = try cache.memberFromName(c, at, name);
-        if (m.kind != .data_field) return false;
-        at = try ops.unwrap(c, m.type_key, ops.Unwrap.all_decorative);
+        out = try cache.memberFromName(c, try ops.unwrap(c, out.type_key, ops.Unwrap.all_decorative), name);
+        if (out.kind != .data_field) return null;
+        off += out.off;
     }
-    return true;
+    out.off = off;
+    return out;
+}
+
+fn has(c: *Ctx, key: core.TypeKey, path: []const []const u8) core.Error!bool {
+    return try memberAt(c, key, path) != null;
+}
+
+/// The pointer a `unique_ptr` keeps: its deleter may be a member of the same
+/// name, in another base of the tuple both are in.
+fn heldPointer(c: *Ctx, key: core.TypeKey) core.Error!?core.Member {
+    const tuple = try memberAt(c, key, &.{ "_M_t", "_M_t" }) orelse return null;
+    for (try cache.dataMembers(c, try ops.unwrap(c, tuple.type_key, ops.Unwrap.all_decorative))) |m| {
+        if (!std.mem.eql(u8, m.name, "_M_head_impl")) continue;
+        const ptr = try ops.unwrap(c, m.type_key, ops.Unwrap.all_decorative);
+        if (keys.kindFromKey(ptr) != .ptr) continue;
+        // a deleter may be a function
+        if (keys.kindFromKey(try ops.unwrap(c, ptr, ops.Unwrap.all)) == .function) continue;
+        var out = m;
+        out.off += tuple.off;
+        return out;
+    }
+    return null;
 }
 
 /// `expr` where `key` has the members of `path`.
