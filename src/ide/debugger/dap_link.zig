@@ -48,7 +48,8 @@ pub fn openDump(fr: *Frame, arena: Allocator, path: []const u8) Allocator.Error!
 
 /// The command line of RIPTIDE's own adapter, given the folders that
 /// RIPTIDE's engine finds PDBs in, in `arena`; empty where this program's
-/// path is not known. It fetches nothing.
+/// path is not known. It fetches PDBs for a kernel dump alone, from the same
+/// servers.
 fn ownCommand(fr: *const Frame, arena: Allocator) Allocator.Error![]const []const u8 {
     const own = fr.debugger.dap.own;
     if (own.exe.len == 0) return &.{};
@@ -57,7 +58,13 @@ fn ownCommand(fr: *const Frame, arena: Allocator) Allocator.Error![]const []cons
     for (fr.symbols.value.path) |p| {
         if (p.len != 0 and !debug.info.symbols.isServer(p)) try argv.appendSlice(arena, &.{ "--symbols", p });
     }
-    if (own.symbols_dir.len != 0) try argv.appendSlice(arena, &.{ "--symbols", own.symbols_dir });
+    if (own.symbols_dir.len == 0) return argv.items;
+    const folders = argv.items.len;
+    try argv.appendSlice(arena, &.{ "--fetch", own.symbols_dir });
+    if (fr.symbols.value.download) for (fr.symbols.value.path) |p| {
+        if (debug.info.symbols.isServer(p)) try argv.append(arena, p);
+    };
+    if (argv.items.len == folders + 2) argv.items[folders] = "--symbols";
     return argv.items;
 }
 

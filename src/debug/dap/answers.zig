@@ -5,7 +5,7 @@
 //! end are said as the engine's events.
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const rstd = @import("rstd");
 const engine = @import("../engine/__root__.zig");
 const image_arch = @import("../info/image_arch.zig");
 const Process = @import("../../project/Process.zig");
@@ -13,6 +13,7 @@ const Session = @import("Session.zig");
 const Values = @import("Values.zig");
 const scopes = @import("scopes.zig");
 
+const dap = rstd.dap;
 const Allocator = std.mem.Allocator;
 const Client = dap.Client;
 
@@ -189,6 +190,9 @@ fn sayBegun(s: *Session) Allocator.Error!void {
     try s.say(.{ .kind = .new_proc, .entity = s.processHandle() });
 }
 
+/// The reason that RIPTIDE's adapter gives for a kernel dump's stop.
+const bug_check = rstd.windows.dbgeng.Adapter.bug_check;
+
 /// The engine's stop event of the session's stop.
 pub fn stoppedEvent(s: *const Session) engine.Event {
     const st = s.stop orelse return .{ .kind = .stopped };
@@ -199,7 +203,7 @@ pub fn stoppedEvent(s: *const Session) engine.Event {
         .pause => .interrupted_by_halt,
         .exception => .interrupted_by_exception,
         .step => .finished,
-        .goto, .other => .null,
+        .goto, .other => if (std.mem.eql(u8, st.reason_text, bug_check)) .interrupted_by_bug_check else .null,
     };
     if (ev.cause == .user_breakpoint) {
         for (st.hit_breakpoints) |id| if (s.bps.numberOf(id)) |n| {
@@ -208,7 +212,7 @@ pub fn stoppedEvent(s: *const Session) engine.Event {
         };
     }
     // the adapter's words for what the engine would say by its code
-    if (ev.cause == .interrupted_by_exception) ev.string = st.text orelse st.description orelse st.reason_text;
+    if (ev.cause == .interrupted_by_exception or ev.cause == .interrupted_by_bug_check) ev.string = st.text orelse st.description orelse st.reason_text;
     return ev;
 }
 

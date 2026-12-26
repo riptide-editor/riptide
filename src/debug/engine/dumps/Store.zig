@@ -218,7 +218,7 @@ pub fn add(s: *Store, file: Mapped, folder: []const u8, symbols: ?*Symbols) Dump
     }
     const a = o.arena.allocator();
     const modules = try a.alloc(ModuleFile, dump.modules.len);
-    for (modules, dump.modules) |*d, *m| d.* = .{ .path = try places.localPath(a, m.path) };
+    for (modules, dump.modules) |*d, *m| d.* = .{ .path = try rstd.windows.kernel_path.toProgram(a, m.path) };
     o.modules = modules;
     for (modules, dump.modules) |*d, *m| {
         for (try places.images(a, &dump, m, d.path, folder, symbols)) |p| if (try Image.open(s.gpa, s.io, p, m)) |image| {

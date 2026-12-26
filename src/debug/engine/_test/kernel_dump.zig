@@ -24,7 +24,7 @@ const kernel: Writer.Module = .{ .base = 0xffff_f800_0100_0000, .size = 0x9000, 
 const other_rip = 0xffff_f800_0100_4321;
 
 /// What the program was as it stopped.
-const Live = struct {
+pub const Live = struct {
     stop: Event,
     regs: RegBlock,
     stack: []const u64,
@@ -35,7 +35,7 @@ const Live = struct {
     bytes: []const u8,
 };
 
-fn stopLive(h: *Harness) !Live {
+pub fn stopLive(h: *Harness) !Live {
     try h.launch(harness.c_program);
     const stop = try h.run(&.{.{ .file_path = try h.absolute(src), .line = try harness.markedLine(src, "inner_body") }});
     var out: Live = .{ .stop = stop, .regs = try h.ctrl.regBlock(stop.entity), .stack = try dumps.stackOf(h, stop.entity), .module = .{}, .path = "", .top = 0, .bytes = "" };
@@ -62,6 +62,34 @@ fn moduleOf(h: *Harness, live: *const Live, path: []const u8) !Writer.Module {
     return .{ .base = live.module.min, .size = @intCast(live.module.len()), .path = path, .time_date_stamp = info.timestamp };
 }
 
+/// A machine whose second processor made the bug check, in the program, a
+/// driver of `path`; `elsewhere`: its PDB is not where the image says.
+pub fn machineOf(h: *Harness, live: *const Live, path: []const u8, elsewhere: bool) !Writer {
+    var w: Writer = try .init(h.arena(), 4);
+    w.header.bug_check_code = 0xd1;
+    w.header.bug_check_parameters = parameters;
+    var at = live.module.min;
+    while (at < live.module.max) : (at += page_size) {
+        var page: [page_size]u8 = undefined;
+        if (h.ctrl.read(live.stop.parent, at, &page) != page.len) continue;
+        if (elsewhere) if (std.mem.find(u8, &page, "RSDS")) |r| if (page[r + 25] == ':') {
+            page[r + 24] = '?';
+        };
+        try w.put(at, &page);
+    }
+    try w.put(live.top, live.bytes);
+    try w.put(parameters[0], "a kernel's own");
+    const contexts = try h.arena().alloc([rstd.arch.x64.wincontext.size]u8, 2);
+    contexts[0] = Writer.contextAt(other_rip, 0xffff_8000_0001_5e00);
+    contexts[1] = Writer.contextOf(&live.regs);
+    try w.machine(&.{ kernel, try moduleOf(h, live, path) }, &.{
+        .{ .context = &contexts[0], .stack = .{ .min = 0xffff_8000_0001_0000, .max = 0xffff_8000_0001_6000 } },
+        .{ .context = &contexts[1], .stack = .{ .min = live.top, .max = live.top + live.bytes.len } },
+    });
+    @memcpy(w.header.context_record[0..contexts[1].len], &contexts[1]);
+    return w;
+}
+
 fn save(h: *Harness, name: []const u8, data: []const u8) ![]const u8 {
     try h.tmp.dir.writeFile(testing.io, .{ .sub_path = name, .data = data });
     return h.absolute(try h.arena().print(".zig-cache/tmp/{s}/{s}", .{ h.tmp.sub_path, name }));
@@ -71,7 +99,7 @@ fn expectStop(stop: Event, want: *const Live) !void {
     try testing.expect(engine.isDump(stop.entity) and engine.isDump(stop.parent));
     try testing.expectEqual(engine.EventCause.interrupted_by_bug_check, stop.cause);
     try testing.expectEqual(0xd1, stop.exception_code);
-    try testing.expectEqualStrings("Stopped by bug check 0xd1 (DRIVER_IRQL_NOT_LESS_OR_EQUAL) with 0xffffa00000000008, 0x2, 0x0, 0xfffff80123456789", stop.string);
+    try testing.expectEqualStrings("Bug check 0xd1 (DRIVER_IRQL_NOT_LESS_OR_EQUAL) with 0xffffa00000000008, 0x2, 0x0, 0xfffff80123456789", stop.string);
     try testing.expectEqual(want.regs.rip, stop.rip_vaddr);
 }
 
@@ -93,23 +121,7 @@ test "engine: a kernel dump has the processors, the memory, the call stack and t
     const text = "{r} {v} {deb_counter}";
     const want = try dumps.values(&h, live.stop, text);
 
-    var w: Writer = try .init(h.arena(), 4);
-    w.header.bug_check_code = 0xd1;
-    w.header.bug_check_parameters = parameters;
-    var at = live.module.min;
-    while (at < live.module.max) : (at += page_size) {
-        var page: [page_size]u8 = undefined;
-        if (h.ctrl.read(live.stop.parent, at, &page) == page.len) try w.put(at, &page);
-    }
-    try w.put(live.top, live.bytes);
-    try w.put(parameters[0], "a kernel's own");
-    const contexts = [_][rstd.arch.x64.wincontext.size]u8{ Writer.contextAt(other_rip, 0xffff_8000_0001_5e00), Writer.contextOf(&live.regs) };
-    try w.machine(&.{ kernel, try moduleOf(&h, &live, try h.arena().print("\\??\\{s}", .{live.path})) }, &.{
-        .{ .context = &contexts[0], .stack = .{ .min = 0xffff_8000_0001_0000, .max = 0xffff_8000_0001_6000 } },
-        .{ .context = &contexts[1], .stack = .{ .min = live.top, .max = live.top + live.bytes.len } },
-    });
-    // the second made the bug check
-    @memcpy(w.header.context_record[0..contexts[1].len], &contexts[1]);
+    var w = try machineOf(&h, &live, try h.arena().print("\\??\\{s}", .{live.path}), false);
     const files = [_][]const u8{ try save(&h, "bitmap.dmp", try w.finish(.bitmap)), try save(&h, "full.dmp", try w.finish(.runs)) };
     try dumps.killAll(&h);
 
