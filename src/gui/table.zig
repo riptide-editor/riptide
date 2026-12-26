@@ -10,6 +10,7 @@ const std = @import("std");
 const rstd = @import("rstd");
 const Profile = @import("../ide/terminal/Profiles.zig").Profile;
 const Endpoint = @import("../ide/agents/Endpoint.zig");
+const CrashRequest = @import("../ide/debugger/crash_attach.zig").Request;
 const Engine = @import("../ide/debugger/Engine.zig");
 const Process = @import("../project/Process.zig");
 const Pty = @import("../ide/terminal/Pty.zig");
@@ -113,6 +114,8 @@ pub const Start = struct {
     project: ?[]const u8,
     /// The file shown in a tab.
     open: ?[]const u8,
+    /// The process attached to, from `riptide attach`.
+    attach: ?CrashRequest = null,
     /// The terminal's profiles found installed.
     profiles: []const Profile,
     /// RIPTIDE's local folder, where the packages are; none without it.
