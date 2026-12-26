@@ -3,7 +3,7 @@
 //! first, so that another version's layout shows as it is. A node keeps its
 //! value as bytes, so the value's type comes from the container's name.
 //! Not the reference's, whose views are MSVC's.
-// cspell:ignore cxx11 libstdc
+// cspell:ignore cxx11 deque libstdc
 
 const std = @import("std");
 const core = @import("core.zig");
