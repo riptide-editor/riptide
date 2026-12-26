@@ -220,6 +220,14 @@ pub fn attach(c: *Conn, arena: Allocator, pid: u32, refused: *Refused) Allocator
     return true;
 }
 
+pub fn listed(c: *Conn, arena: Allocator, refused: *Refused) Allocator.Error!?[]const demon.ProcessInfo {
+    return c.stub().processes(arena) catch |err| {
+        if (err == error.OutOfMemory) return error.OutOfMemory;
+        refused.why = gone;
+        return null;
+    };
+}
+
 pub fn kill(c: *Conn, process: Handle, exit_code: u32) bool {
     return c.stub().kill(types.fromStub(process), exit_code) catch false;
 }

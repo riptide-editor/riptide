@@ -453,7 +453,7 @@ fn launchMsg(self: *Debugger, a: Allocator, t: Target, folder: []const u8) Alloc
             .capture_output = t.console == .output,
             .stub = try a.dupe(u8, address),
             .stub_secret = self.stubs.of(address),
-            .local_image = try a.dupe(u8, image),
+            .local_images = try a.dupe([]const u8, &.{try a.dupe(u8, image)}),
         };
     }
     const run_in = if (wd.len != 0) try project.debugging.absolute(a, folder, wd) else try a.dupe(u8, folder);
@@ -551,6 +551,30 @@ pub fn freeze(self: *Debugger, thread: dbg_engine.Handle, frozen: bool) Allocato
     }
     try self.msgs.append(self.gpa, .{ .kind = if (frozen) .freeze_thread else .thaw_thread, .entity = thread, .msg_id = self.newId() });
     if (self.running) try self.push(.soft_halt_refresh);
+}
+
+/// Attaches to the process `pid`, which runs the program `name`, on the
+/// machine of the stub at `address`, whose programs may be `images` here.
+pub fn attachThere(self: *Debugger, pid: u32, name: []const u8, address: []const u8, images: []const []const u8) Allocator.Error!void {
+    try self.attach(pid, name);
+    const m = &self.msgs.items[self.msgs.items.len - 1];
+    m.* = try self.throughStub(m.*, address);
+    m.local_images = images;
+}
+
+/// Asks for the processes of the machine of the stub at `address`; the
+/// message's ID.
+pub fn listThere(self: *Debugger, address: []const u8) Allocator.Error!dbg_engine.MsgId {
+    const id = self.newId();
+    try self.msgs.append(self.gpa, try self.throughStub(.{ .kind = .list_processes, .msg_id = id }, address));
+    return id;
+}
+
+fn throughStub(self: *Debugger, m: dbg_engine.Msg, address: []const u8) Allocator.Error!dbg_engine.Msg {
+    var r = m;
+    r.stub = try self.msg_arena.allocator().dupe(u8, address);
+    r.stub_secret = self.stubs.of(address);
+    return r;
 }
 
 /// `D_CmdKind_Attach`: attaches to the process `pid`, which runs the

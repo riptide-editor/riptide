@@ -233,6 +233,8 @@ pub const MsgKind = enum(u8) {
     /// gdb server at `gdb`.
     connect,
     attach,
+    /// RIPTIDE's (#952): the processes of the stub at `stub` are said.
+    list_processes,
     open_crash_dump,
     kill,
     kill_all,
@@ -300,10 +302,11 @@ pub const Msg = struct {
     gdb: []const u8 = "",
     load_offset: u64 = 0,
     /// Where the stub is that a launch or an attach goes to, `HOST:PORT`,
-    /// its secret, and the program's image on this machine (#766).
+    /// its secret, and the images on this machine of the programs there
+    /// (#766).
     stub: []const u8 = "",
     stub_secret: ?demon.link.handshake.Secret = null,
-    local_image: []const u8 = "",
+    local_images: []const []const u8 = &.{},
     /// The sender's, who waits for it.
     call: ?*call_.Call = null,
     /// A crash dump has all the process's memory.
@@ -321,7 +324,7 @@ pub const Msg = struct {
         r.stdin_path = try arena.dupe(u8, m.stdin_path);
         r.gdb = try arena.dupe(u8, m.gdb);
         r.stub = try arena.dupe(u8, m.stub);
-        r.local_image = try arena.dupe(u8, m.local_image);
+        r.local_images = try cloneStrings(arena, m.local_images);
         r.cmd_line = try cloneStrings(arena, m.cmd_line);
         r.env = try cloneStrings(arena, m.env);
         r.entry_points = try cloneStrings(arena, m.entry_points);
@@ -372,6 +375,9 @@ pub const EventKind = enum(u8) {
     /// RIPTIDE's (#698): the breakpoint `u64_code` has an address in a module
     /// loaded, or is at one.
     breakpoint_bound,
+    /// RIPTIDE's (#952): a stub's processes are `string`, a line for each, its
+    /// ID, a tab and its name.
+    processes_listed,
     /// RIPTIDE's (#704): the crash dump `string` was written.
     crash_dump_written,
     thread_name,

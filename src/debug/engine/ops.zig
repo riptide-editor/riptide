@@ -80,7 +80,7 @@ fn launchThere(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
         const text = if (refused.there) refused.why else try arena.print("There was an error starting {s} through the stub: {s}", .{ program, refused.why });
         return c.pushEvents(&.{.{ .kind = .@"error", .cause = refused.cause(), .msg_id = m.msg_id, .string = text }});
     };
-    try c.machines.stub.addImage(m.local_image);
+    for (m.local_images) |p| try c.machines.stub.addImage(p);
     try started(c, m, id);
 }
 
@@ -151,7 +151,7 @@ pub fn attach(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
     var refused: Stub.Refused = .{ .why = beside(c, if (there) .stub else .local) orelse "" };
     if (refused.why.len == 0) {
         if (there) {
-            if (try c.machines.stub.attach(arena, stubAddress(m), c.stubSink(), m.os_id, &refused)) try c.machines.stub.addImage(m.local_image);
+            if (try c.machines.stub.attach(arena, stubAddress(m), c.stubSink(), m.os_id, &refused)) for (m.local_images) |p| try c.machines.stub.addImage(p);
         } else if (c.machines.attach(m.os_id)) {} else |err| refused.why = Launcher.whyNotAttached(err);
     }
     const good = refused.why.len == 0;
@@ -174,9 +174,25 @@ pub fn attach(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
                 else => {},
             }
         }
+        // it has come, or never will
+        c.launch_or_attach_counter -|= 1;
     }
     try c.pushEvents(&.{.{ .kind = .stopped, .cause = .finished, .msg_id = m.msg_id, .os_id = if (good) m.os_id else 0 }});
     if (!good) try c.pushEvents(&.{.{ .kind = .@"error", .cause = refused.cause(), .msg_id = m.msg_id, .string = try arena.print("There was an error attaching to {s}: {s}", .{ if (m.path.len != 0) m.path else try arena.print("process {d}", .{m.os_id}), refused.why }) }});
+}
+
+/// Says the processes that run behind the stub at `m.stub`, over a
+/// connection of its own where nothing is debugged through it.
+pub fn listProcesses(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
+    var refused: Stub.Refused = .{ .why = beside(c, .stub) orelse "" };
+    const list = if (refused.why.len != 0) null else try c.machines.stub.processes(arena, stubAddress(m), c.stubSink(), &refused);
+    const got = list orelse {
+        const text = try arena.print("The processes there could not be listed: {s}", .{refused.why});
+        return c.pushEvents(&.{.{ .kind = .@"error", .cause = refused.cause(), .msg_id = m.msg_id, .string = text }});
+    };
+    var text: std.ArrayList(u8) = .empty;
+    for (got) |p| if (std.mem.findAny(u8, p.name, "\t\n") == null) try text.print(arena, "{d}\t{s}\n", .{ p.pid, p.name });
+    try c.pushEvents(&.{.{ .kind = .processes_listed, .msg_id = m.msg_id, .string = text.items }});
 }
 
 /// The connection to the stub is lost while nothing runs: what was behind it

@@ -72,6 +72,14 @@ pub fn attach(s: *Stub, arena: Allocator, address: Address, sink: Sink, pid: u32
     return c.attach(arena, pid, refused);
 }
 
+/// The processes that run there, in `arena`; null, with `refused` saying
+/// why.
+pub fn processes(s: *Stub, arena: Allocator, address: Address, sink: Sink, refused: *Refused) Allocator.Error!?[]const demon.ProcessInfo {
+    const c = try s.connect(arena, address, sink, refused) orelse return null;
+    defer s.closeIfOver();
+    return c.listed(arena, refused);
+}
+
 /// Keeps where the image of a program started or attached to may be on this
 /// machine; empty for not known.
 pub fn addImage(s: *Stub, path: []const u8) Allocator.Error!void {
