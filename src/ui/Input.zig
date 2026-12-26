@@ -17,6 +17,9 @@ pub const nowhere: PointF32 = .{ .x = -100, .y = -100 };
 
 events_arena: std.heap.ArenaAllocator,
 events: core.EventList = .empty,
+/// What `hold` keeps for the next frame, and its arena.
+later_arena: std.heap.ArenaAllocator,
+later: core.EventList = .empty,
 mouse: PointF32 = nowhere,
 buttons: [core.MouseButton.count]bool = @splat(false),
 /// The modifier keys held, as their presses and releases came; the
@@ -25,11 +28,12 @@ modifiers: core.wm.Modifiers = 0,
 focused: bool = false,
 
 pub fn init(gpa: Allocator) Input {
-    return .{ .events_arena = .init(gpa) };
+    return .{ .events_arena = .init(gpa), .later_arena = .init(gpa) };
 }
 
 pub fn deinit(self: *Input) void {
     self.events_arena.deinit();
+    self.later_arena.deinit();
     self.* = undefined;
 }
 
@@ -68,6 +72,38 @@ pub fn setFocused(self: *Input, focused: bool) void {
 /// Whether anything is queued for the next frame.
 pub fn pending(self: *const Input) bool {
     return self.events.nodes.items.len > 0;
+}
+
+/// Keeps for the next frame what was typed after a Return, a Tab or an
+/// Escape: those end an edit or take a name, and a line edit takes all the
+/// text of a frame before it sees them. Called first in a frame.
+pub fn hold(self: *Input) Allocator.Error!void {
+    const nodes = self.events.nodes.items;
+    var ended = false;
+    // the press the text next comes from
+    var press: usize = 0;
+    const cut = for (nodes, 0..) |n, i| switch (n.v.kind) {
+        .press => {
+            press = i;
+            if (n.v.key) |k| switch (k) {
+                .@"return", .tab, .esc => ended = true,
+                else => {},
+            };
+        },
+        .text => if (ended and !std.mem.eql(u8, n.v.string, "\n")) break if (typesText(nodes[press].v)) press else i,
+        else => {},
+    } else return;
+    const a = self.later_arena.allocator();
+    for (nodes[cut..]) |n| _ = try self.later.push(a, n.v);
+    self.events.nodes.shrinkRetainingCapacity(cut);
+    self.events.count = cut;
+}
+
+fn typesText(ev: core.Event) bool {
+    return switch (ev.key orelse return false) {
+        .@"return", .tab, .esc, .ctrl, .shift, .alt => false,
+        else => true,
+    };
 }
 
 /// What a frame is given besides the events: the frame's own parameters.
@@ -126,8 +162,10 @@ pub fn animationInfo(dt: f32) core.AnimationInfo {
     };
 }
 
-/// Drops the events the last build was given.
+/// Drops the events the last build was given; those held come next.
 pub fn endFrame(self: *Input) void {
-    self.events = .empty;
-    _ = self.events_arena.reset(.retain_capacity);
+    self.events = self.later;
+    self.later = .empty;
+    std.mem.swap(std.heap.ArenaAllocator, &self.events_arena, &self.later_arena);
+    _ = self.later_arena.reset(.retain_capacity);
 }
