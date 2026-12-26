@@ -81,19 +81,7 @@ pub const Kind = enum(u8) {
 
 pub const Greeting = struct { protocol: u32 = 0, version: []const u8 = "", pid: u32 = 0 };
 
-/// One thing kept, for people.
-pub const Item = struct {
-    number: u32 = 0,
-    /// `terminal`, `build` or `agent`; others may come.
-    kind: []const u8 = "",
-    title: []const u8 = "",
-    command: []const u8 = "",
-    folder: []const u8 = "",
-    /// Seconds since 1970.
-    since: i64 = 0,
-    /// The exit code of a program that ended.
-    exit: ?u32 = null,
-};
+pub const Item = Keeping.Item;
 pub const Listed = struct { list: []const Item = &.{} };
 
 pub const Size = struct { columns: u16 = 80, rows: u16 = 24 };

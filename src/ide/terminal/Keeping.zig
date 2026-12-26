@@ -62,6 +62,35 @@ pub const Note = struct {
     processes: []const *Process = &.{},
 };
 
+/// One thing kept, for people.
+pub const Item = struct {
+    number: u32 = 0,
+    /// `terminal`, `build` or `agent`; others may come.
+    kind: []const u8 = "",
+    title: []const u8 = "",
+    command: []const u8 = "",
+    folder: []const u8 = "",
+    /// Seconds since 1970.
+    since: i64 = 0,
+    /// The exit code of a program that ended.
+    exit: ?u32 = null,
+};
+
+/// A keeper of any project, and what it has.
+pub const Going = struct {
+    /// The name of its file in the sessions' folder.
+    file: []const u8 = "",
+    /// The project's folder.
+    root: []const u8 = "",
+    pid: u32 = 0,
+    version: []const u8 = "",
+    answers: bool = false,
+    items: []const Item = &.{},
+};
+
+/// Whether a keeper took what it was told.
+pub const Heard = enum(u8) { no, yes, out_of_memory };
+
 /// What `use` found.
 pub const Found = enum(u8) {
     /// Nothing is kept yet; the first terminal starts a keeper.
@@ -99,6 +128,11 @@ pub const VTable = struct {
     /// The window closes: what is in `tabs` may end, and the rest stays, as
     /// do the processes of `notes`, which are no longer the caller's.
     leave: *const fn (ctx: *anyopaque, tabs: []const u64, notes: []const Note) void,
+    /// The keepers that have a file in `folder`, in `arena`.
+    everything: *const fn (ctx: *anyopaque, arena: Allocator, folder: []const u8, out: *[]const Going) bool,
+    /// Ends `number`, or all for 0, in the keeper of the file `file` in
+    /// `folder`.
+    end: *const fn (ctx: *anyopaque, folder: []const u8, file: []const u8, number: u32) Heard,
     /// What went wrong since the last call, for the status bar; empty for
     /// nothing. It stays until the next.
     trouble: *const fn (ctx: *anyopaque) []const u8,
@@ -135,6 +169,19 @@ pub fn staying(self: Keeping, arena: Allocator) Allocator.Error![]const u64 {
 
 pub fn leave(self: Keeping, tabs: []const u64, notes: []const Note) void {
     self.vtable.leave(self.ctx, tabs, notes);
+}
+
+pub fn everything(self: Keeping, arena: Allocator, folder: []const u8) Allocator.Error![]const Going {
+    var out: []const Going = &.{};
+    return if (self.vtable.everything(self.ctx, arena, folder, &out)) out else error.OutOfMemory;
+}
+
+pub fn end(self: Keeping, folder: []const u8, file: []const u8, number: u32) Allocator.Error!bool {
+    return switch (self.vtable.end(self.ctx, folder, file, number)) {
+        .yes => true,
+        .no => false,
+        .out_of_memory => error.OutOfMemory,
+    };
 }
 
 pub fn trouble(self: Keeping) []const u8 {

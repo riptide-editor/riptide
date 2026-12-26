@@ -34,6 +34,7 @@ const linked_undo = @import("linked_undo.zig");
 const remove_question = @import("../designer/remove_question.zig");
 const Session = @import("../designer/Session.zig");
 const StubSecrets = @import("debugger/StubSecrets.zig");
+const going_rows = @import("going_rows.zig");
 const sessions_view = @import("sessions_view.zig");
 const trust = @import("trust.zig");
 const ui = @import("../ui/__root__.zig");
@@ -60,14 +61,14 @@ pub fn asking(fr: *const Frame) ?*Design {
 
 /// Whether a question is asked.
 pub fn open(fr: *const Frame) bool {
-    return fr.exit_question.asked != null or fr.debugger.stubs.asked != null or asking(fr) != null or fr.git_writes.asking != null or fr.link_asked != null or fr.disk_asked != null or fr.trust.asked != null or fr.sessions.asked != null or fr.agent_changes.asking != null or fr.unsaved_question.asked != null or fr.debugger.connect_question.asked != null or fr.mcp.asked() != null or fr.claude_ide.core.asked() != null or fr.acp.asked() != null;
+    return fr.exit_question.asked != null or fr.debugger.stubs.asked != null or asking(fr) != null or fr.git_writes.asking != null or fr.link_asked != null or fr.disk_asked != null or fr.trust.asked != null or fr.sessions.asked != null or fr.going.asked != null or fr.agent_changes.asking != null or fr.unsaved_question.asked != null or fr.debugger.connect_question.asked != null or fr.mcp.asked() != null or fr.claude_ide.core.asked() != null or fr.acp.asked() != null;
 }
 
 /// Asks the window's question before it closes (`exit_question.zig`), if
 /// any, else that of the form `asking` gives, else the Git
 /// view's, else a text tab's (`linked_undo.zig`, then `disk_changes.zig`),
 /// else the shield's (`trust.zig`), else the Sessions view's
-/// (`sessions_view.zig`), else the Agent Changes view's
+/// (`sessions_view.zig`, `going_rows.zig`), else the Agent Changes view's
 /// (`agents/changes_view.zig`), else that of an agent's edit over lines
 /// not saved (`agents/UnsavedQuestion.zig`), else a launch's
 /// (`debugger/connect_question.zig`), else an
@@ -83,6 +84,7 @@ pub fn build(fr: *Frame, s: *State, window: Bounds) core.Error!void {
             if (fr.disk_asked != null) return disk_changes.build(fr, s, window);
             if (fr.trust.asked != null) return trust.build(fr, s, window);
             if (fr.sessions.asked != null) return sessions_view.buildQuestion(fr, s, window);
+            if (fr.going.asked != null) return going_rows.buildQuestion(fr, s, window);
             if (fr.agent_changes.asking != null) return agent_changes_view.buildQuestion(fr, s, window);
             if (fr.unsaved_question.asked != null) return UnsavedQuestion.build(fr, s, window);
             if (fr.debugger.connect_question.asked != null) return connect_question.build(fr, s, window);

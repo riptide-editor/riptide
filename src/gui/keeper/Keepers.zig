@@ -11,6 +11,7 @@ const Client = @import("Client.zig");
 const Keeping = @import("../../ide/terminal/Keeping.zig");
 const Process = @import("../../project/Process.zig");
 const Pty = @import("../../ide/terminal/Pty.zig");
+const all = @import("all.zig");
 const place = @import("place.zig");
 const shell_pty = @import("../../ide/terminal/shell_pty.zig");
 const quoteArg = @import("../../ide/agents/launch.zig").quoteArg;
@@ -69,7 +70,7 @@ pub fn keeping(self: *Keepers) Keeping {
     return .{ .ctx = self, .vtable = &vtable };
 }
 
-const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .take_process = takeProcess, .drop = drop, .staying = staying, .leave = leave, .trouble = takeTrouble };
+const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .take_process = takeProcess, .drop = drop, .staying = staying, .leave = leave, .everything = everything, .end = end, .trouble = takeTrouble };
 
 fn of(ctx: *anyopaque) *Keepers {
     return @ptrCast(@alignCast(ctx));
@@ -127,7 +128,7 @@ fn find(self: *Keepers, arena: Allocator, path: []const u8, out: *Keeping.Has) A
         error.NotThere => .none,
         error.NoAnswer => .no_answer,
     };
-    const new = Client.open(self.gpa, self.io, path, c, self.program.version) catch |err| return switch (err) {
+    const new = Client.open(self.gpa, self.io, path, c, self.program.version, Client.patience_ms) catch |err| return switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         error.NoAnswer => .no_answer,
     };
@@ -217,6 +218,18 @@ fn leave(ctx: *anyopaque, tabs: []const u64, notes: []const Keeping.Note) void {
         } else .{};
         c.leave(tabs, n.text, n.processes);
     }
+}
+
+fn everything(ctx: *anyopaque, arena: Allocator, folder: []const u8, out: *[]const Keeping.Going) bool {
+    const self = of(ctx);
+    out.* = all.list(self.gpa, self.io, arena, folder, self.program.version) catch return false;
+    return true;
+}
+
+fn end(ctx: *anyopaque, folder: []const u8, file: []const u8, number: u32) Keeping.Heard {
+    const self = of(ctx);
+    const heard = all.end(self.gpa, self.io, folder, file, number, self.program.version) catch return .out_of_memory;
+    return if (heard) .yes else .no;
 }
 
 fn takeTrouble(ctx: *anyopaque) []const u8 {
