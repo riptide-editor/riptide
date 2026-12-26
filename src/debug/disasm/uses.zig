@@ -1,8 +1,6 @@
 //! Whether code after a call uses what the call returned (#866).
 //! RIPTIDE's own, over Zydis.
 
-// cspell:ignore XORPS XORPD PXOR VXORPS VXORPD VPXOR
-
 const rstd = @import("rstd");
 const c = @import("zydis");
 

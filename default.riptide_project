@@ -1,3 +1,0 @@
-current_configuration: "Hot reload"
-configuration: {name: "Hot reload", build_step: interface, options: "-Dhot-reload"}
-configuration: {name: Program}

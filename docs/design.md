@@ -579,7 +579,7 @@ RIPTIDE opens a folder. What it knows of the project comes from the project's ow
 
 ## The terminal: libghostty-vt and a portable pseudo terminal
 
-<!-- cspell:ignore Arimo openpty openpt grantpt unlockpt CLOEXEC IUTF TIOCSCTTY TIOCSWINSZ rustix ucdwidth abred cdefgh cdefghij mdmp libstdc deque PAGEDU kdmp ntoseye FDMP SDMP RDMP ntkrnlmp -->
+<!-- cspell:ignore openpty openpt grantpt unlockpt CLOEXEC IUTF TIOCSCTTY TIOCSWINSZ rustix ucdwidth abred cdefgh cdefghij -->
 
 **Decided by emanspeaks on 2026-12-23** (#493; his answers on #499, #500 and #501): libghostty-vt from source, pinned by hash in `build.zig.zon`, built by our own Zig 0.17.1, linked statically and used through its C interface, the stable ABI (#499), with the dependencies it brings pinned by its own `build.zig.zon` and nothing else; upstream's prebuilt library only as the fallback for a later release that needs another Zig. It is wrapped in rstd: `rstd.vt` keeps the interface RIPTIDE uses, extended where libghostty-vt gives more, and calls it underneath, as a lazy dependency of rstd, so that an rstd user who does not use `rstd.vt` fetches nothing (#500). The portable pseudo terminal is `rstd.pty`, top level, laid out as `rstd.demon` (#501). The work is #508 to #512, and rstd N350 to N356; "Terminal" under "Projects" says what is built. What follows is the research that led to it. emanspeaks, 2026-12-23: RIPTIDE should stop writing its own terminal emulation in rstd (`rstd.vt`) and use libghostty-vt instead, "assuming we can get it to work with zig 0.17.1. if it doesn't build for that version, i think we could at least grab a release DLL and link against that, right? rather than recompile ourselves?"; and "i don't want functionality of the consoles to depend on windows if we can implement something ourselves and just rely on low-level OS interfaces instead", since RIPTIDE is to be platform independent later. What follows are the facts found (each with its source, read on 2026-12-23 unless dated otherwise), a trial, and the proposal.
 
@@ -1271,7 +1271,7 @@ Each lands alone and leaves RIPTIDE working; the default build stays as it is th
 7. The split build, and the reload with the same layout; other changes are refused, and said (#785): done.
 8. The written form of the texts, the forms and their undo trees (#786): done; nothing uses it before step 9.
 9. The written form of the rest, and the reload that changes a layout (#787): done.
-10. RIPTIDE's own project in the split build, in daily use (#788): done. The repository's `default.riptide_project` has a configuration that builds the DLL alone.
+10. RIPTIDE's own project in the split build, in daily use (#788): done. The guide has the configuration for `default.riptide_project` that builds the DLL alone; the file itself is not in the repository, since RIPTIDE writes breakpoints into it (emanspeaks, 2026-12-26).
 
 The restart into the session (#772) comes beside these (["Reopening as it was left"](#reopening-as-it-was-left)); Zig's own back end comes with the next Zig (#778).
 

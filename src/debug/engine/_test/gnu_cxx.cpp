@@ -1,7 +1,6 @@
 // The containers of GCC's C++ library, libstdc++, for the tests of type views
 // (#875). Zig does not build with it, so these are types with the names,
 // bases and members of GCC 16.2's headers, filled in by hand.
-// cspell:ignore cxx11 libstdc
 
 namespace __gnu_cxx {
 template <class T> struct __aligned_membuf {
