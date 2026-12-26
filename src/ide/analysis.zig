@@ -190,7 +190,7 @@ pub const Analysis = struct {
             const p = try follower.follow(&r.texts, was);
             const message = withoutError(p.message);
             const known = for (out.items) |q| {
-                if (q.line == p.line and q.column == p.column and std.ascii.eqlIgnoreCase(q.message, message) and samePath(q.path, p.path)) break true;
+                if (q.line == p.line and at(q, p.column) and std.ascii.eqlIgnoreCase(q.message, message) and samePath(q.path, p.path)) break true;
             } else false;
             if (known) continue;
             var copy = p;
@@ -200,6 +200,12 @@ pub const Analysis = struct {
         };
     }
 };
+
+/// Whether `q` is at `column`: it begins there, or a server's underline of the
+/// token before ends there, where `ast-check` says what is missing after it.
+pub fn at(q: Problem, column: u32) bool {
+    return q.column == column or (q.column < column and column <= q.end_column);
+}
 
 /// `message` without the name clang-tidy gives a compiler's error.
 fn withoutError(message: []const u8) []const u8 {

@@ -3,6 +3,7 @@
 //! text as it is edited, and a check turned off.
 
 const std = @import("std");
+const analysis = @import("../analysis.zig");
 const build_options = @import("build_options");
 const frame_test = @import("frame.zig");
 const problems = @import("../problems.zig");
@@ -96,4 +97,13 @@ test "ide analysis: a check build, ast-check as the text changes, and a check tu
     try p.reloadSettings(io);
     try f.step();
     for (try problems.list(&f.frame)) |q| try testing.expect(!std.mem.eql(u8, q.source, "ast-check"));
+}
+
+test "ide analysis: what a server said is known where its underline ends, too" {
+    const said: Problem = .{ .path = "a.zig", .line = 2, .column = 9, .end_column = 12, .severity = .@"error", .message = "" };
+    try testing.expect(analysis.at(said, 9));
+    // `ast-check` points after the token the server underlines
+    try testing.expect(analysis.at(said, 12));
+    try testing.expect(!analysis.at(said, 13));
+    try testing.expect(!analysis.at(said, 8));
 }
