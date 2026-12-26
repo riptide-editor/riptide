@@ -394,7 +394,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         };
         if (adapter and ev.kind == .stopped and ev.cause == .user_breakpoint) countHit(fr, ev.u64_code, null);
     }
-    if (d.dap.members.items.len == 0) d.dap.detached.clearRetainingCapacity();
+    d.dap.forget();
     const waits = !adapter and try StubSecrets.waits(fr, arena);
     if (adapter) {
         try step_into_function.poll(fr);
@@ -423,7 +423,9 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         pl.line = try d.lines.toNow(fr, pl.file, pl.line);
         // a Disassembly tab with the focus keeps its panel (`prefer_disasm`)
         if (!d.place_frame and (!d.prefer_disasm or !disasmFocused(fr))) try stop_focus.goTo(fr, arena, try arena.print("{s}:{d}:1", .{ pl.file, pl.line }));
-        if (!d.place_quiet) fr.setStatus(try arena.print("{s} at {s}:{d}{s}", .{ try stopWhy(arena, d.last_stop), std.Io.Dir.path.basename(pl.file), pl.line, whatRunDoes(d, d.last_stop) }));
+        // a dump of no exception is opened, not stopped
+        const why_known = !d.onDump() or if (d.last_stop) |ev| crash_dump.crashed(ev) else false;
+        if (!d.place_quiet and why_known) fr.setStatus(try arena.print("{s} at {s}:{d}{s}", .{ try stopWhy(arena, d.last_stop), std.Io.Dir.path.basename(pl.file), pl.line, whatRunDoes(d, d.last_stop) }));
         d.place_quiet = false;
     }
     if (d.place_frame and d.stack.done and !d.place_pending) {
@@ -491,12 +493,14 @@ fn said(d: *const Debugger, arena: Allocator, ev: engine.Event) Allocator.Error!
         else if (ev.msg_id != 0 and ev.msg_id == d.attach_id)
             (if (ev.os_id != 0) try arena.print("Attached to process {d}", .{ev.os_id}) else null)
         else if (ev.msg_id != 0 and ev.msg_id == d.dump_id)
-            try crash_dump.opened(d, arena, try stopWhy(arena, ev), ev)
+            try crash_dump.opened(arena, d.dump_path.items, try stopWhy(arena, ev), ev)
+        else if (d.dap.isDump(ev.parent))
+            try crash_dump.opened(arena, if (d.dap.of(ev.parent)) |s| s.program else "", try stopWhy(arena, ev), ev)
         else if (d.processes == 0 and (ev.cause == .finished or ev.cause == .@"error"))
             (if (d.launch_error.items.len != 0) d.launch_error.items else null)
         else
             try arena.print("{s}{s}", .{ try stopWhy(arena, ev), whatRunDoes(d, ev) }),
-        .end_proc => if (engine.isDump(ev.entity)) "Closed the crash dump" else if ((engine.isRemote(ev.entity) or engine.isStub(ev.entity)) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
+        .end_proc => if (d.isDump(ev.entity)) "Closed the crash dump" else if ((engine.isRemote(ev.entity) or engine.isStub(ev.entity)) and ev.string.len != 0) ev.string else if (d.dap.wasDetached(ev.entity) or (ev.msg_id != 0 and ev.msg_id == d.detach_id)) "Detached" else try arena.print("The program exited with code {d}", .{ev.u64_code}),
         .crash_dump_written => try arena.print("Wrote the crash dump {s}", .{std.Io.Dir.path.basename(ev.string)}),
         .@"error" => if (ev.msg_id != 0) ev.string else try arena.print("The debugger: {s}", .{ev.string}),
         else => null,
