@@ -18,6 +18,7 @@ const RichHover = @import("RichHover.zig");
 const place_mod = @import("place.zig");
 const selection = @import("selection.zig");
 const stepping = @import("stepping.zig");
+pub const CrashRequest = @import("crash_attach.zig").Request;
 const Lines = @import("text_lines.zig").Lines;
 const MemorySearch = @import("memory/Search.zig");
 const DisasmStore = @import("disasm/Store.zig");
@@ -111,6 +112,8 @@ thread_wait: ?selection.Wait = null,
 /// The messages of the last Attach and Detach, and whether they go on.
 attach_id: dbg_engine.MsgId = 0,
 attaching: bool = false,
+/// The command line's attach, until it is done (`crash_attach.zig`).
+crash: ?CrashRequest = null,
 detach_id: dbg_engine.MsgId = 0,
 detaching: bool = false,
 /// The message of the last crash dump opened, whether that goes on, and
