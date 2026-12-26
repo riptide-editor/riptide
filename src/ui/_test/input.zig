@@ -44,3 +44,33 @@ test "Input: the debugger's animation rates for a frame" {
     try testing.expectEqual(@as(f32, 1), info.focus_animation_rate);
     try testing.expect(info.menu_animation_rate > info.hot_animation_rate);
 }
+
+test "Input: what is typed after a Return waits for the next frame" {
+    var input: Input = .init(testing.allocator);
+    defer input.deinit();
+    const typed = struct {
+        fn count(in: *Input) !usize {
+            try in.hold();
+            defer in.endFrame();
+            return in.events.count;
+        }
+    }.count;
+    // as Windows sends them: a key's press, the text it types, its release
+    for ([_]core.wm.Key{ .a, .@"return", .b, .tab, .c }, [_][]const u8{ "a", "\n", "b", "", "c" }) |k, s| {
+        try input.push(.{ .kind = .press, .key = k });
+        if (s.len != 0) try input.push(.{ .kind = .text, .string = s });
+        try input.push(.{ .kind = .release, .key = k });
+    }
+    try testing.expectEqual(6, try typed(&input));
+    try testing.expect(input.pending());
+    try testing.expectEqualStrings("b", input.events.nodes.items[1].v.string);
+    try testing.expectEqual(5, try typed(&input));
+    try testing.expectEqual(3, try typed(&input));
+    try testing.expect(!input.pending());
+
+    // text alone, and text before a Return, goes in one frame
+    for ("ab") |ch| try input.push(.{ .kind = .text, .string = &.{ch} });
+    try input.push(.{ .kind = .press, .key = .@"return" });
+    try testing.expectEqual(3, try typed(&input));
+    try testing.expect(!input.pending());
+}

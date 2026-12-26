@@ -7,6 +7,7 @@ const std = @import("std");
 const rstd = @import("rstd");
 const ask = @import("ask.zig");
 const navigate = @import("navigate.zig");
+const problems = @import("../problems.zig");
 const whitespace = @import("../whitespace.zig");
 const lsp = @import("../../lsp/__root__.zig");
 const Document = @import("../documents.zig").Document;
@@ -94,9 +95,16 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         };
         const uri = (try ask.current(fr, arena, doc) orelse return saveAfter(fr)).uri;
         if (edits.len != 0) _ = try navigate.applyEdit(fr, arena, &.{nav.FileEdits{ .uri = uri, .edits = edits }});
-        if (f.save_tab == null) fr.setStatus(if (edits.len == 0) "Already formatted" else "Formatted");
+        if (f.save_tab == null) fr.setStatus(if (edits.len != 0) "Formatted" else if (try hasErrors(fr, arena, doc.path)) "Not formatted: the file has errors" else "Already formatted");
     }
     try saveAfter(fr);
+}
+
+/// Whether an error is known in the file `path`: a server answers the same,
+/// nothing, for a text it cannot read and for one that is formatted.
+fn hasErrors(fr: *Frame, arena: Allocator, path: []const u8) Allocator.Error!bool {
+    for (try problems.notesOf(fr, arena, path)) |n| if (n.severity == .@"error") return true;
+    return false;
 }
 
 /// Saves the file formatted, if that was asked.

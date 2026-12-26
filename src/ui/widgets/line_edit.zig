@@ -149,6 +149,8 @@ fn keyed(ui: *State, edit: *Edit, pre_edit_value: []const u8, string: []const u8
             it = n;
             const evt = &n.v;
             if ((evt.kind != .edit and evt.kind != .navigate and evt.kind != .text) or evt.delta_2s32.y != 0) continue;
+            // Shift+Return, which is bound to nothing, types one
+            if (evt.kind == .text and std.mem.eql(u8, evt.string, "\n")) continue;
             const s = edit.text();
             const op = try core.singleLineTxtOpFromEvent(arena, evt, s, .{ .min = 0, .max = s.len }, edit.cursor, edit.mark);
             // copied before the replace overwrites it, and nothing selected leaves

@@ -178,7 +178,8 @@ pub fn build(ctx: Context, c: *eval.Ctx, view: *View, opts: Options) core.Error!
 
     // Return, Delete and typing on the cursor's cell, before the list's moves
     if (focused and !st.editing) if (cursor_row) |*r| if (cursor_info) |ci| {
-        if (s.slotPress(.accept)) {
+        // a Return after letters of the same frame is the edit's they begin
+        if (!(cursor_editable and typedFirst(s)) and s.slotPress(.accept)) {
             if (try activate(&out, &ci, cursor_cell)) {} else if (cursor_editable) {
                 try beginEdit(c, a, st, r, cursor_cell, ci.watch, "");
             } else if (ci.frame) |f| {
@@ -437,6 +438,16 @@ fn threadOf(c: *eval.Ctx, info: *const cells.RowInfo) ?Handle {
     const ev = Evaluator.fromCtx(c) orelse return null;
     const e = snapshot.entityOf(ev.entities, h) orelse return null;
     return if (e.schema == .thread) h else null;
+}
+
+/// Whether text was typed before Return was pressed, if it was.
+fn typedFirst(s: *core.State) bool {
+    var it: ?*core.EventNode = null;
+    while (s.nextEvent(it)) |n| : (it = n) {
+        if (n.v.kind == .press and n.v.slot == .accept) return false;
+        if (n.v.kind == .text and n.v.string.len != 0) return true;
+    }
+    return false;
 }
 
 /// Begins editing `row`'s cell `cell`, the row of `watch` if it is one,
