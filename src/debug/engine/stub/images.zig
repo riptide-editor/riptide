@@ -6,6 +6,7 @@
 const std = @import("std");
 const rstd = @import("rstd");
 const paths = @import("../paths.zig");
+const path_maps = @import("../../../project/path_maps.zig");
 const Ctrl = @import("../Ctrl.zig");
 const Image = @import("../dumps/Image.zig");
 const Module = @import("../dumps/Dump.zig").Module;
@@ -18,9 +19,10 @@ const pe = rstd.pe;
 const header_size = 4096;
 
 /// The image of the module `ev` loads, in `arena`; null for none here: the
-/// targets' programs and the files beside them, the path it has there, and
-/// the symbol stores.
-pub fn find(c: *Ctrl, arena: Allocator, ev: *const demon.Event) Allocator.Error!?[]const u8 {
+/// targets' programs and the files beside them, what the file path `maps`
+/// make of the path it has there (#953), that path itself, and the symbol
+/// stores.
+pub fn find(c: *Ctrl, arena: Allocator, ev: *const demon.Event, maps: []const path_maps.PathMap) Allocator.Error!?[]const u8 {
     const mi = ev.module_info orelse return null;
     var headers: [header_size]u8 = undefined;
     const got = c.read(ev.process, ev.address, &headers);
@@ -45,6 +47,8 @@ pub fn find(c: *Ctrl, arena: Allocator, ev: *const demon.Event) Allocator.Error!
         try files.append(arena, image);
         try files.append(arena, try arena.print("{s}/{s}", .{ paths.folder(image), name }));
     }
+    const mapped = try path_maps.local(arena, maps, ev.string);
+    if (!std.mem.eql(u8, mapped, ev.string)) try files.append(arena, mapped);
     if (!paths.isShare(ev.string)) try files.append(arena, ev.string);
     if (c.di.symbols) |*s| {
         const places = try s.imagePlaces(arena, name, module.time_date_stamp, module.range.len());

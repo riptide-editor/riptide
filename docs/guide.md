@@ -143,6 +143,7 @@ A program on another x64 Windows machine is debugged as one on yours, through a 
 Whoever has the secret and reaches the port can start programs there as the user who started the stub, so end it with Ctrl+C when you are done. Its console says who connected and what was started. It takes one debugger at a time, and ends after ten wrong secrets.
 
 - The program that runs there has to be the one built here: RIPTIDE does not copy it. If they differ, breakpoints have no code to stop at.
+- A DLL there is matched with the one here beside `executable`, or where a map of the File Path Maps view puts its folder, and is taken only if it is the same build.
 - To attach to a program that runs there already, choose Attach: before the processes of your own machine it has a row for each stub your targets name, and choosing one lists the processes there.
 - When the connection is lost, or RIPTIDE closes, the stub ends the programs it started and lets go those it attached to.
 - A stub and a RIPTIDE of different versions may refuse each other, and say so; then copy the stub again.
