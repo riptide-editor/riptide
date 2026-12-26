@@ -11,6 +11,7 @@ const rstd = @import("rstd");
 const Profile = @import("../ide/terminal/Profiles.zig").Profile;
 const Endpoint = @import("../ide/agents/Endpoint.zig");
 const Engine = @import("../ide/debugger/Engine.zig");
+const Keeping = @import("../ide/terminal/Keeping.zig");
 const Process = @import("../project/Process.zig");
 const Pty = @import("../ide/terminal/Pty.zig");
 const Whole = @import("../ide/saved/whole.zig").Whole;
@@ -88,6 +89,8 @@ pub const Debugger = struct {
 pub const Starters = struct {
     process: Process.Runner,
     terminal: Pty.Starter,
+    /// The terminals that outlive the window.
+    keeping: Keeping,
     /// Where RIPTIDE's MCP server meets its clients, and where Claude Code's does.
     agent_pipe: Endpoint.Starter,
     agent_socket: Endpoint.Starter,

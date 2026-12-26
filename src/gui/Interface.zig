@@ -269,6 +269,7 @@ fn bind(self: *Interface) void {
     fr.designs.on_release = forgetDesign;
     fr.projects.process_options.runner = self.starters.process;
     fr.terminals.starter = self.starters.terminal;
+    fr.kept_terminals.link = self.starters.keeping;
     // RIPTIDE's MCP server, its endpoint made with the first agent's tab
     fr.mcp.starter = self.starters.agent_pipe;
     // Claude Code's `ide` server, made with the first Claude Code tab (#464)
@@ -486,6 +487,7 @@ fn questionText(self: *Interface, question: line.Question) Allocator.Error!?[:0]
 
 /// Whether the session is written, all that is not saved in it.
 fn keptAll(self: *Interface) Allocator.Error!bool {
+    try ide.KeptTerminals.closing(&self.frame);
     self.frame.session.closed = try ide.Session.keep(&self.frame);
     return self.frame.session.closed;
 }
@@ -525,7 +527,12 @@ fn goOn(self: *Interface, question: line.Question, given: line.Answer) Allocator
 fn save(handle: *Handle, unsaved: *?[]const u8) callconv(.c) Result {
     const self = of(handle);
     unsaved.* = null;
-    if (!self.frame.session.closed) _ = ide.Session.keep(&self.frame) catch |err| return self.failed(err);
+    var written = self.frame.session.closed;
+    if (!written) {
+        ide.KeptTerminals.closing(&self.frame) catch |err| return self.failed(err);
+        written = ide.Session.keep(&self.frame) catch |err| return self.failed(err);
+    }
+    self.frame.kept_terminals.leave(written);
     if (self.frame.session.closed) ide.unfinished.forget(&self.frame) catch |err| return self.failed(err);
     self.takePlace();
     const path = self.frame.user_path orelse return .ok;
