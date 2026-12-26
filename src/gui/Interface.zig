@@ -224,7 +224,8 @@ fn init(self: *Interface, start: *const line.Start, made: *line.Made) !void {
         // the project's, which is there now
         try fr.applyTheme();
     } else {
-        try ide.Session.begin(fr, sessions, start.project, start.open != null);
+        try ide.Session.begin(fr, sessions, start.project, start.open != null or start.attach != null);
+        fr.debugger.crash = start.attach;
         if (start.open) |path| try fr.openFile(path);
         try ide.unfinished.open(fr);
     }

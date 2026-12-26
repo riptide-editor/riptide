@@ -18,6 +18,7 @@ const unsaved = @import("../unsaved.zig");
 const disasm_view = @import("disasm/view.zig");
 const download = @import("download.zig");
 const break_on_change = @import("break_on_change.zig");
+const crash_attach = @import("crash_attach.zig");
 const crash_dump = @import("crash_dump.zig");
 const go_to_memory = @import("memory/go_to.zig");
 const memory_view = @import("memory/view.zig");
@@ -372,6 +373,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
         if (!d.lines.for_build) try d.lines.renew(fr);
         d.lines.for_build = false;
     }
+    try crash_attach.poll(fr, arena);
     const adapter = dap_link.inUse(fr);
     const evs = if (adapter) try dap_link.poll(fr, arena) else try d.poll(arena);
     for (evs) |ev| {
