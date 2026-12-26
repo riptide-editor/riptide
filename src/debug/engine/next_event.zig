@@ -190,8 +190,8 @@ pub fn loadModule(c: *Ctrl, arena: Allocator, msg: *const Msg, ev: demon.Event, 
     // control layer names the image itself where it has a COFF symbol table;
     // that counts only with DWARF in it, as GCC writes the table without -g
     var candidates: std.ArrayList([]const u8) = .empty;
-    if (elsewhere) |d| if (mi.debug_info_path.len != 0) try candidates.append(arena, try arena.print("{s}/{s}", .{ d.folder, paths.fileName(mi.debug_info_path) }));
     const names_image = std.mem.eql(u8, mi.debug_info_path, mi.module_path);
+    if (elsewhere) |d| if (mi.debug_info_path.len != 0 and !names_image) try candidates.append(arena, try arena.print("{s}/{s}", .{ d.folder, paths.fileName(mi.debug_info_path) }));
     if (mi.debug_info_path.len != 0 and (!names_image or try embedded.hasDwarf(c.gpa, c.io, mi.module_path))) {
         if (!Io.Dir.path.isAbsolute(mi.debug_info_path)) {
             try candidates.append(arena, try arena.print("{s}/{s}", .{ paths.folder(mi.module_path), mi.debug_info_path }));
