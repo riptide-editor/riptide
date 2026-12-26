@@ -55,6 +55,7 @@ test {
     _ = @import("_test/connect_question.zig");
     _ = @import("_test/gdb_target.zig");
     _ = @import("_test/stub_target.zig");
+    _ = @import("_test/stub_attach.zig");
     _ = @import("_test/stop_values.zig");
     _ = @import("_test/returned.zig");
     _ = @import("_test/leave_frame.zig");

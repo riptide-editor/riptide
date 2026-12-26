@@ -47,7 +47,7 @@ test "stub: a program there is launched, stopped, stepped, read, changed and run
     // elsewhere than its build, as on another machine
     try Io.Dir.cwd().copyFile(c_program.exe, h.tmp.dir, "there.exe", testing.io, .{});
     const there = try h.absolute(try h.arena().print(".zig-cache/tmp/{s}/there.exe", .{h.tmp.sub_path}));
-    _ = try h.push(.{ .kind = .launch, .cmd_line = &.{there}, .no_window = true, .stub = s.address, .stub_secret = secret, .local_image = try h.absolute(c_program.exe) });
+    _ = try h.push(.{ .kind = .launch, .cmd_line = &.{there}, .no_window = true, .stub = s.address, .stub_secret = secret, .local_images = &.{try h.absolute(c_program.exe)} });
     const src = try h.absolute(c_program.src);
     const stop = try h.run(&.{.{ .file_path = src, .line = try markedLine(src, "inner_body"), .id = 1 }});
     try testing.expectEqual(engine.EventCause.user_breakpoint, stop.cause);

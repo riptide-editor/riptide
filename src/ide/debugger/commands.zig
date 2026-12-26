@@ -34,6 +34,7 @@ const watch_views = @import("watch/views.zig");
 const watch_toggle = @import("watch/toggle.zig");
 const Frame = @import("../Frame.zig");
 const StubSecrets = @import("StubSecrets.zig");
+const stub_attach = @import("stub_attach.zig");
 
 const Allocator = std.mem.Allocator;
 const Spec = ui.commands.Spec;
@@ -380,7 +381,7 @@ pub fn poll(fr: *Frame, arena: Allocator) Allocator.Error!void {
     const evs = if (adapter) try dap_link.poll(fr, arena) else try d.poll(arena);
     for (evs) |ev| {
         if (try said(d, arena, ev)) |text| fr.setStatus(text);
-        if (ev.cause == .wrong_secret) try StubSecrets.refused(fr);
+        if (ev.cause == .wrong_secret) try StubSecrets.refused(fr) else try stub_attach.said(fr, ev);
         // what the program writes, to the debugger or on its console (#329)
         if (ev.kind == .debug_string or ev.kind == .output) {
             try fr.output.write(ev.string);
