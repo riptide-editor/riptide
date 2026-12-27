@@ -45,6 +45,9 @@ pub fn close(self: Endpoint) void {
     self.vtable.close(self.ctx);
 }
 
+/// The start of a socket's name that asks for the port after it.
+pub const port_start = "port-";
+
 pub const StartError = Allocator.Error || error{CannotStart};
 
 /// What opens an endpoint named `name` that takes clients sending `token`

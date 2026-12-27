@@ -661,6 +661,7 @@ pub fn flush(self: *Debugger) Allocator.Error!void {
         self.soft_halt_issued = true;
         self.halt();
     }
+    for (self.msgs.items) |*m| m.path_maps = e.maps.list;
     try e.ctrl.pushMsgs(self.msgs.items);
     self.msgs.clearRetainingCapacity();
     _ = self.msg_arena.reset(.retain_capacity);

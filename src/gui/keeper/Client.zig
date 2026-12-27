@@ -21,9 +21,9 @@ const kernel32 = rstd.win32.kernel32;
 
 const Client = @This();
 
-/// What an answer is waited for, and that of a resize, which each frame of
-/// a window that is dragged larger waits for.
-const patience_ms = 5000;
+/// How long a project's window waits for an answer, and for that of a resize,
+/// which each frame of a window that is dragged larger waits for.
+pub const patience_ms = 5000;
 const resize_ms = 200;
 /// The exit code of a terminal whose keeper went.
 const lost_code = 1;
@@ -68,6 +68,8 @@ c: pipe.Connection,
 /// The keeper's greeting; `version` is this one's string.
 version: []const u8 = "",
 protocol: u32 = 0,
+/// For how long an answer is waited for.
+patience: i64,
 pid: u32 = 0,
 reader: std.Thread,
 writer: std.Thread,
@@ -99,14 +101,15 @@ ticket: u32 = 0,
 leaving: bool = false,
 
 /// On the connection `c`, which is its own from here on, for the session
-/// in `path`; waits for the keeper's greeting.
-pub fn open(gpa: Allocator, io: Io, path: []const u8, c: pipe.Connection, version: []const u8) (Allocator.Error || error{NoAnswer})!*Client {
+/// in `path`; waits for the keeper's greeting. `patience` is for each
+/// answer, in milliseconds.
+pub fn open(gpa: Allocator, io: Io, path: []const u8, c: pipe.Connection, version: []const u8, patience: i64) (Allocator.Error || error{NoAnswer})!*Client {
     errdefer c.close();
     const self = try gpa.create(Client);
     errdefer gpa.destroy(self);
     const own_path = try gpa.dupe(u8, path);
     errdefer gpa.free(own_path);
-    self.* = .{ .gpa = gpa, .io = io, .path = own_path, .c = c, .reader = undefined, .writer = undefined };
+    self.* = .{ .gpa = gpa, .io = io, .path = own_path, .c = c, .patience = patience, .reader = undefined, .writer = undefined };
     errdefer self.out.deinit(gpa);
     try wire.appendValue(gpa, &self.out, .greeting, 0, wire.Greeting{ .protocol = wire.protocol, .version = version, .pid = kernel32.GetCurrentProcessId() });
     self.ready.set(io);
@@ -273,7 +276,7 @@ fn takeAnswer(self: *Client, f: wire.Frame) Allocator.Error!void {
 /// Waits for the answer to the message `number`, a `T` in `arena`; null
 /// where another one comes, or none in time.
 fn wait(self: *Client, kind: wire.Kind, number: u32, comptime T: type, arena: Allocator) Allocator.Error!?T {
-    const until = after(patience_ms).toDeadline(self.io);
+    const until = after(self.patience).toDeadline(self.io);
     while (true) {
         self.answered.waitTimeout(self.io, until) catch return null;
         self.answered.reset();
@@ -509,16 +512,17 @@ fn setColors(ctx: *anyopaque, colors: *const rstd.vt.Screen.Colors) bool {
 
 // What any window can ask of any keeper.
 
-/// What is kept, in `arena`; nothing where the keeper does not say.
-pub fn list(self: *Client, arena: Allocator) Allocator.Error![]const wire.Item {
-    const got = try self.ask(.list, .{}, .list, wire.Listed, arena) orelse return &.{};
+/// What is kept, in `arena`; null where the keeper does not say.
+pub fn list(self: *Client, arena: Allocator) Allocator.Error!?[]const wire.Item {
+    const got = try self.ask(.list, .{}, .list, wire.Listed, arena) orelse return null;
     return got.list;
 }
 
-/// Ends the terminal `number`, or all for 0, and waits until it has.
-pub fn end(self: *Client, number: u32) Allocator.Error!void {
+/// Ends the terminal or process `number`, or all for 0, and waits until it
+/// has; whether that was answered.
+pub fn end(self: *Client, number: u32) Allocator.Error!bool {
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
     defer arena_state.deinit();
     try self.push(.end, number, "");
-    _ = try self.wait(.list, 0, wire.Listed, arena_state.allocator());
+    return try self.wait(.list, 0, wire.Listed, arena_state.allocator()) != null;
 }

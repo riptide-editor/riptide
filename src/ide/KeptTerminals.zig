@@ -9,6 +9,7 @@
 const std = @import("std");
 const rstd = @import("rstd");
 const Frame = @import("Frame.zig");
+const acp = @import("agents/__root__.zig").acp;
 const KeptProcesses = @import("KeptProcesses.zig");
 const Keeping = @import("terminal/Keeping.zig");
 const Terminals = @import("terminal/Terminals.zig");
@@ -123,6 +124,13 @@ fn show(fr: *Frame, link: Keeping, k: *const Keeping.Kept, how: kept.How) Alloca
     };
     s.failed = s.pty == null;
     s.setKeys();
+    if (s.agent) |a| {
+        try acp.Agents.watchFiles(fr, fr.io orelse return t.id, k.cwd);
+        try fr.mcp.goOn(k.env);
+        if (a == .claude) try fr.claude_ide.goOn(fr, k.env);
+        fr.terminals.agent_tab = t.id;
+        fr.last_agent_tab = t.id;
+    }
     return t.id;
 }
 
@@ -169,8 +177,7 @@ pub fn put(self: *KeptTerminals, list: []const Old) Allocator.Error!void {
 pub fn startOf(fr: *const Frame, tab: *const panels.Tab, s: Terminals.Start) Terminals.Start {
     var out = s;
     const self = &fr.kept_terminals;
-    // an agent's way back to the window goes with it
-    if (self.on and s.agent == null) out.expr = tab.expr;
+    if (self.on) out.expr = tab.expr;
     const old = self.oldOf(tab.id) orelse return out;
     out.old = old;
     if (old.folder.len != 0 and isFolder(fr, old.folder)) out.cwd = old.folder;

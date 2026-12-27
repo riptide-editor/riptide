@@ -100,6 +100,19 @@ pub fn ensure(self: *ClaudeIde, fr: *Frame) Allocator.Error!bool {
     return true;
 }
 
+/// Starts the server on the port that an earlier window had for a tab that
+/// goes on (#772), of which `env_before` are the variables, if none runs
+/// here and the port is free: Claude Code finds its lock file there.
+pub fn goOn(self: *ClaudeIde, fr: *Frame, env_before: []const Var) Allocator.Error!void {
+    for (env_before) |v| if (std.mem.eql(u8, v.name, port_var)) {
+        const wanted = std.fmt.parseInt(u16, v.value, 10) catch return;
+        self.core.wanted_port = wanted;
+        defer self.core.wanted_port = 0;
+        _ = try self.ensure(fr);
+        return;
+    };
+}
+
 /// The variables a Claude Code tab is given, in `arena`; none while the
 /// server does not run.
 pub fn env(self: *const ClaudeIde, arena: Allocator) Allocator.Error![]const Var {

@@ -9,6 +9,8 @@ const Fake = @import("../../_test/fake_pty.zig").Fake;
 const Keeping = @import("../../terminal/Keeping.zig");
 const KeptTerminals = @import("../../KeptTerminals.zig");
 const Pty = @import("../../terminal/Pty.zig");
+const popup = @import("../../popup.zig");
+const sessions_view = @import("../../sessions_view.zig");
 const Session = @import("../Session.zig");
 const terminal_view = @import("../../terminal_view.zig");
 const view_tabs = @import("../../view_tabs.zig");
@@ -30,8 +32,10 @@ const FakeKeeper = struct {
     stopped: usize = 0,
     took: [4]u64 = @splat(0),
     left: ?usize = null,
+    going: []const Keeping.Going = &.{},
+    ended: ?u32 = null,
 
-    const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .take_process = takeProcess, .drop = drop, .staying = staying, .leave = leave, .trouble = trouble };
+    const vtable: Keeping.VTable = .{ .use = use, .stop = stop, .take = take, .take_process = takeProcess, .drop = drop, .staying = staying, .leave = leave, .everything = everything, .end = end, .trouble = trouble };
 
     fn link(self: *FakeKeeper) Keeping {
         return .{ .ctx = self, .vtable = &vtable };
@@ -71,6 +75,16 @@ const FakeKeeper = struct {
 
     fn leave(ctx: *anyopaque, tabs: []const u64, _: []const Keeping.Note) void {
         of(ctx).left = tabs.len;
+    }
+
+    fn everything(ctx: *anyopaque, _: Allocator, _: []const u8, out: *[]const Keeping.Going) bool {
+        out.* = of(ctx).going;
+        return true;
+    }
+
+    fn end(ctx: *anyopaque, _: []const u8, _: []const u8, number: u32) Keeping.Heard {
+        of(ctx).ended = number;
+        return .yes;
     }
 
     fn trouble(_: *anyopaque) []const u8 {
@@ -183,4 +197,40 @@ test "ide kept terminals: the setting, off by default" {
         defer gpa.free(text);
         try testing.expectEqualStrings(c[2], text);
     }
+}
+
+test "ide kept terminals: what goes on is in the Sessions view, and ends once that is answered" {
+    var r: Rig = undefined;
+    try r.init(testing.io);
+    defer r.deinit();
+    var fake: Fake = .{};
+    defer fake.deinit();
+    var k: FakeKeeper = .{ .fake = &fake, .going = &.{
+        .{ .file = "p.riptide_session.keeper", .root = "C:\\p", .pid = 77, .version = "0.1.0", .answers = true, .items = &.{
+            .{ .number = 1, .kind = "terminal", .title = "cmd", .command = "cmd.exe", .since = 1 },
+            .{ .number = 4, .kind = "build", .title = "Build", .command = "zig build", .exit = 1 },
+        } },
+        .{ .file = "q.riptide_session.keeper", .root = "C:\\q", .pid = 78 },
+    } };
+    r.link = k.link();
+    var f: Fixture = undefined;
+    // the setting is off, and it is there all the same
+    try r.open(&f, "p");
+    defer f.deinit();
+    _ = try view_tabs.show(&f.frame, sessions_view.name);
+    for (0..3) |_| try f.step();
+    try testing.expectEqual(4, f.frame.going.rows());
+    for ([_]bool{ false, true }) |yes| {
+        try f.click(.left, "End###end_kept_4:p.riptide_session.keeper");
+        try f.step();
+        try testing.expect(popup.open(&f.frame));
+        try testing.expectEqual(null, k.ended);
+        try f.popupKey(if (yes) .@"return" else .esc);
+        try testing.expect(!popup.open(&f.frame));
+    }
+    try testing.expectEqual(4, k.ended);
+    try f.click(.left, "End All###end_kept_0:p.riptide_session.keeper");
+    try f.step();
+    try f.popupKey(.@"return");
+    try testing.expectEqual(0, k.ended);
 }

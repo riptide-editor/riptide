@@ -38,7 +38,7 @@ test "ide saved running: every field of the language servers is written or begun
 }
 
 test "ide saved running: every field of the agents is written or begun again" {
-    try expectFields(Mcp, &.{ "endpoint", "failed", "name_buf", "name_len", "token", "sessions", "waiting", "next_serial" }, &.{ "gpa", "starter", "wake", "pid", "exe", "server_info", "tools", "answer", "question" });
+    try expectFields(Mcp, &.{ "endpoint", "failed", "name_buf", "name_len", "token", "sessions", "waiting", "next_serial" }, &.{ "gpa", "starter", "wake", "pid", "exe", "server_info", "tools", "wanted_port", "answer", "question" });
     try expectFields(@FieldType(Frame, "claude_ide"), &.{ "core", "lock_path", "lock_root", "latest", "clients", "proposals" }, &.{ "config_dir", "running", "sent" });
     try expectFields(std.meta.Child(Item(Proposals, "list")), &.{ "name", "serial", "path", "before", "after", "hunks", "tab", "over", "from", "outcome" }, &.{ "arena", "lines" });
     // the profiles are the user's file's, a list of sessions is asked for again, and so is a write

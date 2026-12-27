@@ -8,6 +8,7 @@ const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const waiter = @import("waiter.zig");
 const stub_host = @import("stub_host.zig");
+const path_maps = @import("../../../project/path_maps.zig");
 
 const testing = std.testing;
 const Io = std.Io;
@@ -223,4 +224,37 @@ test "stub: what keeps a program from being started is said" {
     s.stop();
     const e = try h.waitKind(try h.push(.{ .kind = .launch, .cmd_line = &.{c_program.exe}, .no_window = true, .stub = old, .stub_secret = secret }), .@"error");
     try testing.expect(std.mem.find(u8, e.string, "nothing listens") != null);
+}
+
+test "stub: a file path map says where a module's image is here" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var s: Stub = undefined;
+    try s.start(h.tmp.dir, h.job.handle);
+    defer s.stop();
+    const a = h.arena();
+    const io = testing.io;
+    const cwd = Io.Dir.cwd();
+    try h.tmp.dir.createDir(io, "there", .default_dir);
+    try h.tmp.dir.createDir(io, "here", .default_dir);
+    const pdb = try a.print("{s}.pdb", .{c_program.exe[0 .. c_program.exe.len - ".exe".len]});
+    const pdb_name = Io.Dir.path.basename(pdb);
+    try cwd.copyFile(c_program.exe, h.tmp.dir, "there/app.exe", io, .{});
+    try cwd.copyFile(c_program.exe, h.tmp.dir, "here/app.exe", io, .{});
+    try cwd.copyFile(pdb, h.tmp.dir, try a.print("here/{s}", .{pdb_name}), io, .{});
+    const folder = try h.absolute(try a.print(".zig-cache/tmp/{s}", .{h.tmp.sub_path}));
+    const maps = [_]path_maps.PathMap{.{ .source = try a.print("{s}/there", .{folder}), .dest = try a.print("{s}/here", .{folder}) }};
+    _ = try h.push(.{ .kind = .launch, .cmd_line = &.{try a.print("{s}/there/app.exe", .{folder})}, .no_window = true, .stub = s.address, .stub_secret = secret });
+    // the module comes with the first run, whose message has the maps too
+    const src = try h.absolute(c_program.src);
+    const id = try h.push(.{ .kind = .run, .path_maps = &maps, .user_bps = &.{.{ .file_path = src, .line = try markedLine(src, "inner_body"), .id = 1 }} });
+    const stop = try h.waitStopped(id);
+    try testing.expectEqual(engine.EventCause.user_breakpoint, stop.cause);
+    const found = for (h.seen.items) |e| {
+        if (e.kind == .module_debug_info_path_change and std.mem.endsWith(u8, e.string, pdb_name)) break e.string;
+    } else return error.NoDebugInfo;
+    try testing.expect(std.ascii.endsWithIgnoreCase(found, try a.print("here/{s}", .{pdb_name})));
+    try testing.expectEqualStrings("deb_inner", try h.procedureName(stop.parent, stop.rip_vaddr));
+    _ = try h.waitStopped(try h.push(.{ .kind = .kill_all, .exit_code = 1 }));
 }

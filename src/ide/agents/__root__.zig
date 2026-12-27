@@ -5,6 +5,7 @@
 
 pub const reference = @import("reference.zig");
 pub const Endpoint = @import("Endpoint.zig");
+pub const Relay = @import("Relay.zig");
 pub const Mcp = @import("Mcp.zig");
 pub const ClaudeIde = @import("ClaudeIde.zig");
 pub const ide_tools = @import("ide_tools.zig");

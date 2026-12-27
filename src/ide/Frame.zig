@@ -81,7 +81,9 @@ const top_bar_mod = @import("top_bar.zig");
 const trust_mod = @import("trust.zig");
 const ExitQuestion = @import("exit_question.zig");
 const Session = @import("session/Session.zig");
+const Going = @import("session/Going.zig");
 const SessionListing = @import("session/Listing.zig");
+const going_rows = @import("going_rows.zig");
 const sessions_view = @import("sessions_view.zig");
 const trust_button = @import("trust_button.zig");
 const toolbox_view = @import("toolbox_view.zig");
@@ -262,6 +264,8 @@ session: Session,
 kept_terminals: KeptTerminals,
 /// The sessions of all projects, for the Sessions view (#896).
 sessions: SessionListing,
+/// What goes on without its window in all projects, for the same view (#772).
+going: Going,
 /// Built from `theme_settings` in one of `theme_arenas`; the other holds
 /// the one before, which the last build used.
 theme: core.Theme = .{},
@@ -353,6 +357,7 @@ pub fn init(self: *Frame, gpa: Allocator, fonts: Fonts, user: ?[]const u8) Alloc
         .user_debugging = .init(gpa),
         .packages = .init(gpa),
         .sessions = .init(gpa),
+        .going = .init(gpa),
     };
     self.panel_frame = .init(gpa, tree, &views.rules, &self.queue, &commands.table);
     self.panel_frame.user = self;
@@ -435,6 +440,7 @@ pub fn deinit(self: *Frame) void {
     self.user_debugging.deinit();
     self.packages.deinit();
     self.sessions.deinit();
+    self.going.deinit();
     self.problem_list.deinit();
     self.history.deinit();
     self.analysis.deinit();
@@ -664,6 +670,10 @@ pub fn runCommands(self: *Frame, events: *core.EventList, arena: Allocator) Allo
         }
         if (std.meta.stringToEnum(packages_mod.Kind, c.name)) |kind| {
             try packages_mod.run(self, kind, c.regs.string, arena);
+            continue;
+        }
+        if (std.mem.eql(u8, c.name, going_rows.command)) {
+            try going_rows.run(self, c.regs.string, arena);
             continue;
         }
         if (std.meta.stringToEnum(sessions_view.Kind, c.name)) |kind| {

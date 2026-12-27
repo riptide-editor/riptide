@@ -2,9 +2,11 @@
 //! were left (`docs/design.md`, "Reopening as it was left"), a row for each
 //! file with its project, how long ago it was written and the texts not
 //! saved in it, to open or to delete. Deleting one that has such texts, or
-//! may have, asks first, over the window (`popup.zig`).
+//! may have, asks first, over the window (`popup.zig`). Over them is what
+//! goes on without its window (`going_rows.zig`).
 
 const std = @import("std");
+const going_rows = @import("going_rows.zig");
 const popup = @import("popup.zig");
 const samePath = @import("../project/__root__.zig").CompileCommands.samePath;
 const text_view = @import("text_view.zig");
@@ -48,6 +50,7 @@ pub fn run(fr: *Frame, kind: Kind, file: []const u8, arena: Allocator) Allocator
     const list = &fr.sessions;
     if (kind == .refresh_sessions) {
         list.stale = true;
+        fr.going.stale = true;
         _ = try view_tabs.show(fr, name);
         return;
     }
@@ -131,6 +134,9 @@ pub fn build(ctx: Context) core.Error!void {
     const io = fr.io orelse return;
     const list = &fr.sessions;
     if (list.stale) try list.read(io, folder);
+    const going = &fr.going;
+    if (going.stale) if (fr.kept_terminals.link) |link| try going.read(link, folder);
+    const first = 1 + going.rows();
     const st = try ctx.state(TabState);
 
     _ = try s.setNext(.focus_hot, .on);
@@ -146,7 +152,7 @@ pub fn build(ctx: Context) core.Error!void {
         .dim_px = ctx.rect.size(),
         .row_height_px = @floor(s.top(.font_size) * 2.4),
         .cursor_range = .{ .{}, .{} },
-        .item_range = .{ .max = @intCast(list.entries.len + 1) },
+        .item_range = .{ .max = @intCast(list.entries.len + first) },
     };
     if (st.scroll_pt.settle(s.animation_info.scroll_animation_rate)) s.is_animating = true;
     const sl = try widgets.scrollListBegin(s, &params, &st.scroll_pt, &st.cursor, null);
@@ -154,7 +160,12 @@ pub fn build(ctx: Context) core.Error!void {
     var pressed = false;
     var i = sl.visible_row_range.min;
     while (i < sl.visible_row_range.max) : (i += 1) {
-        const out = if (i == 0) try head(fr, s) else try row(fr, s, folder, &list.entries[@intCast(i - 1)], now);
+        const n: usize = @intCast(i);
+        const out = if (n == 0)
+            try head(fr, s)
+        else if (n >= first)
+            try row(fr, s, folder, &list.entries[n - first], now)
+        else if (going.row(n - 1)) |r| try going_rows.build(fr, s, r, now) else false;
         pressed = pressed or out;
     }
     sl.end(s);
@@ -168,7 +179,7 @@ fn head(fr: *Frame, s: *core.State) core.Error!bool {
     const pressed = try button(fr, s, "Refresh", "refresh_sessions", "");
     _ = try s.setNext(.pref_width, .pct(1, 0));
     const n = fr.sessions.entries.len;
-    _ = try widgets.label(s, if (n == 0) "Nothing is kept" else try s.buildArena().print("{d} kept, as you left them; they stay until you delete them", .{n}));
+    _ = try widgets.label(s, if (n == 0) "No session is kept" else try s.buildArena().print("Sessions kept: {d}. They stay as you left them until you delete them", .{n}));
     return pressed;
 }
 
@@ -231,20 +242,20 @@ pub fn ago(arena: Allocator, ns: i96) Allocator.Error![]const u8 {
     return "just now";
 }
 
-fn begin(s: *core.State) core.Error!void {
+pub fn begin(s: *core.State) core.Error!void {
     _ = try s.setNext(.pref_width, .pct(1, 0));
     _ = try s.rowBegin();
     _ = try s.spacer(s.em(0.5, 1));
     _ = try s.push(.pref_width, .textDim(1, 1));
 }
 
-fn end(s: *core.State) void {
+pub fn end(s: *core.State) void {
     _ = s.pop(.pref_width);
     _ = s.rowEnd();
 }
 
 /// A button that queues `command` with `string`; whether it was pressed.
-fn button(fr: *Frame, s: *core.State, label: []const u8, command: []const u8, string: []const u8) core.Error!bool {
+pub fn button(fr: *Frame, s: *core.State, label: []const u8, command: []const u8, string: []const u8) core.Error!bool {
     _ = try s.setNext(.pref_width, s.em(8, 1));
     const sig = try widgets.button(s, try s.buildArena().print("{s}###{s}_{s}", .{ label, command, string }));
     if (sig.clicked()) try fr.queue.push(command, .{ .string = string });

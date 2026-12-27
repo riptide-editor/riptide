@@ -8,6 +8,7 @@ const rstd = @import("rstd");
 const types = @import("../types.zig");
 const paths = @import("../paths.zig");
 const Ctrl = @import("../Ctrl.zig");
+const stub_dump = @import("stub_dump.zig");
 
 const Allocator = std.mem.Allocator;
 const demon = rstd.demon;
@@ -53,7 +54,6 @@ pub fn write(c: *Ctrl, arena: Allocator, m: *const Msg) !void {
 fn tryWrite(c: *Ctrl, arena: Allocator, m: *const Msg) !?[]const u8 {
     if (types.isDump(m.parent)) return "it would be of a crash dump";
     if (types.isRemote(m.parent)) return "it would be of a target behind a gdb server";
-    if (types.isStub(m.parent)) return "it would be of a program on another machine";
     const path = try paths.normalized(arena, m.path);
     const cwd = std.Io.Dir.cwd();
     const file = cwd.createFile(c.io, path, .{ .exclusive = true }) catch |err| return switch (err) {
@@ -66,6 +66,16 @@ fn tryWrite(c: *Ctrl, arena: Allocator, m: *const Msg) !?[]const u8 {
         thread = e.thread;
         exception = .{ .code = e.code, .address = e.address, .parameters = if (e.params) |*p| p else &.{} };
     };
+    if (types.isStub(m.parent)) {
+        const why = stub_dump.write(c, arena, file, m.parent, .{ .thread = thread, .exception = exception, .full_memory = m.full_memory }) catch |err| {
+            file.close(c.io);
+            cwd.deleteFile(c.io, path) catch {};
+            return err;
+        };
+        file.close(c.io);
+        if (why != null) cwd.deleteFile(c.io, path) catch {};
+        return why;
+    }
     const written = c.machines.writeDump(m.parent, file.handle, .{ .thread = thread, .exception = exception, .full_memory = m.full_memory });
     file.close(c.io);
     if (written) return null else |err| {

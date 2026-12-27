@@ -42,6 +42,8 @@ const Session = struct { conn: u32, server: Server };
 /// and its number, which RIPTIDE's question about it keeps.
 const Waiting = struct { conn: u32, body: []u8, serial: u64, tries: u32 = 0 };
 
+const name_start = "riptide-mcp-";
+
 /// How many frames a call waits for what the engine has not read yet:
 /// about a second.
 pub const max_tries = 60;
@@ -60,6 +62,8 @@ server_info: Server.Info = info,
 tools: []const Server.Tool = &agent_tools.list,
 answer: agent_tools.AnswerFn = agent_tools.answer,
 endpoint: ?Endpoint = null,
+/// The port a socket's endpoint tries first; 0 for any.
+wanted_port: u16 = 0,
 /// Set once the endpoint could not start, so that it is not tried again.
 failed: bool = false,
 name_buf: [64]u8 = undefined,
@@ -123,7 +127,7 @@ pub fn ensure(self: *Mcp, io: ?std.Io) Allocator.Error!bool {
     the_io.random(&salt);
     self.token = std.fmt.bytesToHex(secret, .lower);
     // at most 39 bytes
-    const n = std.fmt.bufPrint(&self.name_buf, "riptide-mcp-{d}-{s}", .{ self.pid, &std.fmt.bytesToHex(salt, .lower) }) catch unreachable;
+    const n = (if (self.wanted_port != 0) std.fmt.bufPrint(&self.name_buf, Endpoint.port_start ++ "{d}", .{self.wanted_port}) else std.fmt.bufPrint(&self.name_buf, name_start ++ "{d}-{s}", .{ self.pid, &std.fmt.bytesToHex(salt, .lower) })) catch unreachable;
     self.name_len = n.len;
     self.endpoint = st.open(self.gpa, self.name(), &self.token, self.wake) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -133,6 +137,30 @@ pub fn ensure(self: *Mcp, io: ?std.Io) Allocator.Error!bool {
         },
     };
     return true;
+}
+
+/// Starts the endpoint as an earlier window had it, if none runs here, for
+/// an agent started there that goes on (#772): `env` has the variables of
+/// its tab.
+pub fn goOn(self: *Mcp, env_before: []const Var) Allocator.Error!void {
+    if (self.endpoint != null) return;
+    const st = self.starter orelse return;
+    const pipe_name = valueOf(env_before, pipe_var) orelse return;
+    const secret = valueOf(env_before, token_var) orelse return;
+    if (!std.mem.startsWith(u8, pipe_name, name_start) or pipe_name.len > self.name_buf.len or secret.len != self.token.len) return;
+    self.endpoint = st.open(self.gpa, pipe_name, secret, self.wake) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        // another window's: the next agent here gets one of its own
+        error.CannotStart => return,
+    };
+    @memcpy(self.name_buf[0..pipe_name.len], pipe_name);
+    self.name_len = pipe_name.len;
+    @memcpy(&self.token, secret);
+}
+
+fn valueOf(list: []const Var, wanted: []const u8) ?[]const u8 {
+    for (list) |v| if (std.mem.eql(u8, v.name, wanted)) return v.value;
+    return null;
 }
 
 /// The variables an agent's tab is given, in `arena`; none while the

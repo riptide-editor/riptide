@@ -63,6 +63,7 @@ test {
     _ = @import("_test/remote.zig");
     _ = @import("_test/remote_start.zig");
     _ = @import("_test/stub.zig");
+    _ = @import("_test/stub_dump.zig");
     _ = @import("_test/engine.zig");
     _ = @import("_test/embedded.zig");
     _ = @import("_test/debug_link.zig");
