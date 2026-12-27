@@ -147,7 +147,8 @@ Whoever has the secret and reaches the port can start programs there as the user
 - To attach to a program that runs there already, choose Attach: before the processes of your own machine it has a row for each stub your targets name, and choosing one lists the processes there.
 - When the connection is lost, or RIPTIDE closes, the stub ends the programs it started and lets go those it attached to.
 - A stub and a RIPTIDE of different versions may refuse each other, and say so; then copy the stub again.
-- Through a stub there is no Write Crash Dump, and programs on both machines are not debugged at once.
+- Write Crash Dump writes its file on your machine. With all the memory, that much comes over the connection first. It is not written of a 32-bit program there.
+- Programs on both machines are not debugged at once.
 - `riptide-stub --port N` takes another port than 7274.
 - This is new and was tried on one machine only so far, not yet between two.
 
