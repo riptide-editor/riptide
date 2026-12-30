@@ -44,6 +44,7 @@ test {
     _ = @import("_test/assist.zig");
     _ = @import("_test/cursors.zig");
     _ = @import("_test/debug_margins.zig");
+    _ = @import("_test/features.zig");
     _ = @import("_test/find.zig");
     _ = @import("_test/folds.zig");
     _ = @import("_test/keys.zig");
