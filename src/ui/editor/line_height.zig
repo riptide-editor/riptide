@@ -7,8 +7,9 @@ const rstd = @import("rstd");
 
 const fnt = rstd.rgl.font.cache;
 
-/// Rows as tall as the font size times this when the user sets none.
-pub const default: f32 = 1.0;
+/// Rows as tall as the font size times this when the user sets none
+/// (emanspeaks, 2026-12-30); commitmono.com sets its code at 1.
+pub const default: f32 = 1.2;
 
 /// The least and greatest multiples taken; others leave the default.
 pub const min: f32 = 0.5;

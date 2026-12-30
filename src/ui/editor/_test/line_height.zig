@@ -16,6 +16,12 @@ test "line height: the font size in pixels times the setting, to the nearest pix
     try testing.expectEqual(@as(f32, 1), line_height.pixels(0, 1));
 }
 
+test "line height: by default, 1.2 times the font size" {
+    try testing.expectEqual(@as(f32, 1.2), line_height.default);
+    try testing.expect(line_height.taken(line_height.default));
+    try testing.expectEqual(@as(f32, 18), line_height.pixels(11, line_height.default));
+}
+
 test "line height: multiples from a half to four are taken" {
     for ([_]f32{ 0.5, 1, 1.3, 4 }) |v| try testing.expect(line_height.taken(v));
     for ([_]f32{ 0, 0.4, 4.5, -1, std.math.nan(f32), std.math.inf(f32) }) |v| try testing.expect(!line_height.taken(v));
