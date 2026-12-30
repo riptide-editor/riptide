@@ -215,7 +215,7 @@ pub fn build(ctx: Context) core.Error!void {
     }
     const arena = s.buildArena();
     var params: rstd.rgl.drawlist.FStrParams = .{ .font = font, .raster_flags = s.top(.text_raster_flags), .color = colors.fg, .size = size };
-    params.raster_flags.features = fr.code_features;
+    params.raster_flags.features = fr.fonts.code_features;
     const show_cursor = session.scroll == 0 and screen.modes.cursor_visible and session.running() and cursorOn(fr, session, focused, s.input.now_us);
     for (rows[0]..rows[1]) |r| {
         const cells = screen.line(first + r);

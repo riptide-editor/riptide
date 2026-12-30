@@ -181,10 +181,9 @@ fn init(self: *Interface, start: *const line.Start, made: *line.Made) !void {
     const icon_font = try ui.icons.open(start.cache);
     const faces = opened.faces;
     const fr = &self.frame;
-    try fr.init(gpa, .{ .main = opened.main, .code = opened.code, .icons = icon_font, .strong = faces.strong, .emphasis = faces.emphasis, .strong_emphasis = faces.strong_emphasis }, user);
+    try fr.init(gpa, .{ .main = opened.main, .code = opened.code, .icons = icon_font, .strong = faces.strong, .emphasis = faces.emphasis, .strong_emphasis = faces.strong_emphasis, .code_features = opened.features.tags.len != 0 }, user);
     errdefer fr.deinit();
     self.bind();
-    fr.code_features = opened.features.tags.len != 0;
     fr.keepCopiesIn(saver.folder);
     fr.user_path = start.user_path;
     try fr.symbols.fromEnvironment(start.nt_symbol_path);

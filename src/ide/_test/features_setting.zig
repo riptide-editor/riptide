@@ -47,7 +47,7 @@ test "ide font features: set in User Settings, drawn by the cache, a bad entry i
     for (0..3) |_| try f.step();
     try f.frame.queue.push("edit_user_theme", .{});
     for (0..3) |_| try f.step();
-    try testing.expect(f.frame.code_features);
+    try testing.expect(f.frame.fonts.code_features);
     // a double click edits the field, and Return sets it
     const p = try f.center("###font_features");
     try f.h.moveMouse(p.x, p.y);
@@ -62,7 +62,7 @@ test "ide font features: set in User Settings, drawn by the cache, a bad entry i
     try testing.expectEqualStrings("ss01, cv02 off, bad", f.frame.font_settings.font_features);
     try expectTags(&.{ "calt", "ss01" }, f.cache.features());
     try testing.expectEqualStrings("The font feature \"bad\" could not be read", f.frame.status);
-    try testing.expect(f.frame.code_features);
+    try testing.expect(f.frame.fonts.code_features);
     // contextual alternates off as well leaves ss01
     try f.click(.left, "###contextual_alternates");
     try f.step();
@@ -82,6 +82,6 @@ test "ide font features: none left, code text is drawn by the font's own glyphs"
     f.frame.io = testing.io;
     f.frame.fonts_changed = true;
     try f.step();
-    try testing.expect(!f.frame.code_features);
+    try testing.expect(!f.frame.fonts.code_features);
     try testing.expectEqual(0, f.cache.features().len);
 }

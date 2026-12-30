@@ -106,7 +106,9 @@ const Frame = @This();
 
 /// `icons` is the icon font of `ui.icons`, null where none was opened (tests).
 /// The faces beside the main font are for Markdown (#524).
-pub const Fonts = struct { main: font.Tag, code: font.Tag, icons: ?font.Tag = null, strong: ?font.Tag = null, emphasis: ?font.Tag = null, strong_emphasis: ?font.Tag = null };
+/// The fonts, and whether code text is drawn by OpenType features
+/// (`font_settings.codeFeatures`).
+pub const Fonts = struct { main: font.Tag, code: font.Tag, icons: ?font.Tag = null, strong: ?font.Tag = null, emphasis: ?font.Tag = null, strong_emphasis: ?font.Tag = null, code_features: bool = true };
 
 /// Shows the file `path` in a tab (`file_tabs.openFile`).
 pub const openFile = file_tabs.openFile;
@@ -133,8 +135,6 @@ io: ?std.Io = null,
 user_path: ?[]const u8 = null,
 /// Set when the font settings change, for the next build to open them.
 fonts_changed: bool = false,
-/// Code text is drawn by OpenType features (`font_settings.codeFeatures`).
-code_features: bool = true,
 /// The files open.
 documents: documents_mod.Documents,
 /// The forms open.
@@ -863,7 +863,7 @@ fn openFonts(self: *Frame, s: *State) Allocator.Error!void {
     self.fonts.emphasis = opened.faces.emphasis;
     self.fonts.strong_emphasis = opened.faces.strong_emphasis;
     if (opened.failed) |p| self.setStatus(try s.buildArena().print("The font {s} could not be read; the default is used", .{p}));
-    self.code_features = opened.features.tags.len != 0;
+    self.fonts.code_features = opened.features.tags.len != 0;
     if (opened.features.skipped) |e| self.setStatus(try s.buildArena().print("The font feature \"{s}\" could not be read", .{e}));
     const others = try fallback_fonts.open(s.buildArena(), cache, io, self.font_settings.fallback_fonts, try self.packages.fonts(s.buildArena()));
     // setting them drops every glyph and run
