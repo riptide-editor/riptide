@@ -332,7 +332,7 @@ jobs:
       - name: Unpack
         run: |
           command -v 7z > /dev/null || PATH="/c/Program Files/7-Zip:$PATH"
-          7z x -bso0 -ounpacked "dist/$NAME.zip"
+          7z x -bso0 -o./unpacked "dist/$NAME.zip"
           version=$("unpacked/$NAME/riptide.exe" version | cut -d' ' -f2)
           [ "$version" = "$VERSION" ] || { echo "::error::the archive's riptide.exe is $version"; exit 1; }
 
