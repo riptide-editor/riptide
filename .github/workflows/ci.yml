@@ -6,22 +6,35 @@ name: CI
 # dev and pull requests into it are not run: dev is checked as a whole by the
 # pull request that releases it (to main), which each merge into dev restarts;
 # start the workflow by hand on a branch to check it alone
-# (`gh workflow run CI --ref <branch>`). Started by hand with `-f archive=true`,
-# it also makes the release archive (`archive.sh`), with the language servers
-# it carries, as an artifact of the run; no release is made. With
-# `-f sign=true` the archive's riptide.exe is signed too (Azure Artifact
-# Signing; #706), as a release's is: never for a pull request or a draft,
-# since signings are limited per month.
+# (`gh workflow run CI --ref <branch>`). A pull request run also makes the
+# release archive (`archive.sh`), with the language servers it carries,
+# unsigned, as the artifact riptide-x86_64-windows; started by hand,
+# `-f archive=true` does the same. With `-f sign=true` the archive's
+# riptide.exe is signed in place too (Azure Artifact Signing; #706), as a
+# release's is, into the artifact release: never for a pull request or a
+# draft, since signings are limited per month.
 #
 # Releases, as zfls makes them: build.zig.zon holds the version the next
 # release will have. A push to main (dev merged into it) whose version has no
 # tag, and that changes something a release ships (changes.sh), is released
-# once every check has passed: the archive is made with riptide.exe signed,
-# the commit is tagged, the GitHub release gets the archive and notes made
-# from the pull requests' titles and labels (.github/release.yml), main is
-# merged back into dev, and the next patch version is begun there. For a
-# minor or major release, set the version in build.zig.zon on dev by hand. A
-# signing that fails, or is not configured, stops the release before the tag.
+# once every check has passed: riptide.exe is signed in the archive, the
+# commit is tagged, the GitHub release gets the archive and notes made from
+# the pull requests' titles and labels (.github/release.yml), main is merged
+# back into dev, and the next patch version is begun there. For a minor or
+# major release, set the version in build.zig.zon on dev by hand. A signing
+# that fails, or is not configured, stops the release before the tag.
+#
+# Reuse, as zfls's and chasingdaylight/fonts's (reuse.sh): every run records
+# the git tree it built (tested-tree). A release takes the archive of a passed
+# pull request run of this repository, of a pull request the commit merged,
+# that built exactly the same tree, instead of building and testing it again:
+# it checks the archive against that run's SHA256SUMS, unpacks it, signs
+# riptide.exe, and packs it again (Sign). Without one (main moved on after the
+# pull request ran, the artifacts expired) it builds and tests the tree
+# itself. By hand, `-f reuse_run=ID` names the run to take, and
+# `-f dry_run=true` goes through a release as if the branch were merged into
+# main (the pull request still open counts), and stops before anything is
+# signed or published.
 #
 # Drafts: until the first release main also takes drafts, so while there is
 # no v* tag a push to main releases nothing. Once emanspeaks says RIPTIDE is
@@ -50,6 +63,14 @@ on:
         description: Release main's version (from main only, on emanspeaks's word; the first release is made so)
         type: boolean
         default: false
+      dry_run:
+        description: Go through a release as if this branch were merged into main; nothing is signed or published
+        type: boolean
+        default: false
+      reuse_run:
+        description: The id of a passed run whose archive to take (with release, sign or dry_run)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -66,7 +87,8 @@ env:
   ZIG_VERSION: 0.17.1
 
 jobs:
-  # The version, and whether this run releases it (release.sh)
+  # The version, whether this run releases it, and the tree it builds
+  # (release.sh)
   version:
     name: Version
     runs-on: ubuntu-24.04
@@ -75,10 +97,12 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
       sha: ${{ steps.version.outputs.sha }}
+      want: ${{ steps.version.outputs.want }}
+      reuse: ${{ steps.version.outputs.reuse }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the tags, and what changed since the last one
+          # the tags, what changed since the last one, and main for a dry run
           fetch-depth: 0
 
       - name: Read the version, and whether it is released
@@ -87,11 +111,64 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           INPUT_RELEASE: ${{ inputs.release }}
+          INPUT_SIGN: ${{ inputs.sign }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_REUSE_RUN: ${{ inputs.reuse_run }}
         run: bash .github/workflows/release.sh
 
-  # beside the program's own build, as each takes 5 to 11 minutes
+      - name: Record the tree
+        env:
+          TREE: ${{ steps.version.outputs.tree }}
+        run: echo "$TREE" > tested-tree.txt
+
+      # What this run builds, for a release to find (see the top); a release
+      # only takes it from a run that passed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree
+          path: tested-tree.txt
+          if-no-files-found: error
+
+  reuse:
+    name: Find the checked archive
+    needs: version
+    if: needs.version.outputs.reuse == 'true' || inputs.reuse_run != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Look for a passed pull request run of this tree
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ needs.version.outputs.want }}
+          NAMED: ${{ inputs.reuse_run }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          id=$(bash .github/workflows/reuse.sh find ci.yml riptide-x86_64-windows "$WANT" "$GITHUB_SHA" "$NAMED" "${DRY_RUN:-false}")
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          if [ -n "$id" ]; then
+            echo "Taking the archive of run $id, which built and checked the tree $WANT." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No passed pull request run built the tree $WANT; building and testing it here." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # beside the program's own build, as each takes 5 to 11 minutes; this and
+  # the other checks are skipped when a release takes a pull request run's
+  # archive, as that run passed them on the same tree (reuse is skipped
+  # unless releasing, and its failure only means building, but for a run
+  # named by hand)
   test:
     name: Test windows-2025
+    needs: [version, reuse]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' && inputs.reuse_run == '' }}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -114,6 +191,8 @@ jobs:
 
   build:
     name: Build windows-2025
+    needs: [version, reuse]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' && inputs.reuse_run == '' }}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -149,25 +228,19 @@ jobs:
       - name: Servers' manifests
         run: ./zig-out/bin/riptide package check .github/servers
 
+
+  # The release archive, unsigned: for every pull request run, which a
+  # release may take (see the top); for a release or a dry run that found no
+  # such run; or by hand (`-f archive=true`). It downloads the servers the
+  # archive carries.
   archive:
     name: Release archive
-    # for a release, or by hand (`gh workflow run CI --ref BRANCH -f archive=true`),
-    # since it downloads the servers the archive carries; by hand no release is
-    # made. For a release, or with `-f sign=true`, riptide.exe is signed before
-    # it goes into the archive, through the Entra identity whose federated
-    # credential trusts this repository's main (and a branch while a signing
-    # change is tested). While SIGN_AZURE_CLIENT_ID is unset a run by hand skips
-    # the signing steps and a release fails; a signing step that fails fails the
-    # run. After the other jobs, so that a failed test spends no signature
-    needs: [version, test, build, lint]
-    if: needs.version.outputs.release == 'true' || inputs.archive || inputs.sign
+    needs: [version, reuse]
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' && inputs.reuse_run == ''
+      && (github.event_name == 'pull_request' || needs.version.outputs.reuse == 'true' || inputs.archive || inputs.sign) }}
     runs-on: windows-2025
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      SIGN: ${{ (needs.version.outputs.release == 'true' || inputs.sign) && vars.SIGN_AZURE_CLIENT_ID != '' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,17 +252,82 @@ jobs:
           # a canceled run saves a half-built cache, and the next run fails on its missing files
           use-cache: false
 
+      - name: Fetch the dependencies
+        run: bash .github/workflows/fetch.sh
+
+      # built for the baseline processor, as it runs on other machines
+      - name: Archive
+        run: |
+          bash .github/workflows/archive.sh
+          (cd zig-out/archive && sha256sum -- *.zip > SHA256SUMS && cat SHA256SUMS)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: riptide-x86_64-windows
+          path: |
+            zig-out/archive/*.zip
+            zig-out/archive/SHA256SUMS
+          if-no-files-found: error
+
+  # The archive a release publishes: this run's, or the pull request run's it
+  # takes, checked against its SHA256SUMS, unpacked, riptide.exe signed, and
+  # packed again. For a release, a signing by hand, or a dry run (which signs
+  # nothing). Signing goes through the Entra identity whose federated
+  # credential trusts this repository's main (and a branch while a signing
+  # change is tested). While SIGN_AZURE_CLIENT_ID is unset a run by hand skips
+  # the signing steps and a release fails; a signing step that fails fails the
+  # run. After the other jobs, so that a failed test spends no signature.
+  sign:
+    name: Sign the archive in place
+    needs: [version, reuse, test, build, lint, archive]
+    if: >-
+      ${{ !cancelled() && (needs.version.outputs.release == 'true' || inputs.sign || inputs.dry_run)
+      && (needs.reuse.outputs.run_id != ''
+      || (needs.test.result == 'success' && needs.build.result == 'success'
+      && needs.lint.result == 'success' && needs.archive.result == 'success')) }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      SIGN: ${{ !inputs.dry_run && (needs.version.outputs.release == 'true' || inputs.sign) && vars.SIGN_AZURE_CLIENT_ID != '' }}
+      RUN: ${{ needs.reuse.outputs.run_id || github.run_id }}
+      VERSION: ${{ needs.version.outputs.version }}
+      NAME: riptide-${{ needs.version.outputs.version }}-x86_64-windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: A release is signed and attested
         if: needs.version.outputs.release == 'true' && (env.SIGN != 'true' || vars.RELEASE_GPG_SIGNING != 'true' || vars.RELEASE_ATTESTATIONS != 'true')
         run: |
           echo "::error::signing is not configured (SIGN_AZURE_CLIENT_ID, RELEASE_GPG_SIGNING, RELEASE_ATTESTATIONS); nothing is released unsigned"
           exit 1
 
-      - name: Fetch the dependencies
-        run: bash .github/workflows/fetch.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: riptide-x86_64-windows
+          path: dist
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
 
-      - name: Build
-        run: zig build -Doptimize=ReleaseSafe
+      # the archive the run made and checked, and only it
+      - name: Verify the archive
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          listed=$(sed -E 's/^[0-9a-f]{64} [ *]//' SHA256SUMS)
+          [ "$listed" = "$NAME.zip" ] || { echo "::error::run $RUN made '$listed', not $NAME.zip"; exit 1; }
+          diff <(find . -type f ! -name SHA256SUMS | sed 's#^\./##') <(echo "$listed")
+          echo "$NAME.zip of run $RUN, as its SHA256SUMS gives it" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Unpack
+        run: |
+          command -v 7z > /dev/null || PATH="/c/Program Files/7-Zip:$PATH"
+          7z x -bso0 -o./unpacked "dist/$NAME.zip"
+          version=$("unpacked/$NAME/riptide.exe" version | cut -d' ' -f2)
+          [ "$version" = "$VERSION" ] || { echo "::error::the archive's riptide.exe is $version"; exit 1; }
 
       - name: Signing is not configured
         if: inputs.sign && env.SIGN != 'true'
@@ -204,8 +342,8 @@ jobs:
           subscription-id: ${{ vars.SIGN_AZURE_SUBSCRIPTION_ID }}
 
       # SHA-256 and a trusted timestamp: the certificates last 3 days, the
-      # signature must stay valid after. Only riptide.exe: the console host
-      # beside it carries Microsoft's signature
+      # signature must stay valid after. Only riptide.exe, at the top of the
+      # archive: the servers in packages/ carry their publishers' signatures
       - name: Sign riptide.exe
         if: env.SIGN == 'true'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
@@ -213,7 +351,7 @@ jobs:
           endpoint: ${{ vars.SIGN_ENDPOINT }}
           signing-account-name: ${{ vars.SIGN_ACCOUNT }}
           certificate-profile-name: ${{ vars.SIGN_PROFILE }}
-          files-folder: ${{ github.workspace }}\zig-out\bin
+          files-folder: ${{ github.workspace }}\unpacked\${{ env.NAME }}
           files-folder-filter: exe
           files-folder-recurse: false
           file-digest: SHA256
@@ -223,34 +361,36 @@ jobs:
       - name: Verify the signature
         if: env.SIGN == 'true'
         shell: pwsh
-        run: .github/workflows/signed.ps1 zig-out/bin/riptide.exe
+        run: .github/workflows/signed.ps1 "unpacked/$env:NAME/riptide.exe"
 
       - name: The signed program runs
         if: env.SIGN == 'true'
-        run: ./zig-out/bin/riptide version
+        run: ./unpacked/"$NAME"/riptide.exe version
 
-      # the program as built above, signed or not, goes into the archive
-      - name: Archive
-        env:
-          RIPTIDE_BUILT: 1
-        run: bash .github/workflows/archive.sh
+      - name: Pack again
+        run: |
+          command -v 7z > /dev/null || PATH="/c/Program Files/7-Zip:$PATH"
+          mkdir out
+          (cd unpacked && 7z a -bso0 "../out/$NAME.zip" "$NAME")
 
       # what ships is the signed file
       - name: Verify the archive's program
         if: env.SIGN == 'true'
         shell: pwsh
         run: |
-          Expand-Archive (Get-Item zig-out/archive/*.zip) $env:RUNNER_TEMP/shipped
-          .github/workflows/signed.ps1 (Get-Item $env:RUNNER_TEMP/shipped/*/riptide.exe)
+          Expand-Archive "out/$env:NAME.zip" $env:RUNNER_TEMP/shipped
+          .github/workflows/signed.ps1 "$env:RUNNER_TEMP/shipped/$env:NAME/riptide.exe"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: riptide-x86_64-windows
-          path: zig-out/archive/*.zip
+          name: release
+          path: out/*.zip
           if-no-files-found: error
 
   lint:
     name: Lint
+    needs: [version, reuse]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' && inputs.reuse_run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -272,27 +412,50 @@ jobs:
   ci:
     name: CI
     # the one check main's ruleset requires: passes when no job failed or was
-    # canceled (the archive is skipped but for a release or when asked for)
+    # canceled; the checks may be skipped only when a release takes a pull
+    # request run's archive, and a pull request run makes the archive
     if: always()
-    needs: [version, test, build, lint, archive]
+    needs: [version, reuse, test, build, lint, archive, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check the jobs
         env:
-          CHECKS: ${{ needs.version.result }} ${{ needs.test.result }} ${{ needs.build.result }} ${{ needs.lint.result }}
+          EVENT: ${{ github.event_name }}
+          VERSION: ${{ needs.version.result }}
+          CHECKS: ${{ needs.test.result }} ${{ needs.build.result }} ${{ needs.lint.result }}
+          REUSED: ${{ needs.reuse.outputs.run_id }}
           ARCHIVE: ${{ needs.archive.result }}
+          SIGN: ${{ needs.sign.result }}
+          FIND: ${{ needs.reuse.result }}
+          NAMED: ${{ inputs.reuse_run }}
         run: |
+          [ "$VERSION" = success ] || { echo "::error::the version job ended as $VERSION"; exit 1; }
           for r in $CHECKS; do
-            case "$r" in success) ;; *) echo "::error::a job ended as $r"; exit 1 ;; esac
+            case "$r" in
+              success) ;;
+              skipped) [ -n "$REUSED" ] || { echo "::error::a check was skipped"; exit 1; } ;;
+              *) echo "::error::a job ended as $r"; exit 1 ;;
+            esac
           done
-          case "$ARCHIVE" in success | skipped) ;; *) echo "::error::the archive ended as $ARCHIVE"; exit 1 ;; esac
+          expected="success skipped"
+          [ "$EVENT" != pull_request ] || expected=success
+          case " $expected " in *" $ARCHIVE "*) ;; *) echo "::error::the archive ended as $ARCHIVE"; exit 1 ;; esac
+          case "$SIGN" in success | skipped) ;; *) echo "::error::the signing ended as $SIGN"; exit 1 ;; esac
+          case "$FIND" in
+            success | skipped) ;;
+            *) [ -z "$NAMED" ] || { echo "::error::run $NAMED cannot be taken"; exit 1; }
+              echo "::warning::looking for a run to reuse ended as $FIND; built here instead" ;;
+          esac
+          [ -z "$REUSED" ] || echo "The checks of run $REUSED, on the same tree, stand for this run's."
 
   release:
     name: Release v${{ needs.version.outputs.version }}
-    # (all of them passed, or this is skipped)
-    needs: [version, test, build, lint, archive]
-    if: needs.version.outputs.release == 'true'
+    # with the archive Sign made (all checks passed, or a pull request run's
+    # archive was taken); a dry run stops before anything is signed or
+    # published
+    needs: [version, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' && (needs.version.outputs.release == 'true' || inputs.dry_run) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -311,7 +474,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: riptide-x86_64-windows
+          name: release
           path: dist
 
       - name: Check the archive
@@ -327,6 +490,7 @@ jobs:
       # SIGNING-KEY.asc) and build attestations of the files (#823). Before
       # the tag, so that a failure here leaves nothing to undo.
       - name: Sign and attest the release files
+        if: ${{ !inputs.dry_run }}
         uses: ./.github/actions/release-integrity
         with:
           sign: ${{ vars.RELEASE_GPG_SIGNING }}
@@ -337,6 +501,7 @@ jobs:
       # (the tag is there already when the job is run again after the
       # publishing failed)
       - name: Tag the tested commit
+        if: ${{ !inputs.dry_run }}
         run: |
           if [ "$(git rev-parse -q --verify "refs/tags/v$VERSION^{commit}")" = "$SHA" ]; then
             echo "v$VERSION is tagged already"
@@ -348,6 +513,7 @@ jobs:
           git push origin "v$VERSION"
 
       - name: Publish the release
+        if: ${{ !inputs.dry_run }}
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: v${{ needs.version.outputs.version }}
@@ -355,6 +521,10 @@ jobs:
           files: dist/*
           fail_on_unmatched_files: true
           generate_release_notes: true
+
+      - name: Dry run
+        if: ${{ inputs.dry_run }}
+        run: echo "A dry run of v$VERSION; nothing signed, tagged or published." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The next version is begun on dev: main keeps the version it released. A
   # separate job, so that a push dev refuses does not undo the publishing.

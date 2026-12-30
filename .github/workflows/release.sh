@@ -6,7 +6,13 @@
 #   - a pull request into main that changes what a release ships without a
 #     version newer than the last release's;
 #   - a release asked for by hand (INPUT_RELEASE) that is not of main's
-#     newest commit, or whose version has a tag already.
+#     newest commit, or whose version has a tag already;
+#   - a run by hand whose inputs do not go together: a dry run (INPUT_DRY_RUN)
+#     never releases or signs, and a run to reuse (INPUT_REUSE_RUN) is for a
+#     release, a signing or a dry run.
+# It also gives `tree`, the tree this run builds, which pull request runs
+# record; `want`, the tree a release looks for in a pull request run to reuse
+# (reuse.sh tree); and `reuse`, whether this run looks for one.
 #
 # Until the first release (no v* tag yet) main also takes drafts (CLAUDE.md):
 # a push to it releases nothing. When emanspeaks says RIPTIDE is ready,
@@ -47,6 +53,12 @@ case "$EVENT" in
     fi
     ;;
   workflow_dispatch)
+    if [ "${INPUT_DRY_RUN:-false}" = true ]; then
+      [ "${INPUT_RELEASE:-false}" != true ] && [ "${INPUT_SIGN:-false}" != true ] ||
+        fail "a dry run neither releases nor signs: leave release and sign out"
+    elif [ -n "${INPUT_REUSE_RUN:-}" ] && [ "${INPUT_RELEASE:-false}" != true ] && [ "${INPUT_SIGN:-false}" != true ]; then
+      fail "reuse_run is for a release, a signing or a dry run"
+    fi
     if [ "${INPUT_RELEASE:-false}" = true ]; then
       [ "$REF" = refs/heads/main ] || fail "a release is made from main only, not from $REF"
       newest || fail "main has moved past this commit; start the release again"
@@ -72,9 +84,18 @@ case "$EVENT" in
   *) fail "no such event here: $EVENT" ;;
 esac
 
+dry=${INPUT_DRY_RUN:-false}
+reuse=false
+if [ "$release" = true ] || [ "$dry" = true ]; then reuse=true; fi
+tree=$(git rev-parse 'HEAD^{tree}')
+want=$(bash .github/workflows/reuse.sh tree "$dry")
 {
   echo "version=$version"
   echo "release=$release"
   echo "sha=$(git rev-parse HEAD)"
+  echo "tree=$tree"
+  echo "want=$want"
+  echo "reuse=$reuse"
 } >> "${GITHUB_OUTPUT:-/dev/stdout}"
-say "v$version, release: $release"
+say "v$version at $(git rev-parse HEAD) (tree $tree), release: $release, dry run: $dry"
+[ "$reuse" = false ] || say "A release of the tree $want: it looks for a pull request run that built it."
