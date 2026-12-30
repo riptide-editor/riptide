@@ -56,6 +56,9 @@ pub const State = struct {
 pub const Params = struct {
     font: fnt.Tag,
     font_size: f32,
+    /// Glyphs as the font's contextual alternates pick them; each keeps its
+    /// advance in a monospaced font.
+    contextual_alternates: bool = false,
     /// Columns between tab stops.
     tab_width: u64 = 4,
     line_numbers: bool = true,
@@ -250,7 +253,8 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
         const visible: Range = .{ .min = ranges[0].min, .max = ranges[count - 1].max };
         const spans = if (params.highlighter) |h| try h.spans(h.ctx, arena, buf, visible) else &.{};
         const colors = try highlight.palette(ui);
-        const fp: rstd.rgl.drawlist.FStrParams = .{ .font = params.font, .raster_flags = ui.top(.text_raster_flags), .color = colors[0], .size = size };
+        var fp: rstd.rgl.drawlist.FStrParams = .{ .font = params.font, .raster_flags = ui.top(.text_raster_flags), .color = colors[0], .size = size };
+        fp.raster_flags.contextual_alternates = params.contextual_alternates;
         for (lines, ranges, fstrs) |l, r, *fs| fs.* = try highlight.lineFstrs(arena, fp, &colors, l, r, spans);
         if (params.notes.len != 0) {
             const palette = try notes_mod.colors(ui);
