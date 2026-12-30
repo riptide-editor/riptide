@@ -43,7 +43,7 @@ const usage =
     \\       riptide mcp
     \\       riptide keep FILE FOLDER
     \\       riptide dap dbgeng [--symbols FOLDER]... [--fetch FOLDER URL...]
-    \\       riptide version | help
+    \\       riptide cpu | version | help
     \\
     \\Without a command, riptide opens its window, on the project of FOLDER if one
     \\is named (else the working folder), with the form if one is named in a
@@ -74,7 +74,9 @@ const usage =
     \\by itself once nothing is left in it. FILE says where it is reached.
     \\"dap dbgeng" is a debug adapter on Windows's own Debugger Engine, which the
     \\window starts for a project whose debug_adapter is "dbgeng", on standard
-    \\input and output; each FOLDER is laid out as a symbol store.
+    \\input and output; each FOLDER is laid out as a symbol store. "cpu" says
+    \\which processor level riptide runs at: the level found, the cap that
+    \\RSTD_CPU_LEVEL (v1 to v4) sets, and the level it is built for.
     \\
 ;
 
@@ -139,6 +141,10 @@ fn run(init: std.process.Init, out: *std.Io.Writer) !u8 {
         .fetcher = if (sysinfo.target.os.tag == .windows) package_fetch.fetcher else no_fetcher,
         .riptide = riptide_version,
     }, args[1..], out);
+    if (std.mem.eql(u8, command, "cpu")) {
+        try rstd.cpu.writeLevels(out);
+        return 0;
+    }
     if (std.mem.eql(u8, command, "version") or std.mem.eql(u8, command, "--version")) {
         try out.print("riptide {s}\n", .{version});
         return 0;
