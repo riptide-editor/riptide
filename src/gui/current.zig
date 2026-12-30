@@ -4,6 +4,8 @@
 const line = @import("table.zig");
 
 pub const hot_reload = @import("build_options").hot_reload;
+/// Whether a message can make the GPU fail, for checks (`-Dgpu-faults`, #992).
+pub const gpu_faults = @import("build_options").gpu_faults;
 
 /// Set anew only between two messages of the window's own loop, when no
 /// function of the interface is running.

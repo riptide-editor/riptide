@@ -13,7 +13,7 @@
 const std = @import("std");
 const rstd = @import("rstd");
 
-const GpuFrame = @import("gpu_frame.zig");
+const WindowGpu = @import("window_gpu.zig");
 const current = @import("current.zig");
 const Lasting = @import("Lasting.zig");
 const Live = @import("live.zig");
@@ -47,6 +47,10 @@ const redraw_timer: usize = 1;
 /// often in milliseconds (`live.zig`).
 const live_timer: usize = 2;
 const live_ms = 250;
+/// In a build with `-Dgpu-faults`, for checks: the next `wParam` tries of
+/// the GPU (a frame, or making it again) fail as a surface that cannot be
+/// had does (`error.Unknown`, #992), or with `lParam` 1 as no device does.
+const fault_message = win32.WM_APP + 4;
 
 const Window = struct {
     gpa: Allocator,
@@ -61,8 +65,8 @@ const Window = struct {
     /// What of the surface the last frame drew, so that the next draws only what changed.
     damage: rgl.drawlist.Damage = .empty,
     cursor: [*:0]align(1) const u16 = win32.IDC_ARROW,
-    /// The frames on the GPU, while it draws them.
-    gpu: ?GpuFrame = null,
+    /// The frames on the GPU, while it draws them, and their failures.
+    gpu: WindowGpu = .{},
     /// Where `capture_message` writes.
     capture: ?[]const u8 = null,
     failure: ?anyerror = null,
@@ -143,7 +147,7 @@ pub fn run(gpa: Allocator, io: std.Io, out: *std.Io.Writer, user_path: ?[]const 
         .capture = environ.get("RIPTIDE_CAPTURE"),
     };
     defer {
-        if (window.gpu) |*g| g.close(gpa);
+        window.gpu.close(gpa);
         window.surface.deinit(gpa);
         window.damage.deinit(gpa);
         gpa.free(window.bgra);
@@ -165,7 +169,9 @@ pub fn run(gpa: Allocator, io: std.Io, out: *std.Io.Writer, user_path: ?[]const 
     }));
     const opening = window_placement.opening(class, made.place);
     window.hwnd = win32.CreateWindowExW(.{}, class, L("RIPTIDE"), @bitCast(@as(u32, @bitCast(win32.WS_OVERLAPPEDWINDOW)) | @as(u32, @bitCast(win32.WS_CLIPCHILDREN))), opening.x, opening.y, opening.width, opening.height, null, null, instance, null) orelse return 1;
-    if (made.renderer != .software) openGpu(instance, made.renderer);
+    say(window.gpu.open(gpa, instance, window.hwnd, made.renderer));
+    // an unlock may end a failure of the GPU
+    _ = win32.WTSRegisterSessionNotification(window.hwnd, win32.NOTIFY_FOR_THIS_SESSION);
     // once the window is there for the debugger's threads to wake
     try check(current.table.windowMade(handle, window.hwnd));
     _ = win32.ShowWindow(window.hwnd, opening.show);
@@ -228,7 +234,18 @@ fn wndProc(hwnd: win32.HWND, message: u32, wparam: win32.WPARAM, lparam: win32.L
             _ = win32.KillTimer(hwnd, redraw_timer);
             redraw(hwnd);
             return 0;
+        } else if (wparam == WindowGpu.timer) {
+            retryGpu(false);
+            return 0;
         },
+        fault_message => if (current.gpu_faults) {
+            window.gpu.faults = @intCast(wparam);
+            window.gpu.fault = if (lparam == 1) error.NoVulkanDevice else error.Unknown;
+            redraw(hwnd);
+            return 0;
+        },
+        win32.WM_DISPLAYCHANGE => retryGpu(true),
+        win32.WM_WTSSESSION_CHANGE => if (wparam == win32.WTS_SESSION_UNLOCK) retryGpu(true),
         capture_message => {
             capture(wparam) catch |err| status("The frame was not captured ({s})", err);
             return 0;
@@ -260,6 +277,7 @@ fn wndProc(hwnd: win32.HWND, message: u32, wparam: win32.WPARAM, lparam: win32.L
             return 0;
         },
         win32.WM_DESTROY => {
+            _ = win32.WTSUnRegisterSessionNotification(hwnd);
             current.table.windowGoing(window.ui);
             win32.PostQuitMessage(0);
             return 0;
@@ -291,6 +309,7 @@ fn wndProc(hwnd: win32.HWND, message: u32, wparam: win32.WPARAM, lparam: win32.L
         win32.WM_LBUTTONDOWN, win32.WM_MBUTTONDOWN, win32.WM_RBUTTONDOWN => _ = win32.SetCapture(hwnd),
         win32.WM_LBUTTONUP, win32.WM_MBUTTONUP, win32.WM_RBUTTONUP, win32.WM_KILLFOCUS => _ = win32.ReleaseCapture(),
         win32.WM_ACTIVATE => if (wparam & 0xffff != win32.WA_INACTIVE) {
+            retryGpu(true);
             current.table.activated(window.ui);
             redraw(hwnd);
         },
@@ -354,10 +373,11 @@ fn frame(hwnd: win32.HWND) !void {
         .y1 = @intCast(std.math.clamp(ps.rcPaint.bottom, 0, client.bottom)),
     };
     const any_asked = asked.x0 < asked.x1 and asked.y0 < asked.y1;
-    if (w.gpu) |*g| {
+    if (w.gpu.frame) |*g| {
         try check(current.table.draw(w.ui, .gpu, &bucket));
-        if (g.frame(w.gpa, arena, &w.damage, bucket, width, height, any_asked)) |_| {
+        if (w.gpu.takeFault()) |err| closeGpu(err) else if (g.frame(w.gpa, arena, &w.damage, bucket, width, height, any_asked)) |presented| {
             flush = false;
+            if (presented) say(w.gpu.presented());
             g.writeShown(w.gpa) catch |err| status("The frame was not captured ({s})", err);
         } else |err| switch (err) {
             error.OutOfMemory => return err,
@@ -365,7 +385,7 @@ fn frame(hwnd: win32.HWND) !void {
             else => closeGpu(err),
         }
     }
-    if (w.gpu == null) {
+    if (w.gpu.frame == null) {
         if (w.surface.width != width or w.surface.height != height or w.bgra.len == 0) {
             const resized: rgl.Surface = try .init(w.gpa, width, height, .{ .sw = .{} });
             w.surface.deinit(w.gpa);
@@ -422,27 +442,41 @@ fn takeIn(hwnd: win32.HWND) !void {
     }
 }
 
-/// Draws the frames on the GPU when it can; the status bar says why not
-/// when the setting asked for it.
-fn openGpu(instance: ?win32.HINSTANCE, renderer: line.Renderer) void {
-    window.gpu = GpuFrame.open(window.gpa, instance orelse return, window.hwnd) catch |err| {
-        if (renderer == .vulkan) status("Vulkan could not be used ({s}); the frames are drawn in software", err);
-        return;
-    };
-}
-
 /// Goes back to the software surface after `err` on the GPU, drawing the
 /// next frame whole.
 fn closeGpu(err: anyerror) void {
-    if (window.gpu) |*g| g.close(window.gpa);
-    window.gpu = null;
+    say(window.gpu.frameFailed(window.gpa, err));
     window.damage.invalidate();
-    status("Vulkan failed ({s}); the frames are drawn in software", err);
+}
+
+/// Tries the GPU again after it failed, at its timer or, for an event that
+/// may end the failure (`nudged`), at once; the next frame draws on it whole.
+fn retryGpu(nudged: bool) void {
+    const g = &window.gpu;
+    say(if (nudged) g.nudge(window.gpa) else g.tryAgain(window.gpa));
+    if (g.frame == null) return;
+    window.damage.invalidate();
+    redraw(window.hwnd);
+}
+
+/// Says in the status bar which way the frames are drawn after a change.
+fn say(what: WindowGpu.Say) void {
+    switch (what) {
+        .nothing => {},
+        .not_used => |err| status("Vulkan could not be used ({s}); the frames are drawn in software", err),
+        .failed => |f| if (f.again) {
+            status("Vulkan failed ({s}); the frames are drawn in software until it is tried again", f.err);
+        } else status("Vulkan failed ({s}); the frames are drawn in software", f.err),
+        .back => {
+            const text: []const u8 = "The frames are drawn on Vulkan again";
+            current.table.status(window.ui, &text);
+        },
+    }
 }
 
 fn capture(n: usize) !void {
     const prefix = window.capture orelse return;
-    const g = if (window.gpu) |*g| g else return error.NoGpu;
+    const g = if (window.gpu.frame) |*g| g else return error.NoGpu;
     try g.capture(window.gpa, window.io, prefix, n);
     // the next frame presents the image asked for
     redraw(window.hwnd);

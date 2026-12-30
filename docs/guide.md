@@ -30,7 +30,7 @@ Many keys are Visual Studio's; those of the debugger, the panels and the tabs ar
 
 ### Drawing
 
-RIPTIDE draws on the GPU through Vulkan where it can, and on the processor elsewhere. `renderer` in the user file chooses: `auto`, `vulkan` (which says in the status bar when it falls back) or `software`.
+RIPTIDE draws on the GPU through Vulkan where it can, and on the processor elsewhere. `renderer` in the user file chooses: `auto`, `vulkan` (which says in the status bar when it falls back) or `software`. When Vulkan fails while RIPTIDE runs (a screen saver or the lock screen can make it), the window goes on in software and the status bar says so; it tries Vulkan again a little later, and at once when the display changes, the computer is unlocked or the window is activated, and the status bar says when the frames are drawn on Vulkan again.
 
 ### Settings
 
