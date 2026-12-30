@@ -44,6 +44,9 @@ pub const Params = struct {
     /// In pixels.
     tab_size: f32,
     line_height: f32,
+    /// How far the rows are below the slice's top, where its border and its
+    /// columns stay.
+    top_space: f32 = 0,
     /// Zero without line numbers.
     line_num_width: f32,
     /// How far the line numbers float right of the slice's start: the
@@ -162,6 +165,7 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
         .rows = p.rows,
         .parts = p.parts,
         .line_height = p.line_height,
+        .top_space = p.top_space,
         .margin_width = p.margin_width,
         .float_off = p.margin_float_off,
         .font = p.font,
@@ -172,6 +176,7 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
         .rows = p.rows,
         .parts = p.parts,
         .line_height = p.line_height,
+        .top_space = p.top_space,
         .width = p.annotation_width,
         .float_off = p.margin_float_off + margins_w,
         .font = p.font,
@@ -183,9 +188,10 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
         defer _ = ui.popTag();
         _ = try ui.setNext(.fixed_x, @floor(p.margin_float_off + margins_w + p.annotation_width));
         _ = try ui.setNext(.pref_width, .px(p.line_num_width, 1));
-        _ = try ui.setNext(.pref_height, .px(all_height, 1));
+        _ = try ui.setNext(.pref_height, .px(all_height + p.top_space, 1));
         _ = try ui.setNext(.flags, flag.draw_side_right);
         _ = try ui.columnBegin();
+        if (p.top_space > 0) _ = try ui.spacer(.px(p.top_space, 1));
         _ = try ui.push(.pref_height, .px(p.line_height, 1));
         _ = try ui.push(.font, p.font);
         _ = try ui.push(.font_size, p.font_size);
@@ -217,7 +223,7 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
     }
     if (gutter > 0) {
         _ = try ui.setNext(.pref_width, .px(gutter, 1));
-        _ = try ui.setNext(.pref_height, .px(all_height, 1));
+        _ = try ui.setNext(.pref_height, .px(all_height + p.top_space, 1));
         _ = try ui.setNext(.fixed_x, @floor(p.margin_float_off));
         _ = try ui.buildBoxFromKey(flag.draw_background_blur | flag.draw_background | flag.draw_drop_shadow, .zero);
     }
@@ -225,12 +231,12 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
     // the box the mouse acts on, over the numbers and the lines
     _ = try ui.setNext(.hover_cursor, .i_bar);
     _ = try ui.setNext(.pref_width, .px(p.text_max_width, 1));
-    _ = try ui.setNext(.pref_height, .px(all_height, 1));
+    _ = try ui.setNext(.pref_height, .px(all_height + p.top_space, 1));
     const container = try ui.buildBoxFromString(flag.mouse_clickable, "text_container");
 
     // the mouse's row and offset
     const rows_f: f32 = @floatFromInt(count);
-    const row_f = std.math.clamp(@floor((ui.mouse.y - container.rect.min.y) / p.line_height), 0, @max(rows_f - 1, 0));
+    const row_f = std.math.clamp(@floor((ui.mouse.y - container.rect.min.y - p.top_space) / p.line_height), 0, @max(rows_f - 1, 0));
     const mouse_row: usize = @intFromFloat(row_f);
     var mouse_off: u64 = 0;
     var mouse_line: Range = .{ .min = 0, .max = 0 };
@@ -283,9 +289,10 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
             _ = try ui.buildBoxFromKey(0, .zero);
         }
         _ = try ui.setNext(.pref_width, .pct(1, 0));
-        _ = try ui.setNext(.pref_height, .px(all_height, 1));
+        _ = try ui.setNext(.pref_height, .px(all_height + p.top_space, 1));
         _ = try ui.columnBegin();
         defer _ = ui.columnEnd();
+        if (p.top_space > 0) _ = try ui.spacer(.px(p.top_space, 1));
         _ = try ui.push(.pref_height, .px(p.line_height, 1));
         defer _ = ui.pop(.pref_height);
         _ = try ui.push(.font, p.font);
@@ -343,6 +350,7 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
                 .font_size = p.font_size,
                 .tab_size = p.tab_size,
                 .line_height = p.line_height,
+                .top_space = p.top_space,
             };
             ui.equipCustomDraw(box, drawLine, d);
             if (d.unusual.len != 0) ui.equipCustomUnderdraw(box, drawUnder, d);
@@ -389,6 +397,7 @@ const LineDraw = struct {
     font_size: f32,
     tab_size: f32,
     line_height: f32,
+    top_space: f32,
 
     fn px(self: *const LineDraw, box: *const Box, off: u64) fnt.Error!f32 {
         return (try self.place(box, off)).x;
@@ -512,7 +521,7 @@ fn drawLine(box: *Box, bucket: *Bucket, arena: Allocator, user_data: ?*anyopaque
         const y1 = box.rect.max.y + d.font_size * 0.125;
         _ = try bucket.rect(arena, .{ .min = .{ .x = tp.x + off_px, .y = y0 }, .max = .{ .x = tp.x + off_px + thickness, .y = y1 } }, cursor_color, 1, 0, 0);
         if (i != d.primary) continue;
-        const cy = d.container.rect.min.y + @as(f32, @floatFromInt(d.row)) * d.line_height - d.font_size * 0.125;
+        const cy = d.container.rect.min.y + d.top_space + @as(f32, @floatFromInt(d.row)) * d.line_height - d.font_size * 0.125;
         const cy_anim = try ui.animate(.fromString(d.container.key, "cursor_y_px"), cy, .{ .initial = cy });
         const cx_anim = try ui.animate(.fromString(d.container.key, "cursor_off_px"), off_px, .{ .initial = off_px });
         if (!d.trail) continue;

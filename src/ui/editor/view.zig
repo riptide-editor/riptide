@@ -157,6 +157,9 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
     const big_glyph = if (ui.font_cache) |c| try c.columnSize(params.font, size, flags) else size / 2;
     const tab_px = big_glyph * @as(f32, @floatFromInt(params.tab_width));
     const line_height = line_height_mod.pixels(size, params.line_height);
+    // what the first row is moved down by, for the glyphs that rise above it
+    // and under the panel's border on the view's top pixel (#993)
+    const inset = if (ui.font_cache) |c| line_height_mod.overshoot(c.metrics(params.font, size), line_height, 1) else 0;
     const bar = @floor(main_font_size * 1.5);
     const area: PointF32 = .{ .x = @max(0, dim.x - bar), .y = @max(0, dim.y - bar) };
     const possible_rows: i64 = @as(i64, @intFromFloat(area.y / line_height)) + 1;
@@ -293,6 +296,8 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
     _ = try ui.setNext(.pref_height, .px(area.y, 1));
     _ = try ui.setNext(.child_layout_axis, .y);
     const area_box = try ui.buildBoxFromString(flag.clip | flag.scroll | flag.allow_overflow_x | flag.allow_overflow_y, try std.mem.concat(arena, u8, &.{ "###code_area_", string }));
+    // the rows lower than the slice's top at the start; the inset scrolls away within the first row
+    var top_space: f32 = 0;
     {
         _ = try ui.push(.parent, area_box);
         defer _ = ui.pop(.parent);
@@ -300,11 +305,13 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
         area_box.view_off.x = @as(f32, @floatFromInt(st.scroll.x.idx)) + st.scroll.x.off;
         area_box.view_off.y = line_height * @rem(off, 1) + line_height * f(off < 0) - line_height * f(off == -1 and st.scroll.y.idx == 1);
         area_box.view_off_target = area_box.view_off;
+        if (first == 0) top_space = inset * @max(0, 1 - area_box.view_off.y / line_height);
         const sp: slice_mod.Params = .{
             .font = params.font,
             .font_size = size,
             .tab_size = tab_px,
             .line_height = line_height,
+            .top_space = top_space,
             .line_num_width = line_num_width,
             .margin_float_off = area_box.view_off.x,
             .text_max_width = @floatFromInt(line_size_x),
@@ -349,10 +356,10 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
         result.clicked = sig.base.clicked();
         const held = !ui.activeKey(.left).isZero() or !ui.activeKey(.middle).isZero() or !ui.activeKey(.right).isZero();
         if (sig.base.hovering() and !held and count > 0) {
-            const row_f = std.math.clamp(@floor((ui.mouse.y - sig.base.box.rect.min.y) / line_height), 0, @as(f32, @floatFromInt(count - 1)));
+            const row_f = std.math.clamp(@floor((ui.mouse.y - sig.base.box.rect.min.y - top_space) / line_height), 0, @as(f32, @floatFromInt(count - 1)));
             result.hover = .{
                 .off = sig.mouse_off,
-                .anchor = .{ .x = ui.mouse.x, .y = sig.base.box.rect.min.y + (row_f + 1) * line_height },
+                .anchor = .{ .x = ui.mouse.x, .y = sig.base.box.rect.min.y + top_space + (row_f + 1) * line_height },
                 .row_x = sig.row_x,
                 .row_min = sig.row_min,
                 .row_text = sig.row_text,
@@ -418,7 +425,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
         const r = area_box.rect;
         result.cursor_anchor = .{
             .x = r.min.x + gutter + size + adv - area_box.view_off.x,
-            .y = r.min.y + @as(f32, @floatFromInt(i + 1)) * line_height - area_box.view_off.y,
+            .y = r.min.y + top_space + @as(f32, @floatFromInt(i + 1)) * line_height - area_box.view_off.y,
         };
     }
 
