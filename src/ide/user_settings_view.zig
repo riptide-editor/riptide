@@ -57,7 +57,7 @@ pub const TabState = struct {
     save_len: usize = 0,
 };
 
-const FontField = enum { main_font, code_font, font, fallback_fonts };
+const FontField = enum { main_font, code_font, font, fallback_fonts, font_features };
 
 const Row = union(enum) {
     heading: []const u8,
@@ -117,7 +117,7 @@ fn buildOf(ctx: Context, target: Target) core.Error!void {
             if (fonts.use_alternative_font_for_ui orelse true) {
                 try rows.appendSlice(arena, &.{ .{ .font = .main_font }, .{ .font = .code_font } });
             } else try rows.append(arena, .{ .font = .font });
-            try rows.appendSlice(arena, &.{ .{ .font = .fallback_fonts }, .contextual_alternates });
+            try rows.appendSlice(arena, &.{ .{ .font = .fallback_fonts }, .contextual_alternates, .{ .font = .font_features } });
             try rows.appendSlice(arena, &.{ .{ .heading = "Editor" }, .unusual_characters, .restore_session, .{ .heading = "Packages" }, .package_index, .{ .heading = "Debug info" }, .auto_download, .symbol_path, .infer_parameters, .{ .heading = "Crash dumps" }, .full_memory_crash_dumps, .{ .heading = "Terminal" }, .terminal_default, .terminal_scrollback, .terminal_host, .keep_running });
             for (0..fr.terminals.profiles.own.items.len) |i| try rows.append(arena, .{ .terminal_profile = i });
             try rows.append(arena, .terminal_add);
@@ -221,6 +221,7 @@ fn row(fr: *Frame, s: *core.State, st: *TabState, target: Target, tab: u64, r: R
                 .code_font => "Code Font",
                 .font => "Font",
                 .fallback_fonts => "Fallback Fonts",
+                .font_features => "Font Features In Code",
             });
             const field = switch (f) {
                 inline else => |t| &@field(fr.font_settings, @tagName(t)),
@@ -237,7 +238,10 @@ fn row(fr: *Frame, s: *core.State, st: *TabState, target: Target, tab: u64, r: R
             try nameCell(s, "Contextual Alternates In Code");
             const on = fr.font_settings.contextual_alternates;
             const sig = try widgets.toggleSwitch(s, on, "###contextual_alternates");
-            if (sig.pressed()) fr.font_settings.contextual_alternates = !on;
+            if (sig.pressed()) {
+                fr.font_settings.contextual_alternates = !on;
+                fr.fonts_changed = true;
+            }
             return .{ .pressed = sig.pressed() };
         },
         .unusual_characters => {

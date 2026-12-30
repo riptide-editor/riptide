@@ -184,6 +184,7 @@ fn init(self: *Interface, start: *const line.Start, made: *line.Made) !void {
     try fr.init(gpa, .{ .main = opened.main, .code = opened.code, .icons = icon_font, .strong = faces.strong, .emphasis = faces.emphasis, .strong_emphasis = faces.strong_emphasis }, user);
     errdefer fr.deinit();
     self.bind();
+    fr.code_features = opened.features.tags.len != 0;
     fr.keepCopiesIn(saver.folder);
     fr.user_path = start.user_path;
     try fr.symbols.fromEnvironment(start.nt_symbol_path);
