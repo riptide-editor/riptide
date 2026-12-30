@@ -62,7 +62,7 @@ pub fn labelMultiline(ui: *State, max: f32, string: []const u8) fnt.Error!void {
     _ = try ui.buildBoxFromKey(0, .zero);
     const one: []const []const u8 = &.{string};
     const lines = if (ui.font_cache) |c| (if (ui.top(.font)) |f|
-        try c.wrappedLines(ui.buildArena(), f, ui.top(.font_size), 0, ui.top(.tab_size), string, max)
+        try c.wrappedLines(ui.buildArena(), f, ui.top(.font_size), 0, ui.top(.tab_size), ui.top(.text_raster_flags), string, max)
     else
         one) else one;
     for (lines) |line| _ = try label(ui, line);

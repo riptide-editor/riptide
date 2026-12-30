@@ -278,5 +278,5 @@ pub fn textPosition(self: *const Box, cache: ?*fnt.Cache) PointF32 {
 pub fn charPosFromXy(self: *const Box, cache: ?*fnt.Cache, xy: PointF32) fnt.Error!usize {
     const c = cache orelse return 0;
     const f = self.font orelse return 0;
-    return c.charPosFromX(f, self.font_size, 0, self.tab_size, self.displayString(), xy.x - self.textPosition(cache).x);
+    return c.charPosFromX(f, self.font_size, 0, self.tab_size, self.text_raster_flags, self.displayString(), xy.x - self.textPosition(cache).x);
 }

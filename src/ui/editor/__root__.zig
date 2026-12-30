@@ -38,6 +38,7 @@ pub const Fold = folds.Fold;
 pub const Folder = folds.Folder;
 
 test {
+    _ = @import("_test/advance.zig");
     _ = @import("_test/annotations.zig");
     _ = @import("_test/assist.zig");
     _ = @import("_test/cursors.zig");
