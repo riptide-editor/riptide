@@ -6,6 +6,7 @@ const std = @import("std");
 const carried = @import("carried_fonts");
 const font = @import("rstd").rgl.font.cache;
 const core = @import("../../ui/core/__root__.zig");
+const editor_line_height = @import("../../ui/editor/__root__.zig").line_height;
 const fake_files = @import("../../packages/_test/fake_files.zig");
 const font_settings = @import("../font_settings.zig");
 const frame_test = @import("frame.zig");
@@ -251,4 +252,21 @@ test "ide themes: main_font and code_font name the two fonts; none, the defaults
     const none = try empty.write(testing.allocator);
     defer testing.allocator.free(none);
     try testing.expectEqualStrings("", none);
+}
+
+test "ide themes: line_height, a multiple of the font size, read and written; out of range, the default" {
+    var s = try font_settings.read(testing.allocator, "line_height: 1.25\n");
+    defer s.deinit();
+    try testing.expectEqual(@as(f32, 1.25), s.lineHeight());
+    const text = try s.write(testing.allocator);
+    defer testing.allocator.free(text);
+    var back = try font_settings.read(testing.allocator, text);
+    defer back.deinit();
+    try testing.expectEqual(@as(?f32, 1.25), back.line_height);
+    for ([_][]const u8{ "line_height: 9\n", "line_height: tall\n", "line_height: 0\n", "" }) |t| {
+        var other = try font_settings.read(testing.allocator, t);
+        defer other.deinit();
+        try testing.expect(other.line_height == null);
+        try testing.expectEqual(editor_line_height.default, other.lineHeight());
+    }
 }

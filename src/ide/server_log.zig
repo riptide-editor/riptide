@@ -106,7 +106,7 @@ fn build(ctx: Context, lang: Language) core.Error!void {
         if (buf.primarySelection().cursor == buf.len()) st.ed.contain_cursor = true;
     }
     const key = try s.buildArena().print("server_log_{d}", .{ctx.tab.id});
-    const params: ui.editor.Params = .{ .font = fr.fonts.code, .font_size = s.top(.font_size), .read_only = true };
+    const params: ui.editor.Params = .{ .font = fr.fonts.code, .font_size = s.top(.font_size), .line_height = fr.font_settings.lineHeight(), .read_only = true };
     const r = try ui.editor.build(s, buf, &st.ed, ctx.rect.size(), params, key);
     if (r.pressed) try fr.panel_frame.push(.focus_panel, .{ .panel = ctx.tab.panel.id });
 }
