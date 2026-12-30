@@ -117,19 +117,20 @@ test "ide packages: a font package's font is a fallback font once installed, unt
     f.frame.packages.fetcher = files.fetcher();
     try f.step();
     try f.step();
-    // the two RIPTIDE carries
-    try testing.expectEqual(2, f.cache.fallbacks.items.len);
+    // the three RIPTIDE carries
+    try testing.expectEqual(3, f.cache.fallbacks.items.len);
     try f.frame.queue.push("install_package", .{ .string = "noto-sans-jp" });
     try waitJob(&f);
     try f.step();
     try testing.expectEqualStrings("Noto Sans JP 2.4.0 installed", f.frame.status);
-    try testing.expectEqual(3, f.cache.fallbacks.items.len);
-    const first: fnt.Tag = f.cache.fallbacks.items[0];
+    try testing.expectEqual(4, f.cache.fallbacks.items.len);
+    // after Symbols Nerd Font
+    const first: fnt.Tag = f.cache.fallbacks.items[1];
     try testing.expect(std.mem.endsWith(u8, f.cache.pathFromTag(first), "noto-sans-jp\\2.4.0\\NotoSansJP-Regular.otf"));
     try f.frame.queue.push("remove_package", .{ .string = "noto-sans-jp" });
     try waitJob(&f);
     try f.step();
-    try testing.expectEqual(2, f.cache.fallbacks.items.len);
+    try testing.expectEqual(3, f.cache.fallbacks.items.len);
 }
 
 test "ide packages: a shell package's profile once installed, kept while a terminal runs it" {

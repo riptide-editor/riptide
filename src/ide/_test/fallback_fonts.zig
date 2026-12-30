@@ -11,8 +11,30 @@ const fnt = @import("rstd").rgl.font.cache;
 
 const testing = std.testing;
 
-test "fallback fonts: the carried fonts' licenses are those in licenses/" {
-    for (carried.licenses) |l| try testing.expectEqualStrings(l[0], l[1]);
+test "fallback fonts: the carried fonts' licenses are those in licenses/, with line feeds alone" {
+    for (carried.licenses) |l| {
+        const lf = try std.mem.replaceOwned(u8, testing.allocator, l[0], "\r\n", "\n");
+        defer testing.allocator.free(lf);
+        try testing.expectEqualStrings(lf, l[1]);
+    }
+}
+
+test "fallback fonts: the icons of Nerd Fonts in the interface's font, which lacks them" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var cache: fnt.Cache = .init(testing.allocator);
+    defer cache.deinit();
+    const main = try fonts.open(&cache, fonts.main);
+    try cache.setFallbacks((try fallback_fonts.open(arena.allocator(), &cache, testing.io, "", &.{})).tags);
+    const missing = (try cache.runFromString(main, 11, 0, 0, .{}, "\u{10FFFD}")).pieces[0];
+    // Powerline, Font Awesome, Material Design, Seti, Codicons
+    for ([_][]const u8{ "\u{E0B0}", "\u{F015}", "\u{F0001}", "\u{E5FA}", "\u{EA60}" }) |s| {
+        const run = try cache.runFromString(main, 11, 0, 0, .{}, s);
+        try testing.expectEqual(1, run.pieces.len);
+        const p = run.pieces[0];
+        try testing.expect(p.texture != null and !p.colored);
+        try testing.expect(p.advance != missing.advance or !std.meta.eql(p.subrect, missing.subrect));
+    }
 }
 
 test "fallback fonts: ideographs, kana and Hangul, and emoji in colors, each one glyph" {
@@ -22,7 +44,7 @@ test "fallback fonts: ideographs, kana and Hangul, and emoji in colors, each one
     defer cache.deinit();
     const code = try fonts.open(&cache, fonts.code);
     const opened = try fallback_fonts.open(arena.allocator(), &cache, testing.io, "", &.{});
-    try testing.expectEqual(2, opened.tags.len);
+    try testing.expectEqual(3, opened.tags.len);
     try testing.expect(opened.failed == null);
     try cache.setFallbacks(opened.tags);
     const missing = (try cache.runFromString(code, 11, 0, 0, .{}, "\u{10FFFD}")).pieces[0];
@@ -53,7 +75,7 @@ test "fallback fonts: ideographs, kana and Hangul, and emoji in colors, each one
     }
 }
 
-test "fallback fonts: the setting's come first, then the packages', then the carried" {
+test "fallback fonts: Symbols Nerd Font first, then the setting's, then the packages', then the other carried" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -67,8 +89,8 @@ test "fallback fonts: the setting's come first, then the packages', then the car
     // a file, a font that is not there, and a package taken out of its order
     const opened = try fallback_fonts.open(a, &cache, testing.io, try a.print("{s}c.ttf; no such font.ttf ;font-b;", .{at}), &installed);
     try testing.expectEqualStrings("no such font.ttf", opened.failed orelse return error.TestUnexpectedResult);
-    try testing.expectEqual(5, opened.tags.len);
-    for ([_][]const u8{ "c.ttf", "b.ttf", "a.ttf", "", "" }, opened.tags) |want, tag| {
+    try testing.expectEqual(6, opened.tags.len);
+    for ([_][]const u8{ "", "c.ttf", "b.ttf", "a.ttf", "", "" }, opened.tags) |want, tag| {
         try testing.expectEqualStrings(want, std.Io.Dir.path.basename(cache.pathFromTag(tag)));
     }
 }
