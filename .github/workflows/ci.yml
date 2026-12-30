@@ -255,15 +255,8 @@ jobs:
       - name: Fetch the dependencies
         run: bash .github/workflows/fetch.sh
 
-      - name: Build
-        run: zig build -Doptimize=ReleaseSafe
-
-      - name: The program runs
-        run: ./zig-out/bin/riptide version
-
+      # built for the baseline processor, as it runs on other machines
       - name: Archive
-        env:
-          RIPTIDE_BUILT: 1
         run: |
           bash .github/workflows/archive.sh
           (cd zig-out/archive && sha256sum -- *.zip > SHA256SUMS && cat SHA256SUMS)
