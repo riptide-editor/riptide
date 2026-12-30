@@ -140,7 +140,7 @@ test "ide terminal row: with contextual alternates each string sees its row" {
     const row = rowOf(screen.row(0), &cache);
     var params: rstd.rgl.drawlist.FStrParams = .{ .font = @fromBackingInt(0), .color = row.colors.fg, .size = 10 };
     for ([_]bool{ false, true }) |on| {
-        params.raster_flags.contextual_alternates = on;
+        params.raster_flags.features = on;
         const pieces = try row.pieces(a, null, params);
         try testing.expectEqual(@as(usize, 3), pieces.len);
         var start: usize = 0;

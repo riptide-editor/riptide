@@ -170,7 +170,7 @@ pub fn pieces(self: *const RowDraw, arena: Allocator, cache: ?*const fnt.Cache, 
         try out.append(arena, piece);
         i = end;
     }
-    if (params.raster_flags.contextual_alternates) try lineUp(arena, out.items);
+    if (params.raster_flags.features) try lineUp(arena, out.items);
     return out.items;
 }
 

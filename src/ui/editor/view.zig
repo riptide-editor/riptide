@@ -59,9 +59,9 @@ pub const Params = struct {
     font_size: f32,
     /// The rows' height as a multiple of the font size (`line_height.zig`).
     line_height: f32 = line_height_mod.default,
-    /// Glyphs as the font's contextual alternates pick them; each keeps its
-    /// advance in a monospaced font.
-    contextual_alternates: bool = false,
+    /// Glyphs as the font cache's OpenType features pick them
+    /// (`Cache.setFeatures`); each character keeps its own advance.
+    font_features: bool = false,
     /// Columns between tab stops.
     tab_width: u64 = 4,
     line_numbers: bool = true,
@@ -256,7 +256,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
         const spans = if (params.highlighter) |h| try h.spans(h.ctx, arena, buf, visible) else &.{};
         const colors = try highlight.palette(ui);
         var fp: rstd.rgl.drawlist.FStrParams = .{ .font = params.font, .raster_flags = ui.top(.text_raster_flags), .color = colors[0], .size = size };
-        fp.raster_flags.contextual_alternates = params.contextual_alternates;
+        fp.raster_flags.features = params.font_features;
         for (lines, ranges, fstrs) |l, r, *fs| fs.* = try highlight.lineFstrs(arena, fp, &colors, l, r, spans);
         if (params.notes.len != 0) {
             const palette = try notes_mod.colors(ui);
