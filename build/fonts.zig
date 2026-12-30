@@ -8,8 +8,6 @@
 //! is a file of the release of RHyperCommitNerdMono, which is built there
 //! and not kept in the tree.
 
-// cspell:ignore rhcnm
-
 const std = @import("std");
 
 /// The folders of the repository RIPTIDE takes files from.
