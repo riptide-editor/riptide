@@ -17,6 +17,7 @@ const debug_margins = @import("debug_margins.zig");
 const folds_mod = @import("folds.zig");
 const highlight = @import("highlight.zig");
 const keys = @import("keys.zig");
+const line_height_mod = @import("line_height.zig");
 const margin = @import("margin.zig");
 const notes_mod = @import("notes.zig");
 const scroll_bar = @import("../widgets/scroll_bar.zig");
@@ -56,6 +57,8 @@ pub const State = struct {
 pub const Params = struct {
     font: fnt.Tag,
     font_size: f32,
+    /// The rows' height as a multiple of the font size (`line_height.zig`).
+    line_height: f32 = line_height_mod.default,
     /// Glyphs as the font's contextual alternates pick them; each keeps its
     /// advance in a monospaced font.
     contextual_alternates: bool = false,
@@ -147,8 +150,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
     const size = params.font_size;
     const big_glyph = if (ui.font_cache) |c| try c.columnSize(params.font, size) else size / 2;
     const tab_px = big_glyph * @as(f32, @floatFromInt(params.tab_width));
-    const metrics = if (ui.font_cache) |c| c.metrics(params.font, size) else rstd.rgl.font.cache.Metrics{};
-    const line_height = @max(1, @ceil(metrics.lineHeight() * 1.5));
+    const line_height = line_height_mod.pixels(size, params.line_height);
     const bar = @floor(main_font_size * 1.5);
     const area: PointF32 = .{ .x = @max(0, dim.x - bar), .y = @max(0, dim.y - bar) };
     const possible_rows: i64 = @as(i64, @intFromFloat(area.y / line_height)) + 1;
