@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes RIPTIDE's release archive, zig-out/archive/riptide-VERSION-x86_64-windows.zip
-# (#402): riptide.exe built ReleaseSafe for any x86-64 processor; the
+# (#402): riptide.exe built ReleaseSafe for x86_64_v2 (what Windows 11 needs); the
 # language servers it carries (.github/servers, pinned by version and
 # SHA-256), installed beside it in packages/ by its own package job, which
 # downloads each and checks its size and hash; and the licenses of all of it
@@ -10,11 +10,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-# the baseline processor, not the builder's own: the archive runs on the
-# users' machines, and a release checks it on another runner (#978)
-zig build -Doptimize=ReleaseSafe -Dcpu=baseline
+# x86_64_v2, not the builder's own processor: the archive runs on the
+# users' machines, and a release checks it on another runner (#978); a hot
+# module that gains at higher levels gets copies for them (rstd.cpu, #998)
+zig build -Doptimize=ReleaseSafe -Dcpu=x86_64_v2
 exe=zig-out/bin/riptide.exe
 version="$("$exe" version | cut -d' ' -f2)"
+bash .github/workflows/levels.sh "$exe"
+"$exe" cpu | grep -qx "floor: v2" || { echo "::error::riptide.exe is not built for x86_64_v2"; exit 1; }
 name="riptide-$version-x86_64-windows"
 stage="zig-out/archive/$name"
 rm -rf zig-out/archive

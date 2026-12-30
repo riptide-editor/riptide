@@ -272,6 +272,7 @@ trusted_projects: { "C:/work/app/default.riptide_project": { agents_run_commands
 | `riptide keep FILE FOLDER` | The process that keeps a project's terminals, which a window starts |
 | `riptide mcp` | The relay that a coding agent in a terminal tab starts |
 | `riptide dap dbgeng` | The debug adapter that `debug_adapter: "dbgeng"` starts |
+| `riptide cpu` | The processor level it runs at, the level found, the cap `RSTD_CPU_LEVEL` sets (`v1` to `v4`), and the level it is built for |
 | `riptide version`, `riptide help` | The version, and every command with its options |
 
 ## Working on RIPTIDE itself

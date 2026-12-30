@@ -255,7 +255,7 @@ jobs:
       - name: Fetch the dependencies
         run: bash .github/workflows/fetch.sh
 
-      # built for the baseline processor, as it runs on other machines
+      # built for x86_64_v2, as it runs on other machines
       - name: Archive
         run: |
           bash .github/workflows/archive.sh
@@ -328,6 +328,11 @@ jobs:
           7z x -bso0 -o./unpacked "dist/$NAME.zip"
           version=$("unpacked/$NAME/riptide.exe" version | cut -d' ' -f2)
           [ "$version" = "$VERSION" ] || { echo "::error::the archive's riptide.exe is $version"; exit 1; }
+
+      # on another runner than the one that built it, at each level
+      # RSTD_CPU_LEVEL can hold it to
+      - name: The archive runs at each processor level
+        run: bash .github/workflows/levels.sh "unpacked/$NAME/riptide.exe"
 
       - name: Signing is not configured
         if: inputs.sign && env.SIGN != 'true'
