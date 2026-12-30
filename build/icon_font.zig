@@ -1,18 +1,18 @@
 //! The icon font the interface draws with (`src/ui/icons`), made by
 //! rstd's `buildutils.addIconFont` from the list `src/ui/icons/icons.zon`
-//! and the package chasingdaylight/fonts (`build.zig.zon`), as the module
+//! and the icon sets of chasingdaylight/fonts (`fonts.zig`), as the module
 //! `icon_font`: the font's bytes (`font`), its license list (`license`)
 //! and the one kept in `licenses/icons.txt` (`committed_license`), which a
 //! test holds equal and `zig build icons-license` rewrites.
 
 const std = @import("std");
 const rstdbuild = @import("rstd").buildutils;
+const fonts = @import("fonts.zig");
 
 const license_path = "licenses/icons.txt";
 
 pub fn module(b: *std.Build) !*std.Build.Module {
-    const fonts = b.dependency("fonts", .{});
-    const made = try rstdbuild.addIconFont(b, .{ .list = b.path("src/ui/icons/icons.zon"), .sources = fonts.path("") });
+    const made = try rstdbuild.addIconFont(b, .{ .list = b.path("src/ui/icons/icons.zon"), .sources = fonts.iconSources(b) });
     const license = made.license(b, "riptide-icons");
     const update = b.addUpdateSourceFiles();
     update.addCopyFileToSource(license, license_path);

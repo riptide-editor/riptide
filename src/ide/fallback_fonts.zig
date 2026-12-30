@@ -1,8 +1,10 @@
 //! The fonts that draw what the user's fonts have no glyph for (#565), in
-//! the order emanspeaks decided: those the setting `fallback_fonts` names,
-//! the installed font packages' it does not, by name, then the two RIPTIDE
-//! carries (`build/carried_fonts.zig`): Droid Sans Fallback for Chinese,
-//! Japanese and Korean, and Noto Color Emoji. The system's come after them
+//! the order emanspeaks decided, after Symbols Nerd Font, which RIPTIDE
+//! carries for the icons of Nerd Fonts that Arimo lacks (#976): those the
+//! setting `fallback_fonts` names, the installed font packages' it does
+//! not, by name, then the two others RIPTIDE carries
+//! (`build/carried_fonts.zig`): Droid Sans Fallback for Chinese, Japanese
+//! and Korean, and Noto Color Emoji. The system's come after them
 //! all (`rgl.font.cache.Cache.useSystemFallback`, asked for by the window).
 
 const std = @import("std");
@@ -24,6 +26,7 @@ pub const Opened = struct {
 pub fn open(arena: Allocator, cache: *fnt.Cache, io: std.Io, named: []const u8, installed: []const FontFile) Allocator.Error!Opened {
     var tags: std.ArrayList(fnt.Tag) = .empty;
     var failed: ?[]const u8 = null;
+    try addCarried(arena, &tags, cache, &.{carried.symbols});
     var it = std.mem.tokenizeScalar(u8, named, ';');
     while (it.next()) |part| {
         const name = std.mem.trim(u8, part, " ");
@@ -36,15 +39,15 @@ pub fn open(arena: Allocator, cache: *fnt.Cache, io: std.Io, named: []const u8, 
     for (installed) |f| if (!try add(arena, &tags, cache, io, f.path)) {
         failed = f.name;
     };
-    try addCarried(arena, &tags, cache);
+    try addCarried(arena, &tags, cache, &.{ carried.ideographs, carried.emoji });
     return .{ .tags = tags.items, .failed = failed };
 }
 
-fn addCarried(arena: Allocator, tags: *std.ArrayList(fnt.Tag), cache: *fnt.Cache) Allocator.Error!void {
-    for ([_][]const u8{ carried.ideographs, carried.emoji }) |data| {
+fn addCarried(arena: Allocator, tags: *std.ArrayList(fnt.Tag), cache: *fnt.Cache, fonts: []const []const u8) Allocator.Error!void {
+    for (fonts) |data| {
         const tag = cache.tagFromData(data) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            // a test opens both
+            // a test opens each
             error.FontInvalid => continue,
         };
         try tags.append(arena, tag);
