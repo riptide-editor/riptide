@@ -47,10 +47,10 @@ const DrawData = struct {
 };
 
 /// How far into `s` the offset `n` is; 0 without a font cache or a font.
-fn width(cache: ?*fnt.Cache, font: ?fnt.Tag, size: f32, tab_size: f32, s: []const u8, n: u64) fnt.Error!f32 {
+fn width(cache: ?*fnt.Cache, font: ?fnt.Tag, size: f32, tab_size: f32, flags: fnt.RasterFlags, s: []const u8, n: u64) fnt.Error!f32 {
     const c = cache orelse return 0;
     const f = font orelse return 0;
-    return (try c.placeOf(f, size, 0, tab_size, s, @intCast(@min(n, s.len)))).x;
+    return (try c.placeOf(f, size, 0, tab_size, flags, s, @intCast(@min(n, s.len)))).x;
 }
 
 /// The cursor, the selection and the cursor's trail, at the text of the
@@ -70,9 +70,9 @@ fn draw(box: *Box, bucket: *Bucket, arena: Allocator, user_data: ?*anyopaque) fn
     const top_size = ui.top(.font_size);
     const tp = box.textPosition(ui.font_cache);
     const s = d.edited_string;
-    const cursor_px = try width(ui.font_cache, box.font, box.font_size, box.tab_size, s, d.cursor);
+    const cursor_px = try width(ui.font_cache, box.font, box.font_size, box.tab_size, box.text_raster_flags, s, d.cursor);
     const animated = try ui.animate(.fromString(box.key, "cursor_off_px"), cursor_px, .{ .initial = cursor_px });
-    const mark_px = try width(ui.font_cache, box.font, box.font_size, box.tab_size, s, d.mark);
+    const mark_px = try width(ui.font_cache, box.font, box.font_size, box.tab_size, box.text_raster_flags, s, d.mark);
     const thickness = @max(1, @floor(box.font_size / 10));
     const y0 = outer.rect.min.y + top_size * 0.5;
     const y1 = outer.rect.max.y - top_size * 0.5;
@@ -181,7 +181,7 @@ fn keyed(ui: *State, edit: *Edit, pre_edit_value: []const u8, string: []const u8
             const font = ui.top(.font);
             const font_size = ui.top(.font_size);
             const tab = ui.top(.tab_size);
-            const total = try width(ui.font_cache, font, font_size, tab, s, s.len);
+            const total = try width(ui.font_cache, font, font_size, tab, ui.top(.text_raster_flags), s, s.len);
             _ = try ui.setNext(.pref_width, .px(total + font_size * 5, 1));
             const text_box = try ui.buildBoxFromString(flag.draw_text | flag.disable_text_trunc, "###editstr");
             const data = try arena.create(DrawData);
@@ -189,7 +189,7 @@ fn keyed(ui: *State, edit: *Edit, pre_edit_value: []const u8, string: []const u8
             try ui.equipDisplayString(text_box, s);
             ui.equipCustomDraw(text_box, draw, data);
             mouse_off = try ui.charPosFromXy(text_box, ui.mouse);
-            cursor_off = try width(ui.font_cache, font, font_size, tab, s, edit.cursor);
+            cursor_off = try width(ui.font_cache, font, font_size, tab, ui.top(.text_raster_flags), s, edit.cursor);
         }
     }
 

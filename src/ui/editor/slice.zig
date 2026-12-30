@@ -127,10 +127,10 @@ pub const Signal = struct {
     debug_click: ?debug_margins.Click = null,
 };
 
-/// The width of `s`; 0 without a font cache.
-pub fn width(ui: *const State, font: fnt.Tag, size: f32, tab_size: f32, s: []const u8) fnt.Error!f32 {
+/// The width of `s` drawn with `flags`; 0 without a font cache.
+pub fn width(ui: *const State, font: fnt.Tag, size: f32, tab_size: f32, flags: fnt.RasterFlags, s: []const u8) fnt.Error!f32 {
     const c = ui.font_cache orelse return 0;
-    return (try c.dimFromString(font, size, 0, tab_size, s)).x;
+    return (try c.dimFromString(font, size, 0, tab_size, flags, s)).x;
 }
 
 /// Builds the rows of `p` keyed by `string`, and takes the mouse's clicks
@@ -240,7 +240,7 @@ pub fn slice(ui: *State, buf: *Buffer, p: *const Params, string: []const u8) fnt
     if (count > 0) {
         mouse_line = p.ranges[mouse_row];
         const x = ui.mouse.x - container.rect.min.x - gutter - padding;
-        const col = if (ui.font_cache) |c| try c.charPosFromX(p.font, p.font_size, 0, p.tab_size, p.lines[mouse_row], x) else 0;
+        const col = if (ui.font_cache) |c| try c.charPosFromX(p.font, p.font_size, 0, p.tab_size, ui.top(.text_raster_flags), p.lines[mouse_row], x) else 0;
         mouse_off = std.math.clamp(mouse_line.min + col, p.ranges[0].min, p.ranges[count - 1].max);
         // a letter and its marks are places of their own to the font
         mouse_off = text.clusters.floor(buf, mouse_off);
@@ -398,7 +398,7 @@ const LineDraw = struct {
     fn place(self: *const LineDraw, box: *const Box, off: u64) fnt.Error!fnt.Place {
         const c = self.ui.font_cache orelse return .{ .x = 0 };
         const n: usize = @intCast(@min(off -| self.range.min, self.line.len));
-        return c.placeOf(box.font orelse return .{ .x = 0 }, box.font_size, 0, self.tab_size, self.line, n);
+        return c.placeOf(box.font orelse return .{ .x = 0 }, box.font_size, 0, self.tab_size, box.text_raster_flags, self.line, n);
     }
 };
 

@@ -34,7 +34,7 @@ const Need = struct { style: []const u8, cells: []f32, fixed: f32 };
 fn textWidth(s: *const core.State, string: []const u8) core.Error!f32 {
     const cache = s.font_cache orelse return 0;
     const font = s.top(.font) orelse return 0;
-    return (try cache.dimFromString(font, s.top(.font_size), 0, s.top(.tab_size), string)).x;
+    return (try cache.dimFromString(font, s.top(.font_size), 0, s.top(.tab_size), s.top(.text_raster_flags), string)).x;
 }
 
 /// What `cell` of `row` needs, as `table.build` lays it out.

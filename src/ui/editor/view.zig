@@ -132,12 +132,13 @@ pub const Hover = struct {
     font: fnt.Tag,
     font_size: f32,
     tab_size: f32,
+    raster_flags: fnt.RasterFlags,
 
     /// The x of `off` on the mouse's row, in the window: the row's start
     /// for an offset before it, its end for one after.
     pub fn xOf(self: *const Hover, ui: *const core.State, off: u64) fnt.Error!f32 {
         const n = std.math.clamp(off, self.row_min, self.row_min + self.row_text.len) - self.row_min;
-        return self.row_x + try slice_mod.width(ui, self.font, self.font_size, self.tab_size, self.row_text[0..@intCast(n)]);
+        return self.row_x + try slice_mod.width(ui, self.font, self.font_size, self.tab_size, self.raster_flags, self.row_text[0..@intCast(n)]);
     }
 };
 
@@ -146,9 +147,14 @@ pub const Hover = struct {
 pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: Params, string: []const u8) fnt.Error!Result {
     const arena = ui.buildArena();
     var result: Result = .{};
+    // code at the font's own advances, as browsers and VS Code place text
+    var flags = ui.top(.text_raster_flags);
+    flags.whole_pixel_advance = false;
+    _ = try ui.push(.text_raster_flags, flags);
+    defer _ = ui.pop(.text_raster_flags);
     const main_font_size = ui.bottom(.font_size);
     const size = params.font_size;
-    const big_glyph = if (ui.font_cache) |c| try c.columnSize(params.font, size) else size / 2;
+    const big_glyph = if (ui.font_cache) |c| try c.columnSize(params.font, size, flags) else size / 2;
     const tab_px = big_glyph * @as(f32, @floatFromInt(params.tab_width));
     const line_height = line_height_mod.pixels(size, params.line_height);
     const bar = @floor(main_font_size * 1.5);
@@ -353,6 +359,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
                 .font = params.font,
                 .font_size = size,
                 .tab_size = tab_px,
+                .raster_flags = flags,
             };
         }
         if (sig.base.dragging()) {
@@ -370,7 +377,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
     }
     if (st.center_cursor) {
         st.center_cursor = false;
-        const adv = try cursorAdvance(ui, buf, cursor, params.font, size, tab_px);
+        const adv = try cursorAdvance(ui, buf, cursor, params.font, size, tab_px, flags);
         st.scroll.x.targetIdx(std.math.clamp(@as(i64, @intFromFloat(adv - area.x / 2)), range_x.min, range_x.max));
         st.scroll.y.targetIdx(std.math.clamp(cursor_row - @divTrunc(possible_rows, 2) + 2, range_y.min, range_y.max));
         snap = .{ false, false };
@@ -381,7 +388,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
         }
     }
     if (snap[0] and wrap_columns == 0) {
-        const adv = try cursorAdvance(ui, buf, cursor, params.font, size, tab_px);
+        const adv = try cursorAdvance(ui, buf, cursor, params.font, size, tab_px, flags);
         const cursor_off: i64 = @intFromFloat(adv + gutter);
         const vis_min = st.scroll.x.idx;
         const vis_max = st.scroll.x.idx + @as(i64, @intFromFloat(area.x));
@@ -407,7 +414,7 @@ pub fn build(ui: *core.State, buf: *Buffer, st: *State, dim: PointF32, params: P
     // where the cursor is in the window, from the last build's places
     if (lay.rowOf(cursor)) |i| {
         const at: usize = @intCast(@min(cursor, ranges[i].max) - ranges[i].min);
-        const adv = try slice_mod.width(ui, params.font, size, tab_px, lines[i][0..at]);
+        const adv = try slice_mod.width(ui, params.font, size, tab_px, flags, lines[i][0..at]);
         const r = area_box.rect;
         result.cursor_anchor = .{
             .x = r.min.x + gutter + size + adv - area_box.view_off.x,
@@ -485,10 +492,10 @@ fn occurrence(arena: Allocator, buf: *const Buffer) Allocator.Error![]const u8 {
 }
 
 /// The width of the cursor's line before it.
-fn cursorAdvance(ui: *core.State, buf: *const Buffer, cursor: u64, font: fnt.Tag, size: f32, tab_px: f32) fnt.Error!f32 {
+fn cursorAdvance(ui: *core.State, buf: *const Buffer, cursor: u64, font: fnt.Tag, size: f32, tab_px: f32, flags: fnt.RasterFlags) fnt.Error!f32 {
     const line = buf.lineRange(buf.lineOf(cursor));
     const before = try buf.slice(ui.buildArena(), .{ .min = line.min, .max = @min(cursor, line.max) });
-    return slice_mod.width(ui, font, size, tab_px, before);
+    return slice_mod.width(ui, font, size, tab_px, flags, before);
 }
 
 fn f(b: bool) f32 {

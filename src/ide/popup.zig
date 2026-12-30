@@ -141,7 +141,7 @@ fn wrap(fr: *const Frame, s: *State, desc: []const u8, max: f32) core.Error![]co
     var it = std.mem.splitScalar(u8, desc, '\n');
     while (it.next()) |line| {
         const cache = s.font_cache orelse return arena.dupe([]const u8, &.{desc});
-        try out.appendSlice(arena, try cache.wrappedLines(arena, fr.fonts.main, s.top(.font_size), 0, s.top(.tab_size), line, max));
+        try out.appendSlice(arena, try cache.wrappedLines(arena, fr.fonts.main, s.top(.font_size), 0, s.top(.tab_size), s.top(.text_raster_flags), line, max));
     }
     return out.items;
 }

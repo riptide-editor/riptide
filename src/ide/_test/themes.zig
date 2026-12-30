@@ -189,11 +189,11 @@ test "ide themes: with no font named the carried ones are opened, the main one w
     for (6..25) |pt| for ([_]font.Tag{ own.main, own.code, own.faces.strong orelse own.main, own.faces.emphasis orelse own.main, own.faces.strong_emphasis orelse own.main }) |tag| {
         const size: f32 = @floatFromInt(pt);
         const drawn = try cache.runFromString(tag, size, 0, 0, .{ .smooth = true, .hinted = true }, &ascii);
-        try testing.expectEqual((try cache.dimFromString(tag, size, 0, 0, &ascii)).x, drawn.dim.x);
+        try testing.expectEqual((try cache.dimFromString(tag, size, 0, 0, .{}, &ascii)).x, drawn.dim.x);
     };
     // every letter of the code's font is as wide, its icons too
-    const cell = try cache.columnSize(own.code, 11);
-    for ([_][]const u8{ "i", "W", "\u{2500}", "\u{E0B0}", "\u{F015}" }) |c| try testing.expectApproxEqAbs(cell, (try cache.dimFromString(own.code, 11, 0, 0, c)).x, 0.01);
+    const cell = try cache.columnSize(own.code, 11, .{});
+    for ([_][]const u8{ "i", "W", "\u{2500}", "\u{E0B0}", "\u{F015}" }) |c| try testing.expectApproxEqAbs(cell, (try cache.dimFromString(own.code, 11, 0, 0, .{}, c)).x, 0.01);
     // one that cannot be read leaves the carried ones
     try s.set(&s.main_font, "no such font.ttf");
     const kept = try s.open(arena.allocator(), &cache, testing.io);

@@ -133,7 +133,7 @@ pub fn build(ctx: Context) core.Error!void {
     const cache = s.font_cache orelse return;
     const font = fr.fonts.code;
     const size = s.top(.font_size);
-    const char_w = @max(1, try cache.columnSize(font, size));
+    const char_w = @max(1, try cache.columnSize(font, size, s.top(.text_raster_flags)));
     // the editor's rows, but no shorter than the font's own line, which its glyphs fill
     const line_h = @max(ui.editor.line_height.pixels(size, fr.font_settings.lineHeight()), @ceil(cache.metrics(font, size).lineHeight()));
     const pad = @floor(size * 0.5);

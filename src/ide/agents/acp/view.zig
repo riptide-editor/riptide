@@ -72,7 +72,7 @@ fn wrapLine(ctx: ?*anyopaque, arena: Allocator, line: []const u8, code: bool) Al
     if (line.len == 0) return arena.dupe([]const u8, &.{""});
     const cache = w.s.font_cache orelse return arena.dupe([]const u8, &.{line});
     const f = (if (code) w.code else w.main) orelse return arena.dupe([]const u8, &.{line});
-    return cache.wrappedLines(arena, f, w.s.top(.font_size), 0, w.s.top(.tab_size), line, w.max) catch |err| switch (err) {
+    return cache.wrappedLines(arena, f, w.s.top(.font_size), 0, w.s.top(.tab_size), w.s.top(.text_raster_flags), line, w.max) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => arena.dupe([]const u8, &.{line}),
     };
