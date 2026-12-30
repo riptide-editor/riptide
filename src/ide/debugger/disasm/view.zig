@@ -178,6 +178,7 @@ pub fn build(ctx: Context) core.Error!void {
         const params: editor.Params = .{
             .font = fr.fonts.code,
             .font_size = main_size,
+            .line_height = fr.font_settings.lineHeight(),
             .line_numbers = set.show_line_numbers,
             .line_labels = try labelsOf(a, info),
             .read_only = true,

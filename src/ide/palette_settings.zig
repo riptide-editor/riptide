@@ -64,6 +64,7 @@ pub fn userAndProject(fr: *Frame, arena: Allocator, out: *std.ArrayList(Item)) A
             .{ .name = "Code Font", .detail = orDefault(fonts.code_font), .command = user },
         });
     } else try out.append(arena, .{ .name = "Font", .detail = orDefault(fonts.font), .command = user });
+    try out.append(arena, .{ .name = "Line Height", .detail = try arena.print("{d}", .{fonts.lineHeight()}), .command = user });
 
     const io = fr.io orelse return;
     const p = try fr.projects.get(io);

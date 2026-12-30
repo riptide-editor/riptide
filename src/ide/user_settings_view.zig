@@ -17,7 +17,8 @@
 //! (#37). The
 //! theme's row lists the presets and the theme files; a font is a file's
 //! path or a font's name, opened again when it is set, and the fallback
-//! fonts are several, or font packages, separated by `;`; a
+//! fonts are several, or font packages, separated by `;`; the line height
+//! is how tall a row of code is, a multiple of the font size; a
 //! color is its tags and its value, a hexadecimal number with red in the
 //! high byte (`0xff8000ff`). A line edit is edited after a double click
 //! or Return, and Return sets it.
@@ -34,6 +35,7 @@ const Frame = @import("Frame.zig");
 const KeptTerminals = @import("KeptTerminals.zig");
 const Session = @import("session/Session.zig");
 const unusual_setting = @import("unusual_setting.zig");
+const font_settings = @import("font_settings.zig");
 
 const core = ui.core;
 const flag = core.box_flag;
@@ -65,6 +67,7 @@ const Row = union(enum) {
     use_project_theme,
     alternative_font,
     font: FontField,
+    line_height,
     contextual_alternates,
     unusual_characters,
     restore_session,
@@ -117,7 +120,7 @@ fn buildOf(ctx: Context, target: Target) core.Error!void {
             if (fonts.use_alternative_font_for_ui orelse true) {
                 try rows.appendSlice(arena, &.{ .{ .font = .main_font }, .{ .font = .code_font } });
             } else try rows.append(arena, .{ .font = .font });
-            try rows.appendSlice(arena, &.{ .{ .font = .fallback_fonts }, .contextual_alternates, .{ .font = .font_features } });
+            try rows.appendSlice(arena, &.{ .{ .font = .fallback_fonts }, .line_height, .contextual_alternates, .{ .font = .font_features } });
             try rows.appendSlice(arena, &.{ .{ .heading = "Editor" }, .unusual_characters, .restore_session, .{ .heading = "Packages" }, .package_index, .{ .heading = "Debug info" }, .auto_download, .symbol_path, .infer_parameters, .{ .heading = "Crash dumps" }, .full_memory_crash_dumps, .{ .heading = "Terminal" }, .terminal_default, .terminal_scrollback, .terminal_host, .keep_running });
             for (0..fr.terminals.profiles.own.items.len) |i| try rows.append(arena, .{ .terminal_profile = i });
             try rows.append(arena, .terminal_add);
@@ -232,6 +235,13 @@ fn row(fr: *Frame, s: *core.State, st: *TabState, target: Target, tab: u64, r: R
                 try fr.font_settings.set(field, st.edit.text());
                 fr.fonts_changed = true;
             }
+            return .{ .editing = sig.box.has(flag.clip), .pressed = sig.pressed() };
+        },
+        .line_height => {
+            try nameCell(s, "Line Height");
+            _ = try s.setNext(.pref_width, .pct(1, 0));
+            const sig = try widgets.lineEdit(s, &st.edit, try arena.print("{d}", .{fr.font_settings.lineHeight()}), "###line_height");
+            if (sig.committed()) fr.font_settings.line_height = font_settings.lineHeightOf(st.edit.text());
             return .{ .editing = sig.box.has(flag.clip), .pressed = sig.pressed() };
         },
         .contextual_alternates => {

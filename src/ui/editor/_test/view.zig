@@ -125,7 +125,8 @@ test "editor: the wheel scrolls, and a click puts the cursor" {
     try testing.expect(fx.st.scroll.y.idx > 0);
     // settle, then click the start of a row's text
     for (0..30) |_| _ = try fx.frame(true);
-    const row = fx.st.scroll.y.idx + 2;
+    const rows_above: i64 = @intFromFloat(100 / editor.line_height.pixels(12, editor.line_height.default));
+    const row = fx.st.scroll.y.idx + rows_above;
     try fx.h.moveMouse(300, 100);
     try fx.h.press(.left);
     const r = try fx.frame(true);
