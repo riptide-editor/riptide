@@ -28,6 +28,7 @@ pub const Fixture = struct {
     wrap: bool = false,
     debug_marks: ?[]const editor.debug_margins.Mark = null,
     annotations: []const editor.Annotation = &.{},
+    font_features: bool = false,
 
     pub fn init(self: *Fixture, rows: usize) !void {
         self.st = .{};
@@ -37,6 +38,7 @@ pub const Fixture = struct {
         self.wrap = false;
         self.debug_marks = null;
         self.annotations = &.{};
+        self.font_features = false;
         self.cache = .init(testing.allocator);
         errdefer self.cache.deinit();
         self.code = try fonts.open(&self.cache, fonts.code);
@@ -65,7 +67,7 @@ pub const Fixture = struct {
         _ = try ui.setNext(.child_layout_axis, .y);
         const host = try ui.buildBoxFromString(0, "host");
         _ = try ui.push(.parent, host);
-        const r = try editor.build(ui, &self.buf, &self.st, .{ .x = 600, .y = 400 }, .{ .font = self.code, .font_size = 12, .folder = self.folder, .unusual = self.unusual, .saved = self.saved, .wrap = self.wrap, .debug_marks = self.debug_marks, .annotations = self.annotations }, "ed");
+        const r = try editor.build(ui, &self.buf, &self.st, .{ .x = 600, .y = 400 }, .{ .font = self.code, .font_size = 12, .folder = self.folder, .unusual = self.unusual, .saved = self.saved, .wrap = self.wrap, .debug_marks = self.debug_marks, .annotations = self.annotations, .font_features = self.font_features }, "ed");
         _ = ui.pop(.parent);
         try self.h.end();
         return r;
@@ -123,7 +125,8 @@ test "editor: the wheel scrolls, and a click puts the cursor" {
     try testing.expect(fx.st.scroll.y.idx > 0);
     // settle, then click the start of a row's text
     for (0..30) |_| _ = try fx.frame(true);
-    const row = fx.st.scroll.y.idx + 2;
+    const rows_above: i64 = @intFromFloat(100 / editor.line_height.pixels(12, editor.line_height.default));
+    const row = fx.st.scroll.y.idx + rows_above;
     try fx.h.moveMouse(300, 100);
     try fx.h.press(.left);
     const r = try fx.frame(true);

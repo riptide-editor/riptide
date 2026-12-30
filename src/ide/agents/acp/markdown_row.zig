@@ -50,7 +50,7 @@ pub const Fonts = struct {
     fn width(ctx: ?*anyopaque, text: []const u8, style: Style, heading: u8) Allocator.Error!f32 {
         const self: *Fonts = @ptrCast(@alignCast(ctx orelse return 0));
         const cache = self.s.font_cache orelse return 0;
-        const size = cache.dimFromString(fontOf(self.fr, style, heading), sizeOf(self.s, heading), 0, self.s.top(.tab_size), text) catch |err| switch (err) {
+        const size = cache.dimFromString(fontOf(self.fr, style, heading), sizeOf(self.s, heading), 0, self.s.top(.tab_size), self.s.top(.text_raster_flags), text) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             else => return 0,
         };

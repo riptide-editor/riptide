@@ -6,6 +6,7 @@ const std = @import("std");
 const carried = @import("carried_fonts");
 const font = @import("rstd").rgl.font.cache;
 const core = @import("../../ui/core/__root__.zig");
+const editor_line_height = @import("../../ui/editor/__root__.zig").line_height;
 const fake_files = @import("../../packages/_test/fake_files.zig");
 const font_settings = @import("../font_settings.zig");
 const frame_test = @import("frame.zig");
@@ -68,7 +69,7 @@ test "ide themes: colors added, forked and saved as a theme file, which is liste
     var f: Fixture = undefined;
     try f.init();
     defer f.deinit();
-    f.h.size = .{ .x = 1200, .y = 1300 };
+    f.h.size = .{ .x = 1200, .y = 1440 };
     f.frame.io = io;
     f.frame.user_path = try a.print(".zig-cache/tmp/{s}/default.riptide_user", .{tmp.sub_path});
     try f.frame.queue.push("edit_user_theme", .{});
@@ -188,11 +189,11 @@ test "ide themes: with no font named the carried ones are opened, the main one w
     for (6..25) |pt| for ([_]font.Tag{ own.main, own.code, own.faces.strong orelse own.main, own.faces.emphasis orelse own.main, own.faces.strong_emphasis orelse own.main }) |tag| {
         const size: f32 = @floatFromInt(pt);
         const drawn = try cache.runFromString(tag, size, 0, 0, .{ .smooth = true, .hinted = true }, &ascii);
-        try testing.expectEqual((try cache.dimFromString(tag, size, 0, 0, &ascii)).x, drawn.dim.x);
+        try testing.expectEqual((try cache.dimFromString(tag, size, 0, 0, .{}, &ascii)).x, drawn.dim.x);
     };
     // every letter of the code's font is as wide, its icons too
-    const cell = try cache.columnSize(own.code, 11);
-    for ([_][]const u8{ "i", "W", "\u{2500}", "\u{E0B0}", "\u{F015}" }) |c| try testing.expectApproxEqAbs(cell, (try cache.dimFromString(own.code, 11, 0, 0, c)).x, 0.01);
+    const cell = try cache.columnSize(own.code, 11, .{});
+    for ([_][]const u8{ "i", "W", "\u{2500}", "\u{E0B0}", "\u{F015}" }) |c| try testing.expectApproxEqAbs(cell, (try cache.dimFromString(own.code, 11, 0, 0, .{}, c)).x, 0.01);
     // one that cannot be read leaves the carried ones
     try s.set(&s.main_font, "no such font.ttf");
     const kept = try s.open(arena.allocator(), &cache, testing.io);
@@ -251,4 +252,21 @@ test "ide themes: main_font and code_font name the two fonts; none, the defaults
     const none = try empty.write(testing.allocator);
     defer testing.allocator.free(none);
     try testing.expectEqualStrings("", none);
+}
+
+test "ide themes: line_height, a multiple of the font size, read and written; out of range, the default" {
+    var s = try font_settings.read(testing.allocator, "line_height: 1.25\n");
+    defer s.deinit();
+    try testing.expectEqual(@as(f32, 1.25), s.lineHeight());
+    const text = try s.write(testing.allocator);
+    defer testing.allocator.free(text);
+    var back = try font_settings.read(testing.allocator, text);
+    defer back.deinit();
+    try testing.expectEqual(@as(?f32, 1.25), back.line_height);
+    for ([_][]const u8{ "line_height: 9\n", "line_height: tall\n", "line_height: 0\n", "" }) |t| {
+        var other = try font_settings.read(testing.allocator, t);
+        defer other.deinit();
+        try testing.expect(other.line_height == null);
+        try testing.expectEqual(editor_line_height.default, other.lineHeight());
+    }
 }

@@ -134,6 +134,8 @@ pub fn build(ctx: Context) core.Error!void {
         const params: editor.Params = .{
             .font = fr.fonts.code,
             .font_size = main_size,
+            .line_height = fr.font_settings.lineHeight(),
+            .font_features = fr.fonts.code_features,
             .line_numbers = text_settings.lineNumbers(ctx.tab),
             .unusual = if (text_settings.markUnusual(ctx.tab)) fr.unusual_marking else null,
             .prose = code_colors.prose(d),

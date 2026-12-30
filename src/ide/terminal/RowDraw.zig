@@ -170,7 +170,20 @@ pub fn pieces(self: *const RowDraw, arena: Allocator, cache: ?*const fnt.Cache, 
         try out.append(arena, piece);
         i = end;
     }
+    if (params.raster_flags.features) try lineUp(arena, out.items);
     return out.items;
+}
+
+/// Gives the strings of `row`'s pieces their row as their line, so that
+/// the font's contextual alternates look across pieces and colors.
+fn lineUp(arena: Allocator, row: []Piece) Allocator.Error!void {
+    var line: std.ArrayList(u8) = .empty;
+    for (row) |p| for (p.fstrs.items.items) |s| try line.appendSlice(arena, s.string);
+    var start: usize = 0;
+    for (row) |*p| for (p.fstrs.items.items) |*s| {
+        s.context = .{ .line = line.items, .start = start };
+        start += s.string.len;
+    };
 }
 
 /// The characters of `c` when together they are one emoji; null for any other.

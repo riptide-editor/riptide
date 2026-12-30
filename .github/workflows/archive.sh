@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Makes RIPTIDE's release archive, zig-out/archive/riptide-VERSION-x86_64-windows.zip
-# (#402): riptide.exe built ReleaseSafe; the language servers it carries
-# (.github/servers, pinned by version and SHA-256), installed beside it in
-# packages/ by its own package job, which downloads each and checks its size
-# and hash; and the licenses of all of it in licenses/. For CI on Windows
-# (the job downloads through WinHTTP), for a release or by hand: it downloads the
-# servers, so it is not run on a developer's machine.
+# (#402): riptide.exe built ReleaseSafe for any x86-64 processor; the
+# language servers it carries (.github/servers, pinned by version and
+# SHA-256), installed beside it in packages/ by its own package job, which
+# downloads each and checks its size and hash; and the licenses of all of it
+# in licenses/. For CI on Windows (the job downloads through WinHTTP), for a
+# pull request into main, a release, or by hand: it downloads the servers, so
+# it is not run on a developer's machine.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-# RIPTIDE_BUILT: the program is built already (CI signs it before this runs)
-[ -n "${RIPTIDE_BUILT:-}" ] || zig build -Doptimize=ReleaseSafe
+# the baseline processor, not the builder's own: the archive runs on the
+# users' machines, and a release checks it on another runner (#978)
+zig build -Doptimize=ReleaseSafe -Dcpu=baseline
 exe=zig-out/bin/riptide.exe
 version="$("$exe" version | cut -d' ' -f2)"
 name="riptide-$version-x86_64-windows"
@@ -22,8 +24,20 @@ mkdir -p "$stage/index"
 "$exe" package check .github/servers
 cp -R .github/servers "$stage/index/packages"
 cp "$exe" "$stage/"
+# trying again after a pause, as fetch.sh does: a dropped connection would
+# else fail the run (a failed download leaves no partial file)
+tries=5
 for server in .github/servers/*/; do
-  "$exe" package install "$(basename "$server")" --local "$stage"
+  package=$(basename "$server")
+  for ((try = 1; ; try++)); do
+    "$exe" package install "$package" --local "$stage" && break
+    if ((try == tries)); then
+      echo "::error::$package could not be installed in $tries tries"
+      exit 1
+    fi
+    echo "::warning::installing $package failed (try $try of $tries); trying again"
+    sleep $((try * 10))
+  done
 done
 rm -rf "$stage/index" "$stage/downloads"
 # the store as the window reads it

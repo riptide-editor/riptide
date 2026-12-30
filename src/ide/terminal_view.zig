@@ -133,8 +133,9 @@ pub fn build(ctx: Context) core.Error!void {
     const cache = s.font_cache orelse return;
     const font = fr.fonts.code;
     const size = s.top(.font_size);
-    const char_w = @max(1, try cache.columnSize(font, size));
-    const line_h = @max(1, @ceil(cache.metrics(font, size).lineHeight() * 1.3));
+    const char_w = @max(1, try cache.columnSize(font, size, s.top(.text_raster_flags)));
+    // the editor's rows, but no shorter than the font's own line, which its glyphs fill
+    const line_h = @max(ui.editor.line_height.pixels(size, fr.font_settings.lineHeight()), @ceil(cache.metrics(font, size).lineHeight()));
     const pad = @floor(size * 0.5);
     const dim = ctx.rect.size();
     const grid: Pty.Size = .{
@@ -213,7 +214,8 @@ pub fn build(ctx: Context) core.Error!void {
         if (session.pty) |x| try x.setColors(&host);
     }
     const arena = s.buildArena();
-    const params: rstd.rgl.drawlist.FStrParams = .{ .font = font, .raster_flags = s.top(.text_raster_flags), .color = colors.fg, .size = size };
+    var params: rstd.rgl.drawlist.FStrParams = .{ .font = font, .raster_flags = s.top(.text_raster_flags), .color = colors.fg, .size = size };
+    params.raster_flags.features = fr.fonts.code_features;
     const show_cursor = session.scroll == 0 and screen.modes.cursor_visible and session.running() and cursorOn(fr, session, focused, s.input.now_us);
     for (rows[0]..rows[1]) |r| {
         const cells = screen.line(first + r);

@@ -26,13 +26,63 @@
             .url = "https://github.com/zyantific/zydis/archive/refs/tags/v4.1.1.tar.gz",
             .hash = "N-V-__8AAJsW3QCg3rcJXbMXD_5wEt3pBTPTR8ooTX208MAE",
         },
-        .fonts = .{
-            .url = "https://github.com/chasingdaylight/fonts/archive/6b0ac7b6e53bb1b7f3eec6c8b96293d5f04b8294.tar.gz",
-            .hash = "fonts-0.1.0-GSTxUqkVnQOJ6d9Aem3d0bLCUDwKbjQ1wBc1fh2oPJzn",
-        },
         .zycore = .{
             .url = "https://github.com/zyantific/zycore-c/archive/refs/tags/v1.5.2.tar.gz",
             .hash = "N-V-__8AAJe4BwDhgLhC22C6rNfZwfc46h_dlfe00b4_w3dQ",
+        },
+        // chasingdaylight/fonts (build/fonts.zig): the archive of each family folder
+        // RIPTIDE takes, of release v0.1.0, and the release of RHyperCommitNerdMono
+        .codicons = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/codicons.tar.gz",
+            .hash = "codicons-0.1.0-wLWsvulsAwCMnmbIeHGGska9u3H7O3M-X0IzRhbug8DS",
+        },
+        .elusive_icons = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/elusive-icons.tar.gz",
+            .hash = "elusive_icons-0.1.0-qpBhzXmeAQDdhzJbKuTLlIvuRGFgiI383JqwRZ0_O28u",
+        },
+        .entypo_2 = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/entypo-2.tar.gz",
+            .hash = "entypo_2-0.1.0-wtBxGC7yBAC5gg4syCDt-4ZQapri10TO8oeLJ-IQzwRw",
+        },
+        .fluent_system_icons = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/fluent-system-icons.tar.gz",
+            .hash = "fluent_system_icons-0.1.0-xkf7J71QgwAKqD3Xv8g3UZ1cry0pSP6TWcEeIYeeJjAY",
+        },
+        .font_awesome_4 = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/font-awesome-4.tar.gz",
+            .hash = "font_awesome_4-0.1.0-kq4yK7ZHAwDqrgzkt7NJApvmcAcPbMNF1fFnkTJi6OqJ",
+        },
+        .iconic = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/iconic.tar.gz",
+            .hash = "iconic-0.1.0-Edj2T5yvAQAP-0JymAF5vymU7IktxIIa5LDo17mezUWJ",
+        },
+        .modern_pictograms_1 = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/modern-pictograms-1.tar.gz",
+            .hash = "modern_pictograms_1-0.1.0-EIL0MlOHAAB5KIBaQ6zM4rfUou4QrB9WtKnUeDCWcag3",
+        },
+        .typicons = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/typicons.tar.gz",
+            .hash = "typicons-0.1.0-axImtJpFAwBZizViVq1CsGSqKg2ONEwcjEt_KMdy9Pdb",
+        },
+        .symbols_only = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/symbols-only.tar.gz",
+            .hash = "symbols_only-0.1.0-jhcNlYJ6TwAWT_6uqyh0EE9fTBrIzup2-0CpaiQVlnVw",
+        },
+        .arimo = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/arimo.tar.gz",
+            .hash = "arimo-0.1.0-Xizb_r0VMQBLk6RWoKudvmWgG8qZ-x4jCcC8GuNKjLNn",
+        },
+        .droid_sans_fallback = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/droid-sans-fallback.tar.gz",
+            .hash = "droid_sans_fallback-0.1.0-gM9XlIHhNAB-C9aav4TdwtW_Uxm0rSt8tf1UV8MFqC7Y",
+        },
+        .noto_color_emoji = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.0/noto-color-emoji.tar.gz",
+            .hash = "noto_color_emoji-0.1.0-4KkXBgD5TABMJLqGkJZHSIYFErxvzja8a1Fc7wVLtQii",
+        },
+        .rhcnm = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/rhcnm-1.143-r1/rhcnm-1.143-r1.zip",
+            .hash = "N-V-__8AAMth7wAP7QcYjwpXq90hY0PRHS8GMrNJ7p-bkaU-",
         },
     },
 

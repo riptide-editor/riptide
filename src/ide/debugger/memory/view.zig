@@ -168,7 +168,7 @@ pub fn build(ctx: Context) core.Error!void {
     const tab_fs = s.top(.font_size);
     const cell_fs = tab_fs * set.zoom;
     const font = fr.fonts.code;
-    const glyph_w = try cache.columnSize(font, cell_fs);
+    const glyph_w = try cache.columnSize(font, cell_fs, s.top(.text_raster_flags));
     const digits: u8 = if (c.interp.reg_arch == .x86) 8 else 16;
     const d: bars.Dims = .{
         .font = font,

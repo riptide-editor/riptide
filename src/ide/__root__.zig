@@ -52,6 +52,8 @@ test {
     _ = @import("_test/unusual_setting.zig");
     _ = @import("_test/dump_setting.zig");
     _ = @import("_test/infer_setting.zig");
+    _ = @import("_test/contextual_setting.zig");
+    _ = @import("_test/features_setting.zig");
     _ = @import("_test/themes.zig");
     _ = @import("_test/project_theme.zig");
     _ = @import("_test/tab_settings.zig");
