@@ -6,6 +6,9 @@
 //! carries (#850; `build/carried_fonts.zig`). `fallback_fonts` names the
 //! fonts for what those lack (`fallback_fonts.zig`), and `line_height` how
 //! tall a row of code is, a multiple of the font size (`ui.editor.line_height`).
+//! The editor and the terminal draw the code font's contextual alternates
+//! (its smart kerning and the like) unless `contextual_alternates` is 0 or
+//! `false`.
 //!
 //! After the font settings of the user's schema (`src/raddbg/
 //! raddbg.mdesk`) and "get fonts from config" in `rd_frame`
@@ -33,6 +36,7 @@ pub const Settings = struct {
     fallback_fonts: []const u8 = "",
     /// Null when the file does not say, or says what is out of range.
     line_height: ?f32 = null,
+    contextual_alternates: bool = true,
 
     pub fn deinit(self: *Settings) void {
         for ([_][]const u8{ self.main_font, self.code_font, self.font, self.fallback_fonts }) |s| self.gpa.free(s);
@@ -83,6 +87,7 @@ pub const Settings = struct {
         const arena = arena_state.allocator();
         var parts: std.ArrayList([]const u8) = .empty;
         if (self.use_alternative_font_for_ui) |b| try parts.append(arena, try settings_text.setting(arena, "use_alternative_font_for_ui", if (b) "1" else "0"));
+        if (!self.contextual_alternates) try parts.append(arena, try settings_text.setting(arena, "contextual_alternates", "0"));
         for ([_][]const u8{ "main_font", "code_font", "font", "fallback_fonts" }, [_][]const u8{ self.main_font, self.code_font, self.font, self.fallback_fonts }) |name, v| {
             if (v.len != 0) try parts.append(arena, try settings_text.setting(arena, name, v));
         }
@@ -162,6 +167,7 @@ pub fn read(gpa: Allocator, text: []const u8) Allocator.Error!Settings {
     var self: Settings = .{ .gpa = gpa };
     errdefer self.deinit();
     if (try settings_text.value(arena, parsed.root, "use_alternative_font_for_ui")) |v| self.use_alternative_font_for_ui = settings_text.flag(v);
+    if (try settings_text.value(arena, parsed.root, "contextual_alternates")) |v| self.contextual_alternates = settings_text.flag(v) orelse true;
     inline for (.{ "main_font", "code_font", "font", "fallback_fonts" }) |name| {
         if (try settings_text.value(arena, parsed.root, name)) |v| @field(self, name) = try gpa.dupe(u8, v);
     }

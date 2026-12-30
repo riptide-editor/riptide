@@ -127,3 +127,33 @@ test "ide terminal row: lines, blocks and separators are blanks in the text, dra
         try testing.expectEqual(core.Bounds{ .min = .{ .x = x, .y = 5 }, .max = .{ .x = x + row.char_w, .y = 28 } }, d.dst);
     }
 }
+
+test "ide terminal row: with contextual alternates each string sees its row" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var screen = try vt.Screen.init(testing.allocator, 6, 1, 0);
+    defer screen.deinit();
+    var cache: rstd.rgl.font.cache.Cache = .init(testing.allocator);
+    defer cache.deinit();
+    screen.feed("a\xe4\xb8\x80bc");
+    const row = rowOf(screen.row(0), &cache);
+    var params: rstd.rgl.drawlist.FStrParams = .{ .font = @fromBackingInt(0), .color = row.colors.fg, .size = 10 };
+    for ([_]bool{ false, true }) |on| {
+        params.raster_flags.contextual_alternates = on;
+        const pieces = try row.pieces(a, null, params);
+        try testing.expectEqual(@as(usize, 3), pieces.len);
+        var start: usize = 0;
+        for (pieces) |p| {
+            const s = p.fstrs.items.items[0];
+            if (!on) {
+                try testing.expect(s.context == null);
+                continue;
+            }
+            const context = s.context orelse return error.NoContext;
+            try testing.expectEqualStrings("a\xe4\xb8\x80bc ", context.line);
+            try testing.expectEqual(start, context.start);
+            start += s.string.len;
+        }
+    }
+}

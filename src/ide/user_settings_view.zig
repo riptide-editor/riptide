@@ -68,6 +68,7 @@ const Row = union(enum) {
     alternative_font,
     font: FontField,
     line_height,
+    contextual_alternates,
     unusual_characters,
     restore_session,
     keep_running,
@@ -119,7 +120,7 @@ fn buildOf(ctx: Context, target: Target) core.Error!void {
             if (fonts.use_alternative_font_for_ui orelse true) {
                 try rows.appendSlice(arena, &.{ .{ .font = .main_font }, .{ .font = .code_font } });
             } else try rows.append(arena, .{ .font = .font });
-            try rows.appendSlice(arena, &.{ .{ .font = .fallback_fonts }, .line_height });
+            try rows.appendSlice(arena, &.{ .{ .font = .fallback_fonts }, .line_height, .contextual_alternates });
             try rows.appendSlice(arena, &.{ .{ .heading = "Editor" }, .unusual_characters, .restore_session, .{ .heading = "Packages" }, .package_index, .{ .heading = "Debug info" }, .auto_download, .symbol_path, .infer_parameters, .{ .heading = "Crash dumps" }, .full_memory_crash_dumps, .{ .heading = "Terminal" }, .terminal_default, .terminal_scrollback, .terminal_host, .keep_running });
             for (0..fr.terminals.profiles.own.items.len) |i| try rows.append(arena, .{ .terminal_profile = i });
             try rows.append(arena, .terminal_add);
@@ -241,6 +242,13 @@ fn row(fr: *Frame, s: *core.State, st: *TabState, target: Target, tab: u64, r: R
             const sig = try widgets.lineEdit(s, &st.edit, try arena.print("{d}", .{fr.font_settings.lineHeight()}), "###line_height");
             if (sig.committed()) fr.font_settings.line_height = font_settings.lineHeightOf(st.edit.text());
             return .{ .editing = sig.box.has(flag.clip), .pressed = sig.pressed() };
+        },
+        .contextual_alternates => {
+            try nameCell(s, "Contextual Alternates In Code");
+            const on = fr.font_settings.contextual_alternates;
+            const sig = try widgets.toggleSwitch(s, on, "###contextual_alternates");
+            if (sig.pressed()) fr.font_settings.contextual_alternates = !on;
+            return .{ .pressed = sig.pressed() };
         },
         .unusual_characters => {
             try nameCell(s, "Mark Unusual Characters");

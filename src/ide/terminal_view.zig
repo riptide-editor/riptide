@@ -214,7 +214,8 @@ pub fn build(ctx: Context) core.Error!void {
         if (session.pty) |x| try x.setColors(&host);
     }
     const arena = s.buildArena();
-    const params: rstd.rgl.drawlist.FStrParams = .{ .font = font, .raster_flags = s.top(.text_raster_flags), .color = colors.fg, .size = size };
+    var params: rstd.rgl.drawlist.FStrParams = .{ .font = font, .raster_flags = s.top(.text_raster_flags), .color = colors.fg, .size = size };
+    params.raster_flags.contextual_alternates = fr.font_settings.contextual_alternates;
     const show_cursor = session.scroll == 0 and screen.modes.cursor_visible and session.running() and cursorOn(fr, session, focused, s.input.now_us);
     for (rows[0]..rows[1]) |r| {
         const cells = screen.line(first + r);
