@@ -4,9 +4,11 @@
 //! font's file name or family among the system's fonts (`rgl.font.cache`);
 //! one empty, missing or unreadable leaves the default, which RIPTIDE
 //! carries (#850; `build/carried_fonts.zig`). `fallback_fonts` names the
-//! fonts for what those lack (`fallback_fonts.zig`). The editor and the
-//! terminal draw the code font's contextual alternates (its smart
-//! kerning and the like) unless `contextual_alternates` is 0 or `false`.
+//! fonts for what those lack (`fallback_fonts.zig`), and `line_height` how
+//! tall a row of code is, a multiple of the font size (`ui.editor.line_height`).
+//! The editor and the terminal draw the code font's contextual alternates
+//! (its smart kerning and the like) unless `contextual_alternates` is 0 or
+//! `false`.
 //!
 //! After the font settings of the user's schema (`src/raddbg/
 //! raddbg.mdesk`) and "get fonts from config" in `rd_frame`
@@ -18,6 +20,7 @@ const carried = @import("carried_fonts");
 const metadesk = @import("rstd").metadesk;
 const settings_text = @import("settings_text.zig");
 const fnt = @import("rstd").rgl.font.cache;
+const editor_line_height = @import("../ui/__root__.zig").editor.line_height;
 
 const Allocator = std.mem.Allocator;
 
@@ -31,10 +34,17 @@ pub const Settings = struct {
     font: []const u8 = "",
     /// Separated by `;`, looked in before the ones RIPTIDE carries.
     fallback_fonts: []const u8 = "",
+    /// Null when the file does not say, or says what is out of range.
+    line_height: ?f32 = null,
     contextual_alternates: bool = true,
 
     pub fn deinit(self: *Settings) void {
         for ([_][]const u8{ self.main_font, self.code_font, self.font, self.fallback_fonts }) |s| self.gpa.free(s);
+    }
+
+    /// How tall a row of code text is, a multiple of the font size.
+    pub fn lineHeight(self: *const Settings) f32 {
+        return self.line_height orelse editor_line_height.default;
     }
 
     /// The fonts' paths, null for the default's.
@@ -81,6 +91,7 @@ pub const Settings = struct {
         for ([_][]const u8{ "main_font", "code_font", "font", "fallback_fonts" }, [_][]const u8{ self.main_font, self.code_font, self.font, self.fallback_fonts }) |name, v| {
             if (v.len != 0) try parts.append(arena, try settings_text.setting(arena, name, v));
         }
+        if (self.line_height) |h| try parts.append(arena, try settings_text.setting(arena, "line_height", try arena.print("{d}", .{h})));
         return std.mem.concat(gpa, u8, parts.items);
     }
 };
@@ -137,6 +148,12 @@ pub fn faceFile(arena: Allocator, main: []const u8, suffix: []const u8) Allocato
     return try std.mem.concat(arena, u8, &.{ stem[0 .. stem.len - if (named) "-Regular".len else 0], suffix, ext });
 }
 
+/// The multiple of the font size `v` says, null for none taken.
+pub fn lineHeightOf(v: []const u8) ?f32 {
+    const h = std.fmt.parseFloat(f32, std.mem.trim(u8, v, " \t")) catch return null;
+    return if (editor_line_height.taken(h)) h else null;
+}
+
 fn orNull(s: []const u8) ?[]const u8 {
     return if (s.len == 0) null else s;
 }
@@ -154,5 +171,6 @@ pub fn read(gpa: Allocator, text: []const u8) Allocator.Error!Settings {
     inline for (.{ "main_font", "code_font", "font", "fallback_fonts" }) |name| {
         if (try settings_text.value(arena, parsed.root, name)) |v| @field(self, name) = try gpa.dupe(u8, v);
     }
+    if (try settings_text.value(arena, parsed.root, "line_height")) |v| self.line_height = lineHeightOf(v);
     return self;
 }

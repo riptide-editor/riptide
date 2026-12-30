@@ -1,6 +1,7 @@
 anims
 aro
 buildutils
+calt
 cesiumlang
 chasingdaylight
 clangd
@@ -13,6 +14,7 @@ edgcpp
 fruns
 fstrs
 gdb
+HarfBuzz
 ifndef
 IntelliSense-like
 libc
@@ -33,6 +35,8 @@ rasterizes
 readme
 rform
 rgui
+rhcnm
+rhypercommitnerdmono
 rstd
 rstdbuild
 scratchpad

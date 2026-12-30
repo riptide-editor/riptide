@@ -13,6 +13,7 @@ pub const debug_margins = @import("debug_margins.zig");
 pub const find = @import("find.zig");
 pub const hover_box = @import("hover_box.zig");
 pub const keys = @import("keys.zig");
+pub const line_height = @import("line_height.zig");
 pub const motion = @import("motion.zig");
 pub const notes = @import("notes.zig");
 pub const unusual = @import("unusual.zig");
@@ -45,6 +46,7 @@ test {
     _ = @import("_test/find.zig");
     _ = @import("_test/folds.zig");
     _ = @import("_test/keys.zig");
+    _ = @import("_test/line_height.zig");
     _ = @import("_test/notes.zig");
     _ = @import("_test/saved.zig");
     _ = @import("_test/view.zig");

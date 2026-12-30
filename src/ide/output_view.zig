@@ -50,6 +50,7 @@ pub fn build(ctx: Context) core.Error!void {
     const params: ui.editor.Params = .{
         .font = fr.fonts.code,
         .font_size = s.top(.font_size),
+        .line_height = fr.font_settings.lineHeight(),
         .read_only = true,
         .highlighter = .{ .ctx = fr, .spans = links },
     };
