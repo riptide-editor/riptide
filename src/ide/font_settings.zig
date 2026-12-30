@@ -5,7 +5,7 @@
 //! one empty, missing or unreadable leaves the default, which RIPTIDE
 //! carries (#850; `build/carried_fonts.zig`). `fallback_fonts` names the
 //! fonts for what those lack (`fallback_fonts.zig`). The editor and the
-//! terminal draw the code font's contextual alternates (`calt`: smart
+//! terminal draw the code font's contextual alternates (its smart
 //! kerning and the like) unless `contextual_alternates` is 0 or `false`.
 //!
 //! After the font settings of the user's schema (`src/raddbg/
