@@ -5,8 +5,6 @@
 //! bytes under its name, and the licenses, which a test holds equal to
 //! the ones in `licenses/`.
 
-// cspell:ignore rhcnm rhypercommitnerdmono
-
 const std = @import("std");
 const fonts = @import("fonts.zig");
 

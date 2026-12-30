@@ -75,7 +75,7 @@ test "fallback fonts: ideographs, kana and Hangul, and emoji in colors, each one
     }
 }
 
-test "fallback fonts: Symbols Nerd Font first, then the setting's, then the packages', then the other carried" {
+test "fallback fonts: the setting's, then Symbols Nerd Font, then the packages', then the other carried" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -90,7 +90,7 @@ test "fallback fonts: Symbols Nerd Font first, then the setting's, then the pack
     const opened = try fallback_fonts.open(a, &cache, testing.io, try a.print("{s}c.ttf; no such font.ttf ;font-b;", .{at}), &installed);
     try testing.expectEqualStrings("no such font.ttf", opened.failed orelse return error.TestUnexpectedResult);
     try testing.expectEqual(6, opened.tags.len);
-    for ([_][]const u8{ "", "c.ttf", "b.ttf", "a.ttf", "", "" }, opened.tags) |want, tag| {
+    for ([_][]const u8{ "c.ttf", "b.ttf", "", "a.ttf", "", "" }, opened.tags) |want, tag| {
         try testing.expectEqualStrings(want, std.Io.Dir.path.basename(cache.pathFromTag(tag)));
     }
 }

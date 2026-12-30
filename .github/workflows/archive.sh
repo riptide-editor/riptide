@@ -24,8 +24,20 @@ mkdir -p "$stage/index"
 "$exe" package check .github/servers
 cp -R .github/servers "$stage/index/packages"
 cp "$exe" "$stage/"
+# trying again after a pause, as fetch.sh does: a dropped connection would
+# else fail the run (a failed download leaves no partial file)
+tries=5
 for server in .github/servers/*/; do
-  "$exe" package install "$(basename "$server")" --local "$stage"
+  package=$(basename "$server")
+  for ((try = 1; ; try++)); do
+    "$exe" package install "$package" --local "$stage" && break
+    if ((try == tries)); then
+      echo "::error::$package could not be installed in $tries tries"
+      exit 1
+    fi
+    echo "::warning::installing $package failed (try $try of $tries); trying again"
+    sleep $((try * 10))
+  done
 done
 rm -rf "$stage/index" "$stage/downloads"
 # the store as the window reads it
