@@ -114,9 +114,9 @@ pub const Piece = struct {
 };
 
 /// What draws a piece's marks over its character, as a custom draw of the
-/// piece's box: a mark with a cell's advance on the cell, one with none
-/// from the cell's end, as fonts draw each kind; over a wide character,
-/// half a cell further.
+/// piece's box: after a space a cell wide, which the font cache draws them
+/// over whatever font they come from (`rgl.font.cache` runs); over a wide
+/// character, half a cell further.
 pub const Marks = struct {
     cache: *fnt.Cache,
     params: FStrParams,
@@ -127,12 +127,10 @@ pub const Marks = struct {
         const self: *const Marks = @ptrCast(@alignCast(user_data orelse return));
         const p = box.textPosition(self.cache);
         const span: f32 = @floatFromInt(self.piece.cells);
-        var it = std.unicode.Utf8View.initUnchecked(self.piece.marks).iterator();
-        while (it.nextCodepointSlice()) |m| {
-            const run = try self.cache.runFromString(self.params.font, self.params.size, 0, 0, self.params.raster_flags, m);
-            const x = p.x + (span - 1) * self.char_w / 2 + self.char_w - run.dim.x;
-            try bucket.textRun(arena, .{ .x = @floor(x), .y = p.y }, self.piece.mark_color, run);
-        }
+        const text = try std.mem.concat(arena, u8, &.{ " ", self.piece.marks });
+        const run = try self.cache.runFromString(self.params.font, self.params.size, 0, 0, self.params.raster_flags, text);
+        const x = p.x + (span - 1) * self.char_w / 2;
+        try bucket.textRun(arena, .{ .x = @floor(x), .y = p.y }, self.piece.mark_color, run);
     }
 };
 
