@@ -3,6 +3,7 @@
 //! it, in place of the reference's 1.5 times the font's own line height
 //! (ascent, descent and gap), which spaced each font by the gap it builds in.
 
+const std = @import("std");
 const rstd = @import("rstd");
 
 const fnt = rstd.rgl.font.cache;
@@ -24,4 +25,14 @@ pub fn pixels(size: f32, factor: f32) f32 {
 /// Whether `factor` is one of the multiples taken.
 pub fn taken(factor: f32) bool {
     return factor >= min and factor <= max;
+}
+
+/// How far the highest glyph of a font of metrics `m` rises above the top
+/// of a row `height` pixels tall whose text is placed as a box places it
+/// (`Box.textPosition`), and into the `covered` pixels below that top which
+/// something else draws over; in whole pixels and at most the row's
+/// height, 0 where it stays clear of them.
+pub fn overshoot(m: fnt.Metrics, height: f32, covered: f32) f32 {
+    const baseline = @floor(height / 2 + m.ascent / 2 - m.descent / 2);
+    return std.math.clamp(@ceil(m.top + covered - baseline), 0, height);
 }

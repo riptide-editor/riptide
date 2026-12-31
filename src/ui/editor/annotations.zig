@@ -26,6 +26,8 @@ pub const Params = struct {
     rows: []const u64,
     parts: []const u32 = &.{},
     line_height: f32,
+    /// How far the rows are below the column's top.
+    top_space: f32 = 0,
     width: f32,
     float_off: f32,
     font: fnt.Tag,
@@ -48,10 +50,11 @@ pub fn build(ui: *State, p: Params) fnt.Error!void {
     defer _ = ui.popTag();
     _ = try ui.setNext(.fixed_x, @floor(p.float_off));
     _ = try ui.setNext(.pref_width, .px(p.width, 1));
-    _ = try ui.setNext(.pref_height, .px(all_height, 1));
+    _ = try ui.setNext(.pref_height, .px(all_height + p.top_space, 1));
     _ = try ui.setNext(.flags, flag.draw_side_right);
     _ = try ui.columnBegin();
     defer _ = ui.columnEnd();
+    if (p.top_space > 0) _ = try ui.spacer(.px(p.top_space, 1));
     _ = try ui.push(.pref_height, .px(p.line_height, 1));
     defer _ = ui.pop(.pref_height);
     _ = try ui.push(.font, p.font);

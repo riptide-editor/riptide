@@ -72,6 +72,8 @@ pub const Params = struct {
     rows: []const u64,
     parts: []const u32 = &.{},
     line_height: f32,
+    /// How far the rows are below the columns' tops.
+    top_space: f32 = 0,
     margin_width: f32,
     float_off: f32,
     font: fnt.Tag,
@@ -99,12 +101,13 @@ pub fn build(ui: *State, top: *Box, p: Params) fnt.Error!?Click {
     for ([_]bool{ true, false }, 0..) |priority, m| {
         _ = try ui.setNext(.fixed_x, @floor(p.float_off + p.margin_width * @as(f32, @floatFromInt(m))));
         _ = try ui.setNext(.pref_width, .px(p.margin_width, 1));
-        _ = try ui.setNext(.pref_height, .px(all_height, 1));
+        _ = try ui.setNext(.pref_height, .px(all_height + p.top_space, 1));
         _ = try ui.setNext(.child_layout_axis, .y);
         const side = if (priority) 0 else flag.draw_side_right | flag.draw_side_left;
         const container = try ui.buildBoxFromString(side | flag.clickable, if (priority) "priority_margin_container" else "catchall_margin_container");
         _ = try ui.push(.parent, container);
         defer _ = ui.pop(.parent);
+        if (p.top_space > 0) _ = try ui.spacer(.px(p.top_space, 1));
         _ = try ui.push(.pref_height, .px(p.line_height, 1));
         defer _ = ui.pop(.pref_height);
         _ = try ui.push(.font, p.font);

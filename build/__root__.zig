@@ -36,13 +36,15 @@ pub fn build(b: *std.Build) !void {
 
     // a host and the interface as a DLL, for work on RIPTIDE itself (#785)
     const hot = hot_reload.enabled(b);
+    // failures of the GPU on a message, for checks of the window (#992)
+    const faults = b.option(bool, "gpu-faults", "Let a message make the window's GPU fail, for checks") orelse false;
     if (hot) {
         const vt = rstd_mod.mod.import_table.get("rstd_ghostty") orelse @panic("rstd has no module of libghostty-vt");
         hot_reload.moveLibraries(b, rstd_mod, target, optimize, &.{ imports.tree_sitter, imports.zydis, vt });
-        hot_reload.addInterface(b, module(b, "src/__interface__.zig", target, optimize, imports, commonOptions(b, hot)));
+        hot_reload.addInterface(b, module(b, "src/__interface__.zig", target, optimize, imports, commonOptions(b, hot, faults)));
     }
 
-    const mod = module(b, "src/__root__.zig", target, optimize, imports, commonOptions(b, hot));
+    const mod = module(b, "src/__root__.zig", target, optimize, imports, commonOptions(b, hot, faults));
     const exe = b.addExecutable(.{ .name = "riptide", .root_module = mod, .win32_manifest = b.path("src/riptide.manifest") });
     const install = b.addInstallArtifact(exe, .{});
     if (target.result.os.tag == .windows) move_aside.add(b, rstd_mod, install, "riptide.exe");
@@ -50,7 +52,7 @@ pub fn build(b: *std.Build) !void {
 
     // what debugs on another machine for a riptide here (#766)
     const stub_mod = b.createModule(.{ .root_source_file = b.path("src/__stub__.zig"), .target = target, .optimize = optimize });
-    stub_mod.addOptions("build_options", commonOptions(b, false));
+    stub_mod.addOptions("build_options", commonOptions(b, false, false));
     rstd_mod.addImportToModule(stub_mod);
     b.installArtifact(b.addExecutable(.{ .name = "riptide-stub", .root_module = stub_mod }));
 
@@ -63,7 +65,7 @@ pub fn build(b: *std.Build) !void {
     const fake_mod = b.createModule(.{ .root_source_file = b.path("src/lsp/_test/fake_server.zig"), .target = target, .optimize = optimize });
     rstd_mod.addImportToModule(fake_mod);
     const fake_lsp = b.addExecutable(.{ .name = "fake-lsp", .root_module = fake_mod });
-    const test_options = commonOptions(b, false);
+    const test_options = commonOptions(b, false, false);
     test_options.addOptionPath("fake_lsp_exe", fake_lsp.getEmittedBin());
     // a shell for the tests of the terminal on rstd's console server
     const shell_mod = b.createModule(.{ .root_source_file = b.path("src/ide/terminal/_test/shell.zig"), .target = target, .optimize = optimize });
@@ -126,10 +128,11 @@ pub fn build(b: *std.Build) !void {
 }
 
 /// The options the program and its tests both have; `hot` where the
-/// interface is a DLL.
-fn commonOptions(b: *std.Build, hot: bool) *std.Build.Step.Options {
+/// interface is a DLL, `faults` where a message can make the GPU fail.
+fn commonOptions(b: *std.Build, hot: bool, faults: bool) *std.Build.Step.Options {
     const options = b.addOptions();
     options.addOption(bool, "hot_reload", hot);
+    options.addOption(bool, "gpu_faults", faults);
     options.addOption([]const u8, "version", zon.version);
     // for the bench, which opens an example's form
     options.addOptionPathUntracked("examples_dir", b.path("examples"));
