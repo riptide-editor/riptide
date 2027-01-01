@@ -41,16 +41,40 @@ The first languages are C (the dialect of `zig cc`, which is Clang's) and Zig. R
 | Text buffer | rstd `text` (`vendor/rstd/src/text`) | a piece table with a line index, undo, several selections, files' encodings and line endings, find |
 | Editor | `src/ui/editor` | the RAD Debugger's code view: line numbers, selections, several cursors, scrolling, editing |
 | tree-sitter highlighting | `src/syntax` | C, Zig and Markdown highlighted from their grammars' queries, parsed again incrementally; Zig's indentation; folds of the three |
-| Language server client | `src/lsp`, `src/ide` (`language_servers.zig`); rstd `lsp` | a server per language and project, kept in step with the open files, its diagnostics in the Problems view, on their lines and underlined; completion, the call helper, hover, semantic tokens, navigation and the outline (`src/ide/assist`, `src/ui/editor`, `src/ide/symbols_view.zig`) |
+| Language server client | `src/lsp`, `src/ide` (`language_servers.zig`); the library's `lsp` | a server per language and project, kept in step with the open files, its diagnostics in the Problems view, on their lines and underlined; completion, the call helper, hover, semantic tokens, navigation and the outline (`src/ide/assist`, `src/ui/editor`, `src/ide/symbols_view.zig`) |
 | Analysis | `src/project/analysis.zig`, `src/ide/analysis.zig` | `zig ast-check`, a check build, clang-tidy and Clang's static analyzer, run in the background, their problems with the build's and the servers' (see "Code completion and analysis") |
 | Project model | `src/project` | a folder opened as the project: its tree, its files and forms, its build's steps, its compilation database, RIPTIDE's settings for it |
 | Build runner | `src/project` (`Build.zig`, `problems.zig`), `src/ide` | the project's build run without a console and without holding up the interface, its output in the Output view as it comes, its errors and warnings in the Problems view and on their lines, gone to by F8 and Shift+F8 |
-| Debugger | rstd (the formats, process control), `src/debug`, `src/ide` (`debugger`) | the RAD Debugger's engine ported: targets, breakpoints, stepping, the watch tables, memory, disassembly, attaching, crash dumps, for programs with a PDB or DWARF; or another debugger through a debug adapter (see "The debugger") |
+| Debugger | the library (`src/lib`: the formats, process control), `src/debug`, `src/ide` (`debugger`) | the RAD Debugger's engine ported: targets, breakpoints, stepping, the watch tables, memory, disassembly, attaching, crash dumps, for programs with a PDB or DWARF; or another debugger through a debug adapter (see "The debugger") |
+| RIPTIDE's library | `src/lib` | the debugger's formats and layers, the artifact cache, DAP and LSP, as a module other programs import (see "RIPTIDE's library") |
 | Packages | `src/packages`, `src/ide`; the index `riptide-editor/riptide-pkgs` | the manifests read (`riptide package check`), the index fetched and packages installed and removed (`riptide package fetch`, `install`, `remove`, `list`), and the Packages view (`src/ide/packages.zig`; see "Packages") |
 | Saving | `src/saving`, `src/ide/unfinished.zig` | the user's files written over themselves once the text is in a copy, and saves that did not end opened again (see "Saving a file") |
 | Coding agents | `src/ide/agents`; rstd (`mcp`, `acp`, `websocket`) | Claude Code and opencode hosted in terminal tabs and agents of the Agent Client Protocol in the Agent view, with RIPTIDE's tools for them and their edits shown as diffs (see "Coding agents") |
 
 Each part that can be tested without a window is: the form model, the reader and writer of forms and the designer core have unit tests, the examples' forms are compiled as C and as Zig by `zig build examples`, and `riptide check` reads them as the designer does. The standard files' window procedures are tested by `zig build test`, in each language, on forms the tests make and never show (`src/code/standard/_test`): the events (the keys and the closing handler among them), the DPI change, the minimum size, the drawing order, the tab order and the arrow keys' groups, and closing, with the foreground window checked unchanged.
+
+## RIPTIDE's library
+
+rstd keeps what many programs are likely to share: general functions and protocols. What is specific to RIPTIDE or to its debugger, and the protocols zfls takes from RIPTIDE (DAP and LSP), is RIPTIDE's own library: a Zig module that `build.zig` exports as `riptide`, with its root at `src/lib/__root__.zig`, which other programs (zfls first) import through `build.zig.zon` (emanspeaks, 2027-01-01). The program is built on it as on rstd, and imports it as `const riptide = @import("riptide");`. The library imports rstd and nothing of the program's; rstd never imports the library.
+
+| Folder | Name | What it is |
+| --- | --- | --- |
+| `src/lib/debug` | `riptide.debug` | the debugger's formats and layers, each a member: `arch` (registers), `codeview`, `demon` (process control), `dwarf`, `gdbremote`, `itanium` (C++ names), `kerneldump`, `minidump`, `pdb`, `rdi` (with its maker and its converters), `unwind` |
+| `src/lib/artifact` | `riptide.artifact` | the artifact cache, a port of the RAD Debugger's `artifact_cache` |
+| `src/lib/dap` | `riptide.dap` | the Debug Adapter Protocol |
+| `src/lib/lsp` | `riptide.lsp` | the Language Server Protocol: the base protocol's framing by `Content-Length`, which `dap` shares, and the protocol's types and features |
+| `src/lib/_os/windows` | `riptide.windows` | the library's Windows code: `dbgeng` (the adapter on Windows's Debugger Engine), `demon` (process control's Windows side, reached through `riptide.debug.demon`), `undecorate` and `kernel_path` |
+
+The library's Windows calls live in `src/lib/_os/windows`, as rstd keeps its platform code in `src/_os`; the program's stay in `src/gui`. The library's tests run in `zig build test`, with the programs they read or debug: the debuggees of `demon` and `dbgeng` and the debugger's test programs, which RIPTIDE's build makes, and the few test programs that rstd's own tests of PE, ELF and hot reload read, which rstd's build makes and RIPTIDE's takes from it.
+
+**What stays in rstd.** Two things the library uses stay general there:
+
+- `rstd.jsonrpc`: JSON-RPC 2.0's messages and the readers of JSON values (`get`, `optString`, `reqString`, `enumOf`, `array`, `number`, `string`), which `rstd.acp` and `rstd.mcp` use as well as `riptide.lsp` and `riptide.dap`.
+- `rstd.debug`: the debug switch and `assertMsg`, hot reload (`rstd.debug.reload`, which the program uses for its interface DLL, and `rstd.debug.layout`, the shared layout of its state), and the part of PDB that hot reload reads (`rstd.debug.pdb`: the MSF container's stream table, the fixed streams and the info stream). `riptide.debug.pdb` is the rest of PDB (DBI, TPI and IPI, the symbol indices, the frame data and the lookups by name) and names rstd's part among its members, so that the debugger has one name for PDB.
+
+`metadesk`, the notation of RIPTIDE's settings, layouts and projects, moves out of rstd into the program (`src/metadesk`), not the library.
+
+**How zfls imports it.** zfls takes RIPTIDE as it takes rstd, a submodule named in its `build.zig.zon` (`.riptide = .{ .path = "vendor/riptide" }`), and its build calls a function that RIPTIDE's `build.zig` exports, which makes the `riptide` module on the rstd module zfls gives it, so that one rstd is in zfls's build. Run as a dependency, RIPTIDE's build makes only the library, and the program's other dependencies (tree-sitter, Zydis, the fonts) are lazy, so that a dependent fetches none of them. That function and the lazy dependencies are made when zfls first takes the library.
 
 ## The designer
 
@@ -308,25 +332,25 @@ The port, in the order it is built. The sizes are the reference's lines of C, he
 | Layer | Ported from | Lines | Where | Issues |
 | --- | --- | --- | --- | --- |
 | PE images | the readers of `pe` and `coff` (not their writers, which are its linker's) | 6,100 | rstd (`rstd.pe`) | #233 |
-| PDB files | the readers of `msf` and `pdb` | 2,800 | rstd (`rstd.pdb`) | #234 |
-| CodeView | the readers of `codeview` | 9,000 | rstd (`rstd.codeview`) | #235 |
-| RDI, its reader | `lib_rdi`, `rdi` | 8,200 | rstd (`rstd.rdi`) | #236 |
-| RDI, its maker | `lib_rdi_make`, `rdi_make` | 7,500 | rstd (`rstd.rdi.make`) | #237 |
-| PDB to RDI | `rdi_from_pdb`, `rdi_from_codeview`; run by `riptide rdi` | 6,500 | rstd (`rstd.rdi.frompdb`); the command in `src/debug` | #238 to #240 |
-| DWARF, and DWARF to RDI | `dwarf`, `rdi_from_dwarf`; run by `riptide rdi` | 12,600 | rstd (`rstd.dwarf`, `rstd.rdi.fromdwarf`); the command in `src/debug` | #262 |
-| Registers and unwinding | `x64`, `arch`, `pe/x64/unwind`, `unwind` | 3,800 | rstd (`rstd.arch`, `rstd.unwind`) | #241 |
-| Process control | `demon`, `win32/demon` | 4,500 | rstd, Windows only | #242 |
-| Crash dumps | `minidump`, and the part of `dbg_engine` that opens them | 700 | rstd (`rstd.minidump`); `src/debug/engine/dumps` | #704 |
-| Kernel dumps | none: the formats, as "Kernel dumps" says | | rstd (`rstd.kerneldump`); `src/debug/engine/dumps` | #767 |
-| Artifact cache | `artifact_cache`, part of `content` | 1,700 | rstd | #243 |
+| PDB files | the readers of `msf` and `pdb` | 2,800 | the library (`riptide.debug.pdb`; its MSF and info stream `rstd.debug.pdb`) | #234 |
+| CodeView | the readers of `codeview` | 9,000 | the library (`riptide.debug.codeview`) | #235 |
+| RDI, its reader | `lib_rdi`, `rdi` | 8,200 | the library (`riptide.debug.rdi`) | #236 |
+| RDI, its maker | `lib_rdi_make`, `rdi_make` | 7,500 | the library (`riptide.debug.rdi.make`) | #237 |
+| PDB to RDI | `rdi_from_pdb`, `rdi_from_codeview`; run by `riptide rdi` | 6,500 | the library (`riptide.debug.rdi.frompdb`); the command in `src/debug` | #238 to #240 |
+| DWARF, and DWARF to RDI | `dwarf`, `rdi_from_dwarf`; run by `riptide rdi` | 12,600 | the library (`riptide.debug.dwarf`, `riptide.debug.rdi.fromdwarf`); the command in `src/debug` | #262 |
+| Registers and unwinding | `x64`, `arch`, `pe/x64/unwind`, `unwind` | 3,800 | the library (`riptide.debug.arch`, `riptide.debug.unwind`) | #241 |
+| Process control | `demon`, `win32/demon` | 4,500 | the library (`riptide.debug.demon`), Windows only | #242 |
+| Crash dumps | `minidump`, and the part of `dbg_engine` that opens them | 700 | the library (`riptide.debug.minidump`); `src/debug/engine/dumps` | #704 |
+| Kernel dumps | none: the formats, as "Kernel dumps" says | | the library (`riptide.debug.kerneldump`); `src/debug/engine/dumps` | #767 |
+| Artifact cache | `artifact_cache`, part of `content` | 1,700 | the library (`riptide.artifact`) | #243 |
 | Debug-info cache | `dbg_info` | 2,300 | `src/debug/info` | #244 |
 | Engine | `dbg_engine` (what was its `ctrl` layer is now `dbg_engine_ctrl.c`) | 15,500 | `src/debug/engine` | #245, #246, #253 |
 | Evaluation | `eval`, `eval_visualization` | 15,600 | `src/debug/eval` | #247 to #249 |
 | Disassembly | `disasm`, `x64/disasm`, over Zydis (#230) | 1,100 | `src/debug/disasm` | #252 |
 | The IDE's debugger | parts of `raddbg`: its commands, its watch table and views, its code view's margins | | `src/ide` | #250, #251, #253 to #259 |
-| Debug Adapter Protocol | none: the protocol, and a client | | rstd; `src/debug/dap` | #260, #261 |
+| Debug Adapter Protocol | none: the protocol, and a client | | the library (`riptide.dap`); `src/debug/dap` | #260, #261 |
 
-**Where each lives.** By the rule that code not about this application goes to rstd (`CLAUDE.md`), the formats (PE, PDB, CodeView, DWARF, RDI, the maker and the converters, minidumps), the registers and unwinding, process control, the artifact cache and the protocol go there, on its branch `riptide`: they are general, and all but process control are plain data with no OS calls, built and tested on every host rstd checks. The disassembler's layer stays in RIPTIDE (`src/debug/disasm`), since it is built on Zydis, a dependency of RIPTIDE's that rstd does not need. Where Zig's standard library already declares a structure (`std.coff`, `std.pdb`), the port uses it rather than declaring it again. **Open** (#231): whether the engine above them (the debug-info cache, the control thread, evaluation) lives in RIPTIDE or in rstd; until emanspeaks answers, it is planned in `src/debug`, and the tasks are written so that the place can change without changing the work. The views and commands are the IDE's, in `src/ide`.
+**Where each lives.** PE images are general and are rstd's (`rstd.pe`), as is the part of PDB that hot reload reads (`rstd.debug.pdb`). The other formats (PDB, CodeView, DWARF, RDI, the maker and the converters, minidumps and kernel dumps), the registers and unwinding, process control, the artifact cache and the protocol are RIPTIDE's library (`src/lib`; see "RIPTIDE's library"; emanspeaks, 2027-01-01): they were written in rstd, on its branch `riptide`, and moved out of it, being the debugger's own. All but process control are plain data with no OS calls. The disassembler's layer stays in RIPTIDE (`src/debug/disasm`), since it is built on Zydis, a dependency of RIPTIDE's that rstd does not need. Where Zig's standard library already declares a structure (`std.coff`, `std.pdb`), the port uses it rather than declaring it again. **Open** (#231): whether the engine above them (the debug-info cache, the control thread, evaluation) lives in RIPTIDE or in rstd; until emanspeaks answers, it is planned in `src/debug`, and the tasks are written so that the place can change without changing the work. The views and commands are the IDE's, in `src/ide`.
 
 **What is not ported.** The base layer, as for the interface: allocators, slices, `std.Thread` and `std.Io` take the place of its arenas, strings and threads, and its async lanes become a few worker threads. Zig's standard library also has what the reference takes from third-party code besides its disassembler: the hashes of source files' checksums and of keys (MD5, SHA-1, SHA-256, xxHash, BLAKE3), decompression, sorting. What RIPTIDE has already covers its `text` (tree-sitter), `mutable_text` (the Output view), `file_stream` and `config` (the documents, and the user and project files on `rstd.metadesk`), and the code view (`src/ui/editor`). Remote debugging (`dbg_server`, sockets) and ELF images are planned in "Targets that are not local processes" below. Left out until asked for: Mach-O, the reference's evaluator rewrite in progress (`eval2`: at d33d0a49 its views still evaluate with `eval`, which is what is ported), its markup header for programs (`lib_raddbg_markup`), and the 3-D geometry view. The PDBs of Windows's own DLLs come from symbol servers, as the reference's do (`win32/symbol_server`; emanspeaks, 2026-12-22; #232, #387): see "Symbol servers" below.
 
