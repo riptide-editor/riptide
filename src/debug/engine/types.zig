@@ -9,13 +9,14 @@
 const std = @import("std");
 const returned = @import("returned.zig");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const exception_codes = @import("exception_codes.zig");
 const path_maps = @import("../../project/path_maps.zig");
 const call_ = @import("call.zig");
 const Thrown = @import("thrown.zig").Thrown;
 
-const demon = rstd.demon;
-const Arch = rstd.arch.Arch;
+const demon = riptide.debug.demon;
+const Arch = riptide.debug.arch.Arch;
 
 /// `D_Handle` of the local demon: its handle of a process, thread or
 /// module.

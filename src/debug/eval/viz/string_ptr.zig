@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const keys = @import("../types/keys.zig");
 const kinds = @import("../types/kinds.zig");
@@ -258,7 +259,7 @@ fn symbolName(c: *Ctx, a: Allocator, params: *const viz.StringParams, type_key: 
 
         if (0 < data.type.depth and data.type.depth <= inline_site_count) {
             // the inline site at the type's depth
-            var site: ?rstd.rdi.format.InlineSite = null;
+            var site: ?riptide.debug.rdi.format.InlineSite = null;
             var depth = inline_site_count;
             s_idx = scope_idx;
             while (s_idx != 0) {
@@ -288,7 +289,7 @@ fn symbolName(c: *Ctx, a: Allocator, params: *const viz.StringParams, type_key: 
             const procedure = rdi.element(.procedures, scope.proc_idx);
             const node = rdi.element(.type_nodes, procedure.type_idx);
             const key = keys.ext(kinds.fromRdi(node.kind), procedure.type_idx, dbg_info_num);
-            const name = try rstd.rdi.local.fullyQualifiedSymbol(a, rdi, procedure);
+            const name = try riptide.debug.rdi.local.fullyQualifiedSymbol(a, rdi, procedure);
             if (procedure.type_idx != 0) {
                 out = try typedName(c, a, key, name, pre_prefix, "");
             } else if (name.len != 0) {
@@ -307,7 +308,7 @@ fn symbolName(c: *Ctx, a: Allocator, params: *const viz.StringParams, type_key: 
     } else {
         const scope = rdi.scopeFromVoff(voff);
         const procedure = rdi.procedureFromScope(scope);
-        const name = try rstd.rdi.local.fullyQualifiedSymbol(a, rdi, procedure);
+        const name = try riptide.debug.rdi.local.fullyQualifiedSymbol(a, rdi, procedure);
         if (name.len != 0) out = try std.fmt.allocPrint(a, "{s}{s}", .{ pre_prefix, name });
         if (out.len == 0) if (try otherName(a, module, voff, pre_prefix)) |n| {
             out = n;

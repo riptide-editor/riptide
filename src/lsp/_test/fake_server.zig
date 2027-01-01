@@ -16,7 +16,7 @@
 //! command once the client said whether they were made.
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 const apply = @import("apply.zig").apply;
 const fake_features = @import("fake_features.zig");
 const fake_navigation = @import("fake_navigation.zig");
@@ -24,7 +24,7 @@ const fake_navigation = @import("fake_navigation.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Value = std.json.Value;
-const jsonrpc = lsp.jsonrpc;
+const jsonrpc = @import("rstd").jsonrpc;
 
 const Server = struct {
     gpa: Allocator,

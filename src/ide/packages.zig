@@ -8,7 +8,7 @@
 //! one the release archive carries (#402).
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const packages = @import("../packages/__root__.zig");
 const project_mod = @import("../project/__root__.zig");
 const quoteArg = @import("agents/launch.zig").quoteArg;

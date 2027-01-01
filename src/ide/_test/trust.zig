@@ -4,7 +4,7 @@
 
 const std = @import("std");
 const frame_test = @import("frame.zig");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const harness = @import("../../ui/core/_test/harness.zig");
 const project = @import("../../project/__root__.zig");
 const trust = @import("../trust.zig");

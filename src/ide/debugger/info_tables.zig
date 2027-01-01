@@ -13,7 +13,7 @@
 const std = @import("std");
 const eval = @import("../../debug/eval/__root__.zig");
 const info = @import("../../debug/info/__root__.zig");
-const rdi = @import("rstd").rdi;
+const rdi = @import("riptide").debug.rdi;
 const Evaluator = @import("Evaluator.zig");
 
 const Allocator = std.mem.Allocator;

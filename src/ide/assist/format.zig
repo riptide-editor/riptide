@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const ask = @import("ask.zig");
 const navigate = @import("navigate.zig");
 const problems = @import("../problems.zig");
@@ -15,8 +16,8 @@ const Frame = @import("../Frame.zig");
 
 const Allocator = std.mem.Allocator;
 const Tab = @import("../../ui/__root__.zig").panels.Tab;
-const features = rstd.lsp.features;
-const nav = rstd.lsp.navigation;
+const features = riptide.lsp.features;
+const nav = riptide.lsp.navigation;
 
 /// The string of the `save` that follows a formatting, which formats no more.
 pub const formatted = "formatted";

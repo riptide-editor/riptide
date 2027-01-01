@@ -3,11 +3,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
 const Buffer = rstd.text.Buffer;
-const Position = rstd.lsp.types.Position;
-const types = rstd.lsp.types;
+const Position = riptide.lsp.types.Position;
+const types = riptide.lsp.types;
 
 /// The position of byte `off` of `buf`; `arena` holds its line.
 pub fn positionAt(arena: Allocator, buf: *const Buffer, off: u64) Allocator.Error!Position {

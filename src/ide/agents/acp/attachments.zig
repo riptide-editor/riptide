@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
 const types = rstd.acp.types;
@@ -126,7 +127,7 @@ pub fn name(arena: Allocator, a: Attachment) Allocator.Error![]const u8 {
 
 /// The `file:` URI of `a`, its lines as the fragment.
 pub fn uri(arena: Allocator, a: Attachment) Allocator.Error![]const u8 {
-    const base = try rstd.lsp.types.fileUri(arena, a.path);
+    const base = try riptide.lsp.types.fileUri(arena, a.path);
     const l = a.lines orelse return base;
     return arena.print("{s}#L{d}:{d}", .{ base, l[0], l[1] });
 }

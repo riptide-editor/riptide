@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const match_ = @import("match.zig");
 const maps = @import("maps.zig");
@@ -106,7 +107,7 @@ member_cache: std.AutoHashMapUnmanaged(TypeKey, *MemberCacheNode) = .empty,
 enum_val_cache: std.AutoHashMapUnmanaged(TypeKey, *EnumValCacheNode) = .empty,
 
 /// `e_cache->thread_ip_procedure`.
-thread_ip_procedure: rstd.rdi.format.Symbol = .{},
+thread_ip_procedure: riptide.debug.rdi.format.Symbol = .{},
 
 /// `e_ir_ctx`, set by `selectIr`.
 ir: IrCtx = .{},
@@ -136,7 +137,7 @@ parent_keys: std.ArrayList(core.Key) = .empty,
 locals_maps: std.AutoHashMapUnmanaged(MapsKey, *const maps.NumMap) = .empty,
 member_maps: std.AutoHashMapUnmanaged(MapsKey, *const maps.NumMap) = .empty,
 /// [entry values] functions decoded, by their address (`entry_values.zig`)
-functions: std.AutoHashMapUnmanaged(u64, *const rstd.unwind.entry.Function) = .empty,
+functions: std.AutoHashMapUnmanaged(u64, *const riptide.debug.unwind.entry.Function) = .empty,
 /// and modules' function tables, by the module's address
 unwind_tables: std.AutoHashMapUnmanaged(u64, ?[]const u8) = .empty,
 /// [linked nodes] where the elements of a container are (`lens_links.zig`),
@@ -276,7 +277,7 @@ pub fn dbgInfoFromTypeKey(c: *const Ctx, key: TypeKey) *const core.DbgInfo {
 }
 
 /// The RDI of debug information number `num` (from 1), if there is one.
-pub fn rdiFromNum(c: *const Ctx, num: u32) ?*const rstd.rdi.Parsed {
+pub fn rdiFromNum(c: *const Ctx, num: u32) ?*const riptide.debug.rdi.Parsed {
     if (0 < num and num <= c.base.dbg_infos.len) return c.base.dbg_infos[num - 1].rdi;
     return null;
 }

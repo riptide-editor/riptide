@@ -7,6 +7,7 @@
 //! Files' exclusions name is left out, as the editor tools leave it out.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Frame = @import("../Frame.zig");
 const editor_tools = @import("editor_tools.zig");
 const panels = @import("../../ui/panels/__root__.zig");
@@ -58,7 +59,7 @@ pub fn current(fr: *Frame, arena: Allocator) Allocator.Error!?Selected {
     return .{
         .text = if (excluded) "" else try buf.slice(arena, .{ .min = r.min, .max = end }),
         .filePath = t.expr,
-        .fileUrl = try rstd.lsp.types.fileUri(arena, t.expr),
+        .fileUrl = try riptide.lsp.types.fileUri(arena, t.expr),
         .selection = .{ .start = position(buf, r.min), .end = position(buf, r.max), .isEmpty = sel.isEmpty() },
     };
 }

@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const DebugInfo = @import("DebugInfo.zig");
 const converter = @import("converter.zig");
@@ -14,8 +15,8 @@ const producer = @import("producer.zig");
 const debug_link = @import("debug_link.zig");
 const split_dwarf = @import("split_dwarf.zig");
 
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const Atomic = std.atomic.Value;

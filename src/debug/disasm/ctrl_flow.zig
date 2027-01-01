@@ -7,10 +7,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const inst_mod = @import("inst.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
+const Arch = riptide.debug.arch.Arch;
 const InstFlags = inst_mod.InstFlags;
 
 /// `DASM_CtrlFlowPoint`.

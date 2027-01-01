@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const paths = @import("../paths.zig");
 const path_maps = @import("../../../project/path_maps.zig");
 const Ctrl = @import("../Ctrl.zig");
@@ -12,7 +13,7 @@ const Image = @import("../dumps/Image.zig");
 const Module = @import("../dumps/Dump.zig").Module;
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const pe = rstd.pe;
 
 /// More than any linker's headers have.

@@ -3,13 +3,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const Fixture = @import("fixture.zig").Fixture;
 const Process = @import("process.zig").Process;
 const s = @import("stopped.zig");
 
 const testing = std.testing;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// The number of the line of the program marked `mark: name`.
 fn markLine(name: []const u8) !u32 {

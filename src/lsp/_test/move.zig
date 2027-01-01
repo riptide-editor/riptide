@@ -1,7 +1,7 @@
 //! Tests: the places after a document's change moved with their text.
 
 const std = @import("std");
-const types = @import("rstd").lsp.types;
+const types = @import("riptide").lsp.types;
 const sync = @import("../sync.zig");
 const Move = @import("../Move.zig");
 

@@ -4,12 +4,13 @@
 //! is on, and a read through a null pointer stopping it at its line.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 
 const testing = std.testing;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const Harness = harness.Harness;
 const Event = engine.Event;
 const markedLine = harness.markedLine;

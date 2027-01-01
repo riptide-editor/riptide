@@ -1,12 +1,13 @@
-//! Zydis's registers as the x64 layer's (`rstd.arch.x64.RegCode`), for
+//! Zydis's registers as the x64 layer's (`riptide.debug.arch.x64.RegCode`), for
 //! those the debugger has. Ported from the register switch of
 //! `x64_dasm_inst_from_code` in the RAD Debugger's
 //! `x64/disasm/x64_disasm.c` at d33d0a49 (MIT; Epic Games Tools).
 
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const c = @import("zydis");
 
-const RegCode = rstd.arch.x64.RegCode;
+const RegCode = riptide.debug.arch.x64.RegCode;
 
 /// The x64 register of `reg`, `.nil` for one the debugger does not have.
 pub fn fromZydis(reg: c.ZydisRegister) RegCode {

@@ -2,13 +2,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const harness = @import("harness.zig");
 const linked = @import("linked.zig");
 const debug_link = @import("../debug_link.zig");
 
 const testing = std.testing;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 
 const whole = bins.dwarf5_c_image;
 
@@ -59,6 +60,6 @@ test "debug link: converted with the image, and again once the file is newer" {
         defer access.close(io);
         const p = try h.load(&access, key);
         try testing.expectEqual(conversions, h.count(try h.di.takeEvents(h.arena()), .conversion_started));
-        try testing.expect(p.element(.scopes, rstd.rdi.lookup.procedureFromName(p, "main").root_scope_idx).voff_range_opl != 0);
+        try testing.expect(p.element(.scopes, riptide.debug.rdi.lookup.procedureFromName(p, "main").root_scope_idx).voff_range_opl != 0);
     }
 }

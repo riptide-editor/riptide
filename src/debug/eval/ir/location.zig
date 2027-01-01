@@ -4,13 +4,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
 
 const Allocator = std.mem.Allocator;
-const Parsed = rstd.rdi.Parsed;
-const loc_ = rstd.rdi.location;
-const encodeRegReadParam = rstd.rdi.eval.encodeRegReadParam;
+const Parsed = riptide.debug.rdi.Parsed;
+const loc_ = riptide.debug.rdi.location;
+const encodeRegReadParam = riptide.debug.rdi.eval.encodeRegReadParam;
 
 /// `e_oplist_from_location`: the ops that compute `loc`'s address (or,
 /// for a register value, the value).
@@ -37,7 +38,7 @@ pub fn oplistFromLocation(a: Allocator, rdi: *const Parsed, loc: loc_.Location) 
             if (in_pieces) try build.pushOp(a, &result, .partial_value, .fromU64(0));
         },
         .addr_reg_plus_off, .addr_addr_reg_plus_off => |k| {
-            const arch = rstd.arch.fromRdiArch(rdi.element(.top_level_info, 0).arch);
+            const arch = riptide.debug.arch.fromRdiArch(rdi.element(.top_level_info, 0).arch);
             const addr_size: u8 = @intCast(arch.byteSize());
             try build.pushOp(a, &result, .reg_read, .fromU64(encodeRegReadParam(loc_.regCode(loc), addr_size, 0)));
             try build.pushSconst(a, &result, loc_.regOff(loc));
@@ -45,10 +46,10 @@ pub fn oplistFromLocation(a: Allocator, rdi: *const Parsed, loc: loc_.Location) 
             if (k == .addr_addr_reg_plus_off) try build.pushOp(a, &result, .mem_read, .fromU64(addr_size));
         },
         .val_reg => {
-            const arch = rstd.arch.fromRdiArch(rdi.element(.top_level_info, 0).arch);
-            const info = rstd.arch.infoFromArch(arch);
+            const arch = riptide.debug.arch.fromRdiArch(rdi.element(.top_level_info, 0).arch);
+            const info = riptide.debug.arch.infoFromArch(arch);
             const rdi_code = loc_.regCode(loc);
-            const code = rstd.arch.regCodeFromRdi(arch, rdi_code);
+            const code = riptide.debug.arch.regCodeFromRdi(arch, rdi_code);
             const size: u8 = if (code < info.regCodeCount()) @intCast(info.ranges[code].len()) else 0;
             try build.pushOp(a, &result, .reg_read, .fromU64(encodeRegReadParam(rdi_code, size, 0)));
         },

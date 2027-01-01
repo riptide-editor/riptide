@@ -11,6 +11,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const engine = @import("../engine/__root__.zig");
 const image_arch = @import("../info/image_arch.zig");
 const Process = @import("../../project/Process.zig");
@@ -21,9 +22,9 @@ const breakpoints = @import("breakpoints.zig");
 const Memory = @import("Memory.zig");
 const Values = @import("Values.zig");
 
-const dap = rstd.dap;
+const dap = riptide.dap;
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
+const Arch = riptide.debug.arch.Arch;
 const Io = std.Io;
 const Handle = engine.Handle;
 const Event = engine.Event;

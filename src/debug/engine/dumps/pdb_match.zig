@@ -4,10 +4,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Mapped = @import("../../Mapped.zig");
 
 const Allocator = std.mem.Allocator;
-const pdb = rstd.pdb;
+const pdb = riptide.debug.pdb;
 
 /// Whether the file at `path` is a PDB with the GUID `guid`.
 pub fn hasGuid(gpa: Allocator, io: std.Io, path: []const u8, guid: [16]u8) Allocator.Error!bool {

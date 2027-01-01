@@ -11,6 +11,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../../debug/eval/__root__.zig");
 const Evaluator = @import("Evaluator.zig");
 
@@ -78,13 +79,13 @@ fn registersInfo(c: *eval.Ctx, a: Allocator, e: core.Eval, filter: []const u8) E
     var names: std.ArrayList([]const u8) = .empty;
     if (c.base.thread_arch != .null) {
         var codes: std.ArrayList(usize) = .empty;
-        const info = rstd.arch.infoFromArch(c.base.thread_arch);
+        const info = riptide.debug.arch.infoFromArch(c.base.thread_arch);
         for (info.names, 0..) |n, code| {
             if (code == 0 or n.len == 0 or (code < info.bases.len and info.bases[code] != 0)) continue;
             try codes.append(a, code);
         }
         std.mem.sort(usize, codes.items, info, struct {
-            fn before(i: *const rstd.arch.Info, x: usize, y: usize) bool {
+            fn before(i: *const riptide.debug.arch.Info, x: usize, y: usize) bool {
                 return i.ranges[x].min < i.ranges[y].min;
             }
         }.before);

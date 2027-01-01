@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
@@ -14,7 +15,7 @@ const Harness = harness.Harness;
 
 /// The name the exports give frame `n` of `stop`'s thread, counted from 0.
 fn frameName(h: *Harness, stop: engine.Event, n: usize) !?[]const u8 {
-    var access: rstd.artifact.Access = .init(testing.allocator);
+    var access: riptide.artifact.Access = .init(testing.allocator);
     defer access.close(testing.io);
     const cs = try engine.call_stack.fromThread(h.ctrl, &access, stop.entity, true, true, h.di.nowUs() + harness.deadline_ms * 1000);
     if (n >= cs.concrete.len) return error.NoFrame;

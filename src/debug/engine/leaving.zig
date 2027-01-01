@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Ctrl = @import("Ctrl.zig");
 const Handle = @import("types.zig").Handle;
 const memory = @import("memory.zig");
@@ -12,8 +13,8 @@ const returned = @import("returned.zig");
 const ctrl_flow = @import("../disasm/ctrl_flow.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
-const RegBlock = rstd.arch.x64.RegBlock;
+const Arch = riptide.debug.arch.Arch;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 
 /// Larger functions are not decoded.
 const max_code = 1 << 16;
@@ -38,15 +39,15 @@ pub fn putValue(regs: *RegBlock, arch: Arch, how: returned.How, size: u32, value
             regs.rdx = value >> 32;
         },
         .float => {
-            const info = rstd.arch.infoFromArch(arch);
-            const xmm0 = regs.bytes()[info.ranges[rstd.arch.regCodeFromName(info, "xmm0")].min..][0..16];
+            const info = riptide.debug.arch.infoFromArch(arch);
+            const xmm0 = regs.bytes()[info.ranges[riptide.debug.arch.regCodeFromName(info, "xmm0")].min..][0..16];
             @memset(xmm0, 0);
             std.mem.writeInt(u64, xmm0[0..8], value, .little);
         },
         .float_x87 => {
             const v: f80 = if (size == 4) @as(f32, @bitCast(@as(u32, @truncate(value)))) else @as(f64, @bitCast(value));
-            const info = rstd.arch.infoFromArch(arch);
-            const st0 = regs.bytes()[info.ranges[rstd.arch.regCodeFromName(info, "st0")].min..][0..10];
+            const info = riptide.debug.arch.infoFromArch(arch);
+            const st0 = regs.bytes()[info.ranges[riptide.debug.arch.regCodeFromName(info, "st0")].min..][0..10];
             std.mem.writeInt(u80, st0, @bitCast(v), .little);
             // pushed on an empty stack
             regs.fsw |= 7 << 11;
@@ -59,7 +60,7 @@ pub fn putValue(regs: *RegBlock, arch: Arch, how: returned.How, size: u32, value
 /// How many bytes of its parameters the 32-bit function at `voff` of the
 /// module at `base` takes off the stack as it returns; null where its code
 /// does not say, or is not there.
-pub fn takenOffStack(c: *Ctrl, arena: Allocator, process: Handle, p: *const rstd.rdi.Parsed, base: u64, voff: u64) Allocator.Error!?u64 {
+pub fn takenOffStack(c: *Ctrl, arena: Allocator, process: Handle, p: *const riptide.debug.rdi.Parsed, base: u64, voff: u64) Allocator.Error!?u64 {
     const procedure = p.procedureFromVoff(voff);
     if (procedure.root_scope_idx == 0) return null;
     const scope = p.element(.scopes, procedure.root_scope_idx);

@@ -3,9 +3,10 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 const glob = rstd.text.gitignore.glob;
 
 /// Where an entry has both, both must match.

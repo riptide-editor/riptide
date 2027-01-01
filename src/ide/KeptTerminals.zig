@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Frame = @import("Frame.zig");
 const acp = @import("agents/__root__.zig").acp;
 const KeptProcesses = @import("KeptProcesses.zig");
@@ -225,7 +226,7 @@ fn folderOf(arena: Allocator, s: *const Terminals.Session) Allocator.Error![]con
     if (named.len == 0) return s.cwd;
     // some name the path alone
     if (std.Io.Dir.path.isAbsolute(named)) return arena.dupe(u8, named);
-    const path = try rstd.lsp.types.pathFromUri(arena, named) orelse return s.cwd;
+    const path = try riptide.lsp.types.pathFromUri(arena, named) orelse return s.cwd;
     return if (std.Io.Dir.path.isAbsolute(path)) path else s.cwd;
 }
 

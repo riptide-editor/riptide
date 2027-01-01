@@ -10,7 +10,7 @@ const Proposals = @import("../Proposals.zig");
 
 const Allocator = std.mem.Allocator;
 const Line = project.git.diff.Line;
-const Id = rstd.lsp.jsonrpc.Id;
+const Id = rstd.jsonrpc.Id;
 const types = rstd.acp.types;
 const Diffs = @This();
 

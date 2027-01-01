@@ -5,19 +5,20 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 const Ctrl = @import("../Ctrl.zig");
 const Entity = @import("../entities.zig").Entity;
 
 const Allocator = std.mem.Allocator;
-const Writer = rstd.minidump.Writer;
+const Writer = riptide.debug.minidump.Writer;
 const Handle = types.Handle;
 
 pub const Options = struct {
     /// The exception's thread and what it was; the thread selected and a
     /// breakpoint where there was none.
     thread: Handle,
-    exception: rstd.demon.Demon.DumpException,
+    exception: riptide.debug.demon.Demon.DumpException,
     full_memory: bool,
 };
 
@@ -71,7 +72,7 @@ fn id32(e: *const Entity) u32 {
 fn threadsOf(c: *Ctrl, arena: Allocator, process: *const Entity) Allocator.Error![]const Writer.Thread {
     var out: std.ArrayList(Writer.Thread) = .empty;
     for (try process.children(arena, .thread)) |t| {
-        var regs: rstd.arch.x64.RegBlock = .{};
+        var regs: riptide.debug.arch.x64.RegBlock = .{};
         if (!try c.readRegs(t.handle, &regs)) continue;
         try out.append(arena, .{ .id = id32(t), .name = t.string, .teb = t.tls_root_vaddr -| tls_root_in_teb, .regs = regs });
     }

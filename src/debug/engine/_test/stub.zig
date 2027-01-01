@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
@@ -192,7 +193,7 @@ test "stub: what keeps a program from being started is said" {
     try s.start(h.tmp.dir, h.job.handle);
     var there = true;
     defer if (there) s.stop();
-    const Case = struct { stub: []const u8, secret: ?rstd.demon.link.handshake.Secret, says: []const u8, cause: engine.EventCause = .null };
+    const Case = struct { stub: []const u8, secret: ?riptide.debug.demon.link.handshake.Secret, says: []const u8, cause: engine.EventCause = .null };
     const cases = [_]Case{
         .{ .stub = s.address, .secret = null, .says = "is not known", .cause = .wrong_secret },
         .{ .stub = s.address, .secret = .{ .bytes = @splat(8) }, .says = "did not take the secret", .cause = .wrong_secret },

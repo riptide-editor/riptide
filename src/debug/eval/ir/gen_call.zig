@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
 const gen = @import("gen.zig");
@@ -21,7 +22,7 @@ const Expr = core.Expr;
 const IrTreeAndType = core.IrTreeAndType;
 const Unwrap = ops.Unwrap;
 const Error = core.Error;
-const rdi_eval = rstd.rdi.eval;
+const rdi_eval = riptide.debug.rdi.eval;
 
 /// The `call` case. A `raw` call sets the generation's
 /// `disallow_autohooks`, which the driver keeps for the rest of it.

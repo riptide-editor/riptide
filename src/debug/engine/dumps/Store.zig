@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 const info = @import("../../info/__root__.zig");
 const places = @import("places.zig");
@@ -20,7 +21,7 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Handle = types.Handle;
 const Symbols = info.symbols.Symbols;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Store = @This();
 
 pub const ModuleFile = struct {
@@ -42,7 +43,7 @@ pub const Open = struct {
     file: Mapped,
     dump: Dump,
     /// What the program's code is for.
-    arch: rstd.arch.Arch,
+    arch: riptide.debug.arch.Arch,
     /// The strings of `modules`.
     arena: std.heap.ArenaAllocator,
     /// Beside `dump.modules`.
@@ -97,8 +98,8 @@ pub const Open = struct {
 
     /// The first bytes at or past `vaddr` that the dump or a module's
     /// image may have.
-    fn nextReadable(o: *const Open, vaddr: u64) ?rstd.demon.Range {
-        var out: ?rstd.demon.Range = o.dump.nextRange(vaddr);
+    fn nextReadable(o: *const Open, vaddr: u64) ?riptide.debug.demon.Range {
+        var out: ?riptide.debug.demon.Range = o.dump.nextRange(vaddr);
         for (o.dump.modules) |m| {
             if (m.range.max <= vaddr) continue;
             const min = @max(vaddr, m.range.min);
@@ -218,7 +219,7 @@ pub fn add(s: *Store, file: Mapped, folder: []const u8, symbols: ?*Symbols) Dump
     }
     const a = o.arena.allocator();
     const modules = try a.alloc(ModuleFile, dump.modules.len);
-    for (modules, dump.modules) |*d, *m| d.* = .{ .path = try rstd.windows.kernel_path.toProgram(a, m.path) };
+    for (modules, dump.modules) |*d, *m| d.* = .{ .path = try riptide.windows.kernel_path.toProgram(a, m.path) };
     o.modules = modules;
     for (modules, dump.modules) |*d, *m| {
         for (try places.images(a, &dump, m, d.path, folder, symbols)) |p| if (try Image.open(s.gpa, s.io, p, m)) |image| {
@@ -318,7 +319,7 @@ pub fn read(s: *Store, process: Handle, vaddr: u64, dst: []u8) u64 {
 }
 
 /// The first bytes at or past `vaddr` that may be read.
-pub fn nextReadable(s: *Store, process: Handle, vaddr: u64) ?rstd.demon.Range {
+pub fn nextReadable(s: *Store, process: Handle, vaddr: u64) ?riptide.debug.demon.Range {
     s.lock.lockSharedUncancelable(s.io);
     defer s.lock.unlockShared(s.io);
     return (s.of(process) orelse return null).nextReadable(vaddr);

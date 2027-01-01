@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const entities = @import("entities.zig");
 const module_info = @import("module_info.zig");
@@ -32,13 +33,13 @@ const write_dump = @import("dumps/write.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Atomic = std.atomic.Value;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const Msg = types.Msg;
 const Event = types.Event;
 const Handle = types.Handle;
 const DebugInfo = info.DebugInfo;
-const artifact = rstd.artifact;
-const RegBlock = rstd.arch.x64.RegBlock;
+const artifact = riptide.artifact;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 
 const Ctrl = @This();
 
@@ -364,7 +365,7 @@ pub fn read(c: *Ctrl, process: Handle, vaddr: u64, dst: []u8) u64 {
 
 /// The first memory of a process at or past `vaddr` that can be read, or
 /// its part from there on; null past the last, and while it runs.
-pub fn nextReadable(c: *Ctrl, process: Handle, vaddr: u64) ?rstd.demon.Range {
+pub fn nextReadable(c: *Ctrl, process: Handle, vaddr: u64) ?riptide.debug.demon.Range {
     return c.machines.nextReadable(process, vaddr);
 }
 
@@ -506,7 +507,7 @@ pub fn dbgiKeyFromModule(c: *Ctrl, module: *const entities.Entity) Allocator.Err
 
 /// What the code of a process, a thread or a module is for; null for what
 /// is gone.
-pub fn archOf(c: *Ctrl, entity: Handle) rstd.arch.Arch {
+pub fn archOf(c: *Ctrl, entity: Handle) riptide.debug.arch.Arch {
     const store = c.lockEntities();
     defer c.unlockEntities();
     return if (store.fromHandle(entity)) |e| e.arch else .null;
@@ -514,14 +515,14 @@ pub fn archOf(c: *Ctrl, entity: Handle) rstd.arch.Arch {
 
 /// `d_ip_from_thread`.
 pub fn ipFromThread(c: *Ctrl, thread: Handle) u64 {
-    var block: rstd.arch.x64.RegBlock = .{};
+    var block: riptide.debug.arch.x64.RegBlock = .{};
     const got = c.readRegs(thread, &block) catch return 0;
     return if (got) block.rip else 0;
 }
 
 /// `d_sp_from_thread`.
 pub fn spFromThread(c: *Ctrl, thread: Handle) u64 {
-    var block: rstd.arch.x64.RegBlock = .{};
+    var block: riptide.debug.arch.x64.RegBlock = .{};
     const got = c.readRegs(thread, &block) catch return 0;
     return if (got) block.rsp else 0;
 }

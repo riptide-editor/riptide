@@ -1,5 +1,5 @@
 //! Where the debugged processes are, behind one set of operations: this
-//! machine's, through `rstd.demon`, the crash dumps, whose processes stand
+//! machine's, through `riptide.debug.demon`, the crash dumps, whose processes stand
 //! still, a target behind a gdb server (`remote`) and those behind a stub on
 //! another machine (`stub`). But for the dumps, one of them is debugged at a
 //! time. A handle says whose it is (`types.sideOf`), so nothing
@@ -9,16 +9,17 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Dumps = @import("dumps/Store.zig");
 const Remote = @import("remote/Remote.zig");
 const Stub = @import("stub/Stub.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const Demon = demon.Demon;
 const Handle = types.Handle;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Machines = @This();
 
 local: Demon,

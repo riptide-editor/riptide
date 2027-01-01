@@ -3,7 +3,7 @@
 //! machine is not the project's to say.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const project_mod = @import("../../project/__root__.zig");
 
 const Allocator = std.mem.Allocator;

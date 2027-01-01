@@ -3,12 +3,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 
 const testing = std.testing;
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const Harness = harness.Harness;
 const Program = harness.Program;
 const c_program = harness.c_program;

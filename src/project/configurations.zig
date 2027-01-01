@@ -4,7 +4,7 @@
 //! one of them current; `build` and `run_program` pass the current one's.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const CompileCommands = @import("CompileCommands.zig");
 
 const Allocator = std.mem.Allocator;

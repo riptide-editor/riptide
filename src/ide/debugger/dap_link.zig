@@ -8,7 +8,7 @@
 //! stays the default (#6).
 
 const std = @import("std");
-const dap_types = @import("rstd").dap.types;
+const dap_types = @import("riptide").dap.types;
 const debug = @import("../../debug/__root__.zig");
 const project = @import("../../project/__root__.zig");
 const beside_terminal = @import("../beside_terminal.zig");

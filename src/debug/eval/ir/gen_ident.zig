@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
 const lower = @import("lower.zig");
@@ -26,7 +27,7 @@ const IrTreeAndType = core.IrTreeAndType;
 const TypeKey = core.TypeKey;
 const Error = core.Error;
 const Path = gen.Path;
-const loc_ = rstd.rdi.location;
+const loc_ = riptide.debug.rdi.location;
 
 /// What a path mapped the identifier to.
 const Mapped = struct {
@@ -229,10 +230,10 @@ fn resolvePath(g: *gen.Gen, expr: *Expr, path: Path, m: *Mapped, result: *IrTree
             const reg_num = c.ir.regs_map.get(m.string);
             if (reg_num == 0) return;
             const arch = c.base.thread_arch;
-            const info = rstd.arch.infoFromArch(arch);
+            const info = riptide.debug.arch.infoFromArch(arch);
             if (reg_num >= info.regCodeCount()) return;
             m.string_mapped = true;
-            const code: rstd.arch.RegCode = @intCast(reg_num);
+            const code: riptide.debug.arch.RegCode = @intCast(reg_num);
             const rng = info.ranges[code];
             var oplist: core.OpList = .{};
             try build.pushUconst(g.a, &oplist, rng.min);
@@ -301,7 +302,7 @@ fn debugInfoMatch(g: *gen.Gen, expr: *Expr, m: *Mapped) Error!void {
     var unit_idx: u32 = 0;
     if (leftover.len != 0 and target != &Ctx.dbg_info_nil) {
         const p = target.rdi;
-        const map = p.nameMap(p.element(.name_maps, @backingInt(rstd.rdi.format.NameMapKind.units)));
+        const map = p.nameMap(p.element(.name_maps, @backingInt(riptide.debug.rdi.format.NameMapKind.units)));
         const matches = p.matchesFromMapNode(p.nameMapLookup(map, leftover));
         if (matches.len != 0) {
             unit_idx = matches.get(0);
@@ -327,7 +328,7 @@ fn debugInfoMatch(g: *gen.Gen, expr: *Expr, m: *Mapped) Error!void {
         const symbol = symbolFromSection(rdi, match.section_kind, match.idx);
         if (symbol.container_idx != 0) {
             const procedure = rdi.procedureFromVoff(voff);
-            const procedure_name = try rstd.rdi.local.fullyQualifiedSymbol(g.a, rdi, procedure);
+            const procedure_name = try riptide.debug.rdi.local.fullyQualifiedSymbol(g.a, rdi, procedure);
             name = try g.a.print("{s}.{s}", .{ procedure_name, m.string });
         }
         const qualified = c.matchName(name, idx32, voff_unit, match_.Flag.all_symbols, c.base.primary_dbg_info);
@@ -388,7 +389,7 @@ fn debugInfoMatch(g: *gen.Gen, expr: *Expr, m: *Mapped) Error!void {
     }
 }
 
-fn symbolFromSection(rdi: *const rstd.rdi.Parsed, kind: rstd.rdi.SectionKind, idx: u32) rstd.rdi.format.Symbol {
+fn symbolFromSection(rdi: *const riptide.debug.rdi.Parsed, kind: riptide.debug.rdi.SectionKind, idx: u32) riptide.debug.rdi.format.Symbol {
     return switch (kind) {
         .global_variables => rdi.element(.global_variables, idx),
         .thread_variables => rdi.element(.thread_variables, idx),
@@ -398,7 +399,7 @@ fn symbolFromSection(rdi: *const rstd.rdi.Parsed, kind: rstd.rdi.SectionKind, id
 }
 
 /// Whether the unit at `voff` has the constant of index `idx`.
-fn unitHasConstant(rdi: *const rstd.rdi.Parsed, voff: u64, idx: u32) bool {
+fn unitHasConstant(rdi: *const riptide.debug.rdi.Parsed, voff: u64, idx: u32) bool {
     const unit = rdi.element(.units, @as(u32, @truncate(rdi.unitIdxFromVoff(voff))));
     return unit.constants_first_idx <= idx and idx - unit.constants_first_idx < unit.constants_count;
 }

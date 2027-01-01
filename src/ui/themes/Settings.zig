@@ -15,7 +15,7 @@
 //! EpicGames/raddebugger; MIT, Copyright (c) Epic Games Tools.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const core = @import("../core/__root__.zig");
 const patterns = @import("patterns.zig");
 const presets = @import("presets.zig");

@@ -7,13 +7,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
-const rdi = rstd.rdi;
-const artifact = rstd.artifact;
+const demon = riptide.debug.demon;
+const rdi = riptide.debug.rdi;
+const artifact = riptide.artifact;
 const Handle = types.Handle;
 
 const hi_entry_points = [_][]const u8{ "WinMain", "wWinMain", "main", "wmain" };

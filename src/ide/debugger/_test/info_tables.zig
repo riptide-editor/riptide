@@ -3,8 +3,9 @@
 //! filtered as typed; and the Globals view's query row, opened by Search.
 
 const std = @import("std");
-const bins = @import("rstd_test_bins");
+const bins = @import("test_bins");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../../../debug/eval/__root__.zig");
 const frame_test = @import("../../_test/frame.zig");
 const harness = @import("../../../ui/core/_test/harness.zig");
@@ -20,14 +21,14 @@ const module_base: u64 = 0x140000000;
 /// and nothing stopped, with the tables' collections.
 const Scope = struct {
     file: []u8,
-    parsed: rstd.rdi.Parsed,
+    parsed: riptide.debug.rdi.Parsed,
     c: eval.Ctx,
     arena: std.heap.ArenaAllocator,
     view: eval.viz.View,
     rules: eval.viz.core.ExpandRuleTable = .empty,
 
     fn init(s: *Scope) !void {
-        const file = try rstd.rdi.frompdb.toFile(testing.allocator, .{
+        const file = try riptide.debug.rdi.frompdb.toFile(testing.allocator, .{
             .exe_name = "C:\\out\\prog.exe",
             .exe_data = bins.prog_c_image,
             .pdb_data = bins.prog_c_pdb,
@@ -35,7 +36,7 @@ const Scope = struct {
             .thread_count = 2,
         });
         errdefer testing.allocator.free(file);
-        s.* = .{ .file = file, .parsed = try rstd.rdi.parse(file), .c = .init(testing.allocator), .arena = .init(testing.allocator), .view = .init(testing.allocator) };
+        s.* = .{ .file = file, .parsed = try riptide.debug.rdi.parse(file), .c = .init(testing.allocator), .arena = .init(testing.allocator), .view = .init(testing.allocator) };
         const a = s.arena.allocator();
         const modules = [_]eval.scope.Module{.{ .vaddr_range = .{ .min = module_base, .max = module_base + 0x1000_0000 }, .name = "prog.exe", .rdi = &s.parsed }};
         const sc = try eval.scope.begin(&s.c, a, .{ .arch = .x64, .ip_vaddr = module_base, .modules = try a.dupe(eval.scope.Module, &modules), .reg_space = .{}, .process_space = .{}, .spaces = .{} }, .{});

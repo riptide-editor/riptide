@@ -9,13 +9,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../debug/__root__.zig");
 const Engine = @import("Engine.zig");
 const place = @import("place.zig");
 
 const Allocator = std.mem.Allocator;
 const Handle = debug.engine.Handle;
-pub const RegBlock = rstd.arch.x64.RegBlock;
+pub const RegBlock = riptide.debug.arch.x64.RegBlock;
 const call_stack = debug.engine.call_stack;
 
 /// A frame: its place, its instruction's address and its registers.
@@ -97,7 +98,7 @@ pub const Got = struct { rows: []const Row, complete: bool, stale: bool };
 /// The frames of `thread`'s call stack, in `arena`; not complete while the
 /// stack, a fresh one, or a module's debug info is still coming.
 pub fn rowsOf(e: *Engine, arena: Allocator, process: Handle, thread: Handle, high_priority: bool) Allocator.Error!Got {
-    var access: rstd.artifact.Access = .init(e.ctrl.gpa);
+    var access: riptide.artifact.Access = .init(e.ctrl.gpa);
     defer access.close(e.ctrl.io);
     const cs = try call_stack.fromThread(e.ctrl, &access, thread, high_priority, false, 0);
     if (cs.frames.len == 0) return .{ .rows = &.{}, .complete = false, .stale = cs.stale };

@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
@@ -13,8 +14,8 @@ const fake = @import("../../info/_test/fake_symbol_server.zig");
 const testing = std.testing;
 const Harness = harness.Harness;
 const Event = engine.Event;
-const Writer = rstd.kerneldump.Writer;
-const RegBlock = rstd.arch.x64.RegBlock;
+const Writer = riptide.debug.kerneldump.Writer;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const page_size = 4096;
 
 const src = harness.c_program.src;
@@ -28,7 +29,7 @@ pub const Live = struct {
     stop: Event,
     regs: RegBlock,
     stack: []const u64,
-    module: rstd.demon.Range,
+    module: riptide.debug.demon.Range,
     path: []const u8,
     /// Its stack from the page of `rsp` on.
     top: u64,
@@ -79,7 +80,7 @@ pub fn machineOf(h: *Harness, live: *const Live, path: []const u8, elsewhere: bo
     }
     try w.put(live.top, live.bytes);
     try w.put(parameters[0], "a kernel's own");
-    const contexts = try h.arena().alloc([rstd.arch.x64.wincontext.size]u8, 2);
+    const contexts = try h.arena().alloc([riptide.debug.arch.x64.wincontext.size]u8, 2);
     contexts[0] = Writer.contextAt(other_rip, 0xffff_8000_0001_5e00);
     contexts[1] = Writer.contextOf(&live.regs);
     try w.machine(&.{ kernel, try moduleOf(h, live, path) }, &.{
@@ -250,9 +251,9 @@ test "engine: a kernel dump that cannot be read says why" {
     var cases: [4]Case = undefined;
     cases[0] = .{ whole[0..0x1000], "it is cut short" };
     const changes = [_]struct { usize, []const u8, []const u8 }{
-        .{ @offsetOf(rstd.kerneldump.format.Header, "dump_type"), &.{2}, "a kernel dump of its kind cannot be read" },
-        .{ @offsetOf(rstd.kerneldump.format.Header, "machine_image_type"), &.{ 0x64, 0xaa }, "only kernel dumps of x64 machines can be debugged currently" },
-        .{ @sizeOf(rstd.kerneldump.format.Header), "none", "it does not say which memory it has" },
+        .{ @offsetOf(riptide.debug.kerneldump.format.Header, "dump_type"), &.{2}, "a kernel dump of its kind cannot be read" },
+        .{ @offsetOf(riptide.debug.kerneldump.format.Header, "machine_image_type"), &.{ 0x64, 0xaa }, "only kernel dumps of x64 machines can be debugged currently" },
+        .{ @sizeOf(riptide.debug.kerneldump.format.Header), "none", "it does not say which memory it has" },
     };
     for (cases[1..], changes) |*d, c| {
         const copy = try h.arena().dupe(u8, whole);

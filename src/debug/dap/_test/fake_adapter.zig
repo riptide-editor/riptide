@@ -28,7 +28,7 @@
 //! program that lacks a DLL.
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const dap = @import("riptide").dap;
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;

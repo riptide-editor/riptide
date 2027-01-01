@@ -20,7 +20,7 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const acp = rstd.acp;
 const types = acp.types;
-const Id = rstd.lsp.jsonrpc.Id;
+const Id = rstd.jsonrpc.Id;
 const Connection = @This();
 
 pub const State = enum { starting, logging_in, ready, ended };

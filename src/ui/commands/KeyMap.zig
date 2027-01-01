@@ -11,7 +11,7 @@
 //! MIT, Copyright (c) Epic Games Tools.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const keys = @import("keys.zig");
 const wm = @import("../core/wm.zig");
 const Binding = @import("Binding.zig");

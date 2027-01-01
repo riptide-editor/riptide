@@ -17,6 +17,7 @@ const Engine = @import("Engine.zig");
 const Frame = @import("../Frame.zig");
 const margins = @import("margins.zig");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
 const Item = ui.commands.Item;
@@ -25,7 +26,7 @@ const Status = ui.commands.Availability.Status;
 const debugging = project_mod.debugging;
 const path_maps = project_mod.path_maps;
 const samePath = project_mod.CompileCommands.samePath;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const basename = std.Io.Dir.path.basename;
 
 pub const Kind = enum { add_file_path_map, map_source_folder };
@@ -210,7 +211,7 @@ fn sameName(e: *Engine, arena: Allocator, paths: []const []const u8) Allocator.E
             if (!std.ascii.eqlIgnoreCase(basename(normal), name)) continue;
             for (paths) |x| if (samePath(x, normal)) return null;
             if (f.source_line_map_idx == 0 or !std.Io.Dir.path.isAbsolute(normal)) continue;
-            const full = try rstd.rdi.local.pathFromPathNodeIdx(arena, r, f.file_path_node_idx);
+            const full = try riptide.debug.rdi.local.pathFromPathNodeIdx(arena, r, f.file_path_node_idx);
             for (out.items) |o| {
                 if (samePath(o, full)) break;
             } else try out.append(arena, full);

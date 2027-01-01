@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const jsonrpc = rstd.lsp.jsonrpc;
+const jsonrpc = rstd.jsonrpc;
 
 const Allocator = std.mem.Allocator;
 const Relay = @This();

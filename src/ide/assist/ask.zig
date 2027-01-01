@@ -11,8 +11,8 @@ const Frame = @import("../Frame.zig");
 
 const Allocator = std.mem.Allocator;
 const Language = project_mod.Settings.Language;
-const features = @import("rstd").lsp.features;
-const Position = @import("rstd").lsp.types.Position;
+const features = @import("riptide").lsp.features;
+const Position = @import("riptide").lsp.types.Position;
 const Server = lsp.Server;
 
 /// A request sent: whose server, and its ID.

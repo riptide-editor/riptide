@@ -8,11 +8,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Handle = types.Handle;
 const Machines = @import("Machines.zig");
 

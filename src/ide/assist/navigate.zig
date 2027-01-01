@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const ask = @import("ask.zig");
 const DiskTexts = @import("DiskTexts.zig");
 const file_edits = @import("../file_edits.zig");
@@ -22,10 +23,10 @@ const Answer = lsp.Server.Answer;
 const positions = lsp.positions;
 const Item = ui.commands.Item;
 const Language = project_mod.Settings.Language;
-const features = rstd.lsp.features;
-const nav = rstd.lsp.navigation;
+const features = riptide.lsp.features;
+const nav = riptide.lsp.navigation;
 const text = rstd.text;
-const types = rstd.lsp.types;
+const types = riptide.lsp.types;
 
 /// The lister's tags for a list of places and for the symbols alone.
 pub const locations_tag = "locations";

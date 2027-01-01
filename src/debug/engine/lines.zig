@@ -9,9 +9,10 @@
 //! maps.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// `Rng1U64`.
 pub const Range = rstd.bytes.Range;

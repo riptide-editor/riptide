@@ -11,6 +11,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval_scope = @import("eval_scope.zig");
 const paths = @import("paths.zig");
 const resolve = @import("resolve.zig");
@@ -18,7 +19,7 @@ const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 
 /// The hits of each breakpoint since the launch, by its place and
 /// condition: its number changes as others are taken out.

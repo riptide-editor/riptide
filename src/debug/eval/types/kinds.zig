@@ -3,10 +3,11 @@
 //! Functions") at d33d0a49 (MIT; Epic Games Tools).
 
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 
 const TypeKind = core.TypeKind;
-const RdiKind = rstd.rdi.types.TypeKind;
+const RdiKind = riptide.debug.rdi.types.TypeKind;
 const EvalTypeGroup = core.EvalTypeGroup;
 
 /// `e_type_kind_from_rdi`; `null` for kinds the evaluator has not
@@ -72,7 +73,7 @@ pub fn fromRdi(k: RdiKind) TypeKind {
 }
 
 /// `e_member_kind_from_rdi`.
-pub fn memberKindFromRdi(k: rstd.rdi.types.MemberKind) core.MemberKind {
+pub fn memberKindFromRdi(k: riptide.debug.rdi.types.MemberKind) core.MemberKind {
     return switch (k) {
         .data_field => .data_field,
         .static_data => .static_data,

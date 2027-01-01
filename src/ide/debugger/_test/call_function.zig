@@ -55,7 +55,7 @@ fn expectRefused(s: *Session, expr: []const u8, part: []const u8) !void {
 }
 
 /// Where the thread is, all of its registers.
-fn regsOf(s: *Session) !@import("rstd").arch.x64.RegBlock {
+fn regsOf(s: *Session) !@import("riptide").debug.arch.x64.RegBlock {
     const d = &s.f.frame.debugger;
     const at = d.stopped orelse return error.NotStopped;
     const e = &(d.engine orelse return error.NoEngine);

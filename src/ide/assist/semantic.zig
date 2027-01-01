@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const ask = @import("ask.zig");
 const code_colors = @import("../code_colors.zig");
 const sync = @import("../../lsp/sync.zig");
@@ -17,7 +18,7 @@ const CodeColor = editor.CodeColor;
 const Span = editor.Span;
 const editor = ui.editor;
 const text = rstd.text;
-const tokens = rstd.lsp.tokens;
+const tokens = riptide.lsp.tokens;
 
 const none = std.math.maxInt(u64);
 

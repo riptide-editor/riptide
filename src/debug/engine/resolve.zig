@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const entities = @import("entities.zig");
 const paths = @import("paths.zig");
@@ -16,9 +17,9 @@ const eval_scope = @import("eval_scope.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
-const rdi = rstd.rdi;
-const artifact = rstd.artifact;
+const demon = riptide.debug.demon;
+const rdi = riptide.debug.rdi;
+const artifact = riptide.artifact;
 const Breakpoint = types.Breakpoint;
 const Handle = types.Handle;
 const Entity = entities.Entity;

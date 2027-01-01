@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 const lines = @import("lines.zig");
@@ -14,9 +15,9 @@ const unwind = @import("unwind.zig");
 const disasm = @import("../disasm/__root__.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const Arch = riptide.debug.arch.Arch;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const Handle = types.Handle;
 const Trap = types.Trap;
 const Range = lines.Range;

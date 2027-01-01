@@ -7,13 +7,14 @@
 //! `d_call_stack_from_thread`) at d33d0a49 (MIT; Epic Games Tools).
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 const unwind = @import("unwind.zig");
 
 const Allocator = std.mem.Allocator;
-const artifact = rstd.artifact;
-const RegBlock = rstd.arch.x64.RegBlock;
+const artifact = riptide.artifact;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Handle = types.Handle;
 
 /// `D_CallStackFrame`: `inline_depth` is 0 for a concrete frame and counts

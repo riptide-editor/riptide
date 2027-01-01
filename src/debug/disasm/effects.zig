@@ -1,13 +1,14 @@
 //! A function's instructions as what they do to registers, the stack and
-//! memory, for `rstd.unwind.entry`, which finds in them what a function's
+//! memory, for `riptide.debug.unwind.entry`, which finds in them what a function's
 //! registers held as it began (#622, #632). RIPTIDE's own, over Zydis.
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const c = @import("zydis");
 
 const Allocator = std.mem.Allocator;
-const entry = rstd.unwind.entry;
+const entry = riptide.debug.unwind.entry;
 const Inst = entry.Inst;
 const Reg = entry.Reg;
 

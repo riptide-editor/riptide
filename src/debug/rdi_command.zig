@@ -2,15 +2,16 @@
 //! file, and an RDI file's text dump. The converting half of the RAD
 //! Debugger's `radbin/radbin.c` at d33d0a49 (MIT; Epic Games Tools), the
 //! options `dbg_info` runs it with, on rstd's converters
-//! (`rstd.rdi.frompdb`, `rstd.rdi.fromdwarf`).
+//! (`riptide.debug.rdi.frompdb`, `riptide.debug.rdi.fromdwarf`).
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const producer = @import("info/producer.zig");
 const debug_link = @import("info/debug_link.zig");
 const split_dwarf = @import("info/split_dwarf.zig");
 
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 const Allocator = std.mem.Allocator;
 
 pub const usage =

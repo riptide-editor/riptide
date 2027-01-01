@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const build = @import("ir/builder.zig");
 const location = @import("ir/location.zig");
@@ -113,7 +114,7 @@ fn divSignedAs(comptime T: type, a: u64, b: u64, rem: bool) u64 {
 /// `e_select_interpret_ctx`: `ctx` selected, its frame base that of the
 /// procedure at `ip_voff` of `primary_rdi`, or null where that does not
 /// evaluate.
-pub fn selectInterpret(c: *Ctx, ctx: InterpretCtx, primary_rdi: *const rstd.rdi.Parsed, ip_voff: u64) std.mem.Allocator.Error!void {
+pub fn selectInterpret(c: *Ctx, ctx: InterpretCtx, primary_rdi: *const riptide.debug.rdi.Parsed, ip_voff: u64) std.mem.Allocator.Error!void {
     c.interp = ctx;
     var scratch: std.heap.ArenaAllocator = .init(c.gpa);
     defer scratch.deinit();
@@ -489,8 +490,8 @@ pub fn interpret(c: *Ctx, bytecode: []const u8) std.mem.Allocator.Error!Interpre
 /// `space`; false where they cannot be read.
 pub fn readRegister(c: *Ctx, space: core.Space, rdi_code: u8, off: u8, out: []u8) bool {
     const arch = c.interp.reg_arch;
-    const info = rstd.arch.infoFromArch(arch);
-    const code = rstd.arch.regCodeFromRdi(arch, rdi_code);
+    const info = riptide.debug.arch.infoFromArch(arch);
+    const code = riptide.debug.arch.regCodeFromRdi(arch, rdi_code);
     if (code >= info.regCodeCount()) return false;
     const min = @as(u64, info.ranges[code].min) + off;
     return c.spaceRead(space, out, null, .{ .min = min, .max = min + out.len });

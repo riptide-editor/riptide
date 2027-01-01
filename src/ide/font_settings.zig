@@ -18,7 +18,7 @@
 
 const std = @import("std");
 const carried = @import("carried_fonts");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const settings_text = @import("settings_text.zig");
 const fnt = @import("rstd").rgl.font.cache;
 const editor_line_height = @import("../ui/__root__.zig").editor.line_height;

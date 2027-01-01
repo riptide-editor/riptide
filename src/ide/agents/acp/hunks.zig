@@ -109,7 +109,7 @@ pub fn decide(t: *Agents.Tab, c: *Connection, tool: []const u8, hunk: ?Hunk, wha
 const Note = struct { path: []const u8, text: []const u8 };
 
 /// What the agent is told of the hunks kept, and the first file of theirs.
-fn note(arena: Allocator, t: *Agents.Tab, call: *const Session.Tool, ask: rstd.lsp.jsonrpc.Id) Allocator.Error!?Note {
+fn note(arena: Allocator, t: *Agents.Tab, call: *const Session.Tool, ask: rstd.jsonrpc.Id) Allocator.Error!?Note {
     var first: ?[]const u8 = null;
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(arena, "I accepted only part of an edit you asked to make, so it was rejected as a whole and nothing of it was written. Make the edit again with these changes only, leaving out the rest of it:\n");

@@ -17,7 +17,7 @@ const Proposals = @import("../agents/Proposals.zig");
 const Agents = @FieldType(Frame, "acp");
 const AgentTab = @import("../agents/acp/Agents.zig").Tab;
 const Allocator = std.mem.Allocator;
-const Id = rstd.lsp.jsonrpc.Id;
+const Id = rstd.jsonrpc.Id;
 const acp = rstd.acp;
 const types = acp.types;
 

@@ -7,11 +7,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
-const Range = rstd.demon.Range;
+const Arch = riptide.debug.arch.Arch;
+const Range = riptide.debug.demon.Range;
 const Handle = types.Handle;
 const EntityKind = types.EntityKind;
 const EntityId = types.EntityId;

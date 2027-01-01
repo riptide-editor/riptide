@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const place_mod = @import("place.zig");
 const Frame = @import("../Frame.zig");
 
@@ -25,7 +26,7 @@ pub fn run(fr: *Frame, arena: Allocator) Allocator.Error!void {
         break :blk .{ .handle = m.handle, .name = try arena.dupe(u8, std.Io.Dir.path.basename(m.string)) };
     };
     if (try place_mod.moduleOf(e, arena, s.process, vaddr)) |m| if (!m.key.isZero()) {
-        var access: rstd.artifact.Access = .init(e.ctrl.gpa);
+        var access: riptide.artifact.Access = .init(e.ctrl.gpa);
         defer access.close(e.ctrl.io);
         if (try e.di.rdiFromKey(&access, m.key, true, 0) != null) return fr.setStatus(try arena.print("{s} has its debug info", .{at.name}));
     };

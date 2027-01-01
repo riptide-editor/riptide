@@ -4,7 +4,7 @@
 //! its range in the old text's lines and UTF-16 characters.
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 
 const ContentChange = lsp.types.ContentChange;
 

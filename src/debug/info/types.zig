@@ -3,8 +3,9 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// A debug-info file's key, made from its path and time stamp; `DI_Key`.
 pub const Key = extern struct {

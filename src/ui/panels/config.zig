@@ -1,5 +1,5 @@
 //! The panel tree as text, in the RAD Debugger's config format (metadesk,
-//! `rstd.metadesk`): a `window` whose `split_x` says the root splits along
+//! `@import("../../metadesk/__root__.zig")`): a `window` whose `split_x` says the root splits along
 //! x (else along y) and whose `panels` is the root. A panel's children are
 //! its child panels, named by their share, its tabs, named by their view
 //! (one of them with the child `selected`, any with an `expression` and
@@ -13,7 +13,7 @@
 //! d33d0a49 of EpicGames/raddebugger; MIT, Copyright (c) Epic Games Tools.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const core = @import("../core/__root__.zig");
 const Panel = @import("Panel.zig");
 const Tree = @import("Tree.zig");

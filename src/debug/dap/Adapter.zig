@@ -1,13 +1,13 @@
 //! A debug adapter, run as a child process (`project.Process`) with its
 //! standard input and output piped, as the language servers are: the
 //! Debug Adapter Protocol's messages framed by `Content-Length` on them
-//! (`rstd.dap`), read on the process's thread and handled by the thread
+//! (`riptide.dap`), read on the process's thread and handled by the thread
 //! that calls `poll`, which gives what each means. The adapter's requests
-//! of the client are answered as `rstd.dap.Client` answers them; what it
+//! of the client are answered as `riptide.dap.Client` answers them; what it
 //! writes to standard error is kept in `log`.
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const dap = @import("riptide").dap;
 const Process = @import("../../project/Process.zig");
 
 const Allocator = std.mem.Allocator;

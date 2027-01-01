@@ -4,14 +4,15 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const eval = @import("../__root__.zig");
 const Fixture = @import("fixture.zig").Fixture;
 const Process = @import("process.zig").Process;
 const s = @import("stopped.zig");
 
 const testing = std.testing;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 const location = rdi.location;
 const EvalOp = rdi.eval.EvalOp;
 const Frame = eval.entry_values.Frame;

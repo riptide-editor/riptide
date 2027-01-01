@@ -8,6 +8,7 @@
 //! threads, and trap-net traps hit by other threads, are stepped past.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const resolve = @import("resolve.zig");
 const data_traps = @import("data_traps.zig");
@@ -20,8 +21,8 @@ const step = @import("step.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
-const artifact = rstd.artifact;
+const demon = riptide.debug.demon;
+const artifact = riptide.artifact;
 const Msg = types.Msg;
 const Handle = types.Handle;
 const EventCause = types.EventCause;

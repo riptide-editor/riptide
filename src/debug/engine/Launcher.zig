@@ -6,11 +6,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const LaunchJobs = @import("LaunchJobs.zig");
 const Output = @import("Output.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const kernel32 = rstd.win32.kernel32;
 const Launcher = @This();
 

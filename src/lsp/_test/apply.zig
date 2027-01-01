@@ -2,7 +2,7 @@
 //! the fake server.
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 
 /// `old` with `c` applied, in `gpa`.
 pub fn apply(gpa: std.mem.Allocator, old: []const u8, c: lsp.types.ContentChange) std.mem.Allocator.Error![]u8 {

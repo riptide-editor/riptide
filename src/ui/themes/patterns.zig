@@ -6,7 +6,7 @@
 //! Copyright (c) Epic Games Tools.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const rgl = @import("rstd").rgl;
 const core = @import("../core/__root__.zig");
 

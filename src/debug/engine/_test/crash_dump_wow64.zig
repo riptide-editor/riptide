@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const crash_dump = @import("crash_dump.zig");
@@ -47,7 +48,7 @@ test "engine: the crash dumps of a 32-bit program have its stack, registers, var
     const regs = try h.ctrl.regBlock(live.entity);
     const stack = try crash_dump.stackOf(&h, live.entity);
     const modules = try modulesOf(&h, live.parent);
-    const exception: rstd.demon.Demon.DumpException = .{ .code = 0x4000001f, .address = live.rip_vaddr };
+    const exception: riptide.debug.demon.Demon.DumpException = .{ .code = 0x4000001f, .address = live.rip_vaddr };
     const small = try crash_dump.write(&h, live, "small.dmp", .{ .thread = live.entity, .exception = exception });
     const folder = try h.absolute(try h.arena().print(".zig-cache/tmp/{s}", .{h.tmp.sub_path}));
     const full = try h.arena().print("{s}/full.dmp", .{folder});
@@ -58,8 +59,8 @@ test "engine: the crash dumps of a 32-bit program have its stack, registers, var
         const stop = try crash_dump.open(&h, path);
         try testing.expectEqual(engine.EventCause.interrupted_by_trap, stop.cause);
         try testing.expectEqual(live.rip_vaddr, stop.rip_vaddr);
-        try testing.expectEqual(rstd.arch.Arch.x86, h.ctrl.archOf(stop.parent));
-        try testing.expectEqual(rstd.arch.Arch.x86, h.ctrl.archOf(stop.entity));
+        try testing.expectEqual(riptide.debug.arch.Arch.x86, h.ctrl.archOf(stop.parent));
+        try testing.expectEqual(riptide.debug.arch.Arch.x86, h.ctrl.archOf(stop.entity));
         const got = try h.ctrl.regBlock(stop.entity);
         inline for (.{ "rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "rip" }) |n| try testing.expectEqual(@field(regs, n), @field(got, n));
         try testing.expectEqualSlices(u64, stack, try crash_dump.stackOf(&h, stop.entity));

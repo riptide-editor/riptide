@@ -5,14 +5,15 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const info = @import("../../info/__root__.zig");
 
 const testing = std.testing;
 const Io = std.Io;
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const job = rstd.windows.job;
 const kernel32 = rstd.win32.kernel32;
 const Ctrl = engine.Ctrl;

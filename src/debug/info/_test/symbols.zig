@@ -5,7 +5,8 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const info = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const fake = @import("fake_symbol_server.zig");
@@ -13,7 +14,7 @@ const fake = @import("fake_symbol_server.zig");
 const testing = std.testing;
 const Io = std.Io;
 const symbols = info.symbols;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 
 const guid = [16]u8{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
 const entry_folder = "x.pdb/0403020106050807090A0B0C0D0E0F101a";

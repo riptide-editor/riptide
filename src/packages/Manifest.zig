@@ -5,7 +5,7 @@
 //! (`docs/design.md`, "Packages").
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const rules = @import("rules.zig");
 
 const Allocator = std.mem.Allocator;

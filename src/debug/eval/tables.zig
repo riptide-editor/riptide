@@ -4,7 +4,7 @@
 //! writes `eval/generated/eval.meta.h` and `eval.meta.c`) at d33d0a49 (MIT;
 //! Epic Games Tools); written out here by hand as plain data, not generated.
 
-const EvalOp = @import("rstd").rdi.eval.EvalOp;
+const EvalOp = @import("riptide").debug.rdi.eval.EvalOp;
 
 /// `E_TokenKind`.
 pub const TokenKind = enum(u8) {

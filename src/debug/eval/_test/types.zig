@@ -4,7 +4,8 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const eval = @import("../__root__.zig");
 const Fixture = @import("fixture.zig").Fixture;
 
@@ -143,7 +144,7 @@ test "register types: the views of each lane width" {
     var f: Fixture = undefined;
     try f.init(bins.prog_c_pdb, bins.prog_c_image, 0x140000000);
     defer f.deinit();
-    const rax = keys.reg(.x64, rstd.arch.regCodeFromName(rstd.arch.infoFromArch(.x64), "rax"));
+    const rax = keys.reg(.x64, riptide.debug.arch.regCodeFromName(riptide.debug.arch.infoFromArch(.x64), "rax"));
     const t = try cache.typeFromKey(&f.c, rax);
     try testing.expectEqual(core.TypeKind.@"union", t.kind);
     try testing.expectEqualStrings("reg_64_bit", t.name);

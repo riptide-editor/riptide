@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const actions_mod = @import("actions.zig");
 const ask = @import("ask.zig");
 const format_mod = @import("format.zig");
@@ -25,7 +26,7 @@ const Allocator = std.mem.Allocator;
 const Answer = lsp.Server.Answer;
 const PointF32 = ui.core.PointF32;
 const editor = ui.editor;
-const features = rstd.lsp.features;
+const features = riptide.lsp.features;
 
 const Assist = @This();
 

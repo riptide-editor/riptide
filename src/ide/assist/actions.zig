@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const ask = @import("ask.zig");
 const navigate = @import("navigate.zig");
 const lsp = @import("../../lsp/__root__.zig");
@@ -19,11 +20,11 @@ const Frame = @import("../Frame.zig");
 const Allocator = std.mem.Allocator;
 const Answer = lsp.Server.Answer;
 const Language = project_mod.Settings.Language;
-const code_actions = rstd.lsp.actions;
+const code_actions = riptide.lsp.actions;
 const completion_list = ui.editor.completion_list;
 const core = ui.core;
-const features = rstd.lsp.features;
-const types = rstd.lsp.types;
+const features = riptide.lsp.features;
+const types = riptide.lsp.types;
 
 pub const Actions = struct {
     pending: ?ask.Pending = null,

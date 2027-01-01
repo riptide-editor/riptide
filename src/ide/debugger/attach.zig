@@ -7,7 +7,7 @@
 //! Tools.
 
 const std = @import("std");
-const ProcessIter = @import("rstd").demon.Demon.ProcessIter;
+const ProcessIter = @import("riptide").debug.demon.Demon.ProcessIter;
 const debug = @import("../../debug/__root__.zig");
 const ui = @import("../../ui/__root__.zig");
 const dap_link = @import("dap_link.zig");

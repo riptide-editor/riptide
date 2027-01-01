@@ -1,5 +1,5 @@
 //! The debugger's engine: the control thread that launches, runs and
-//! stops the debuggees through `rstd.demon`, its entities, the user
+//! stops the debuggees through `riptide.debug.demon`, its entities, the user
 //! breakpoints it resolves through the debug-info cache, and the
 //! registers, memory, call stacks and thread-local storage of the threads
 //! it stops. Ported from the RAD Debugger's `dbg_engine` at d33d0a49 (MIT;

@@ -1,11 +1,12 @@
 //! riptide dap: a debug adapter on standard input and output, which the
 //! window starts as it starts any other (`debug_adapter`, #705). The one
 //! there is, `dbgeng`, is on Windows's Debugger Engine; it is rstd's
-//! (`rstd.windows.dbgeng.Adapter`).
+//! (`riptide.windows.dbgeng.Adapter`).
 
 const std = @import("std");
 const sysinfo = @import("builtin");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const symbols = @import("info/symbols.zig");
 
@@ -32,7 +33,7 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, args: []const []const u
     }
     if (args.len == 0 or !std.mem.eql(u8, args[0], "dbgeng") or i != args.len) return refuse(io, "Usage: " ++ usage ++ "\n", 2);
     if (sysinfo.target.os.tag != .windows) return refuse(io, "riptide dap: Windows's Debugger Engine is on Windows only\n", 1);
-    const dbgeng = rstd.windows.dbgeng;
+    const dbgeng = riptide.windows.dbgeng;
     var c: dbgeng.C = .init(gpa);
     defer c.deinit();
     try dbgeng.Adapter.serve(gpa, io, rstd.io.stdin().handle, rstd.io.stdout().handle, .{
@@ -45,7 +46,7 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, args: []const []const u
 
 /// What the engine asks for while it opens a dump or reads a stack, which
 /// waits for it.
-fn fetch(ctx: *anyopaque, pdb: rstd.windows.dbgeng.Engine.Pdb) void {
+fn fetch(ctx: *anyopaque, pdb: riptide.windows.dbgeng.Engine.Pdb) void {
     const s: *symbols.Symbols = @ptrCast(@alignCast(ctx));
     var arena: std.heap.ArenaAllocator = .init(s.gpa);
     defer arena.deinit();

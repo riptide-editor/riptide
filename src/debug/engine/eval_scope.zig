@@ -11,6 +11,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../eval/__root__.zig");
 const resolve = @import("resolve.zig");
 const types = @import("types.zig");
@@ -18,11 +19,11 @@ const unwind = @import("unwind.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const core = eval.core;
 const kinds = eval.types.kinds;
 const Handle = types.Handle;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 
 /// The most of a value a log message has.
 const value_cap = 1024;

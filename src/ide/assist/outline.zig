@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const ask = @import("ask.zig");
 const lsp = @import("../../lsp/__root__.zig");
 const text_view = @import("../text_view.zig");
@@ -13,8 +14,8 @@ const Frame = @import("../Frame.zig");
 
 const Allocator = std.mem.Allocator;
 const Answer = lsp.Server.Answer;
-const features = rstd.lsp.features;
-const nav = rstd.lsp.navigation;
+const features = riptide.lsp.features;
+const nav = riptide.lsp.navigation;
 
 const none = std.math.maxInt(u64);
 

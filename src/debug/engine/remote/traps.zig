@@ -3,10 +3,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
-const Client = rstd.gdbremote.Client;
+const demon = riptide.debug.demon;
+const Client = riptide.debug.gdbremote.Client;
 const Kind = Client.TrapKind;
 const Flags = demon.TrapFlags;
 

@@ -14,7 +14,7 @@
 //! `terminal_profile: {name: "Claude Code", command: "claude", agent: "claude"}`.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../metadesk/__root__.zig");
 const Pty = @import("Pty.zig");
 const settings_text = @import("../settings_text.zig");
 

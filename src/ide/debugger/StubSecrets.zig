@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const commands = @import("commands.zig");
 const stub_attach = @import("stub_attach.zig");
 const popup = @import("../popup.zig");
@@ -14,7 +15,7 @@ const Frame = @import("../Frame.zig");
 
 const Allocator = std.mem.Allocator;
 const core = ui.core;
-const Secret = rstd.demon.link.handshake.Secret;
+const Secret = riptide.debug.demon.link.handshake.Secret;
 const StubSecrets = @This();
 
 const Known = struct { address: []const u8, secret: Secret };

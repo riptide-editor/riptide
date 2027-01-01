@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const build = @import("ir/builder.zig");
 const bundles = @import("bundles.zig");
@@ -70,7 +71,7 @@ pub fn hookFromValue(g: *const gen.Gen, value: *const core.IrTreeAndType) core.E
         if (!(m.vaddr_range.min <= at.value.int and at.value.int < m.vaddr_range.max)) continue;
         const rdi = c.dbgInfoFromModule(m).rdi;
         const p = rdi.procedureFromVoff(at.value.int - m.vaddr_range.min);
-        const held = heldBy(l, try rstd.rdi.local.fullyQualifiedSymbol(g.a, rdi, p)) orelse return null;
+        const held = heldBy(l, try riptide.debug.rdi.local.fullyQualifiedSymbol(g.a, rdi, p)) orelse return null;
         const text = try cpp_names.typeText(c, g.a, held.type) orelse return null;
         return try g.a.print("*(cast({s} *)({s}))", .{ text, if (held.inside) l.in_place else l.pointer });
     }

@@ -6,16 +6,17 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../../debug/eval/__root__.zig");
 const engine = @import("../../debug/engine/__root__.zig");
 
 const Allocator = std.mem.Allocator;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const core = eval.core;
-const entry = rstd.unwind.entry;
+const entry = riptide.debug.unwind.entry;
 const entry_values = eval.entry_values;
-const location = rstd.rdi.location;
-const rdi = rstd.rdi;
+const location = riptide.debug.rdi.location;
+const rdi = riptide.debug.rdi;
 
 /// The general registers of the first four, by their numbers.
 const given_in = [_]entry.Reg{ 1, 2, 8, 9 };

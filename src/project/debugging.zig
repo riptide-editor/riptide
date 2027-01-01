@@ -11,7 +11,7 @@
 //! RIPTIDE's, and its `environment` is one text to edit (`environment.zig`).
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const environment = @import("environment.zig");
 const path_maps = @import("path_maps.zig");
 const settings_text = @import("../ide/settings_text.zig");

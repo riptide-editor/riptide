@@ -7,7 +7,7 @@
 //! ignored are counted as the adapter counts them (`adapters.zig`).
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const dap = @import("riptide").dap;
 const Session = @import("Session.zig");
 
 const Allocator = std.mem.Allocator;

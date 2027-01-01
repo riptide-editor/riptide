@@ -5,7 +5,8 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const build_options = @import("build_options");
 const info = @import("../__root__.zig");
 
@@ -13,7 +14,7 @@ const testing = std.testing;
 const Io = std.Io;
 const DebugInfo = info.DebugInfo;
 const Key = info.Key;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const job = rstd.windows.job;
 const kernel32 = rstd.win32.kernel32;
 
@@ -95,7 +96,7 @@ pub const Harness = struct {
     }
 
     /// The RDI of `key`, waited for until the deadline.
-    pub fn load(h: *Harness, access: *artifact.Access, key: Key) !*const rstd.rdi.Parsed {
+    pub fn load(h: *Harness, access: *artifact.Access, key: Key) !*const riptide.debug.rdi.Parsed {
         const got = try h.di.rdiFromKey(access, key, true, h.di.nowUs() + deadline_ms * 1000);
         if (h.timed_out.load(.acquire)) std.debug.print("info test: the watchdog ended the conversion after {d} ms\n", .{deadline_ms});
         return got orelse error.NotLoaded;
@@ -117,7 +118,7 @@ pub fn mtime(path: []const u8) !u64 {
     return info.timestampOf(st.mtime);
 }
 
-pub fn expectMain(p: *const rstd.rdi.Parsed) !void {
+pub fn expectMain(p: *const riptide.debug.rdi.Parsed) !void {
     const main = p.procedureFromName("main");
     try testing.expect(p.firstVoffFromProcedure(main) != 0);
 }
