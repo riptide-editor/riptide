@@ -7,12 +7,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const c = @import("zydis");
 const regs = @import("regs.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
-const RegCode = rstd.arch.RegCode;
+const Arch = riptide.debug.arch.Arch;
+const RegCode = riptide.debug.arch.RegCode;
 
 /// `DASM_Syntax`.
 pub const Syntax = enum { intel, att };

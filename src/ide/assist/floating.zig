@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const ui = @import("../../ui/__root__.zig");
 const Document = @import("../documents.zig").Document;
 const Frame = @import("../Frame.zig");
@@ -17,7 +18,7 @@ const Bounds = core.Bounds;
 const State = core.State;
 const core = ui.core;
 const editor = ui.editor;
-const features = rstd.lsp.features;
+const features = riptide.lsp.features;
 const fuzzy = rstd.rgl.drawlist.fuzzy;
 const positions = @import("../../lsp/__root__.zig").positions;
 const text = rstd.text;
@@ -128,7 +129,7 @@ fn plain(arena: Allocator, item: features.CompletionItem, s: []const u8) Allocat
     return if (item.snippet) features.plainFromSnippet(arena, s) else s;
 }
 
-fn rangeOf(arena: Allocator, buf: *const text.Buffer, r: rstd.lsp.types.Range) Allocator.Error!text.Range {
+fn rangeOf(arena: Allocator, buf: *const text.Buffer, r: riptide.lsp.types.Range) Allocator.Error!text.Range {
     const a = try positions.offsetAt(arena, buf, r.start);
     const b = try positions.offsetAt(arena, buf, r.end);
     return .{ .min = @min(a, b), .max = @max(a, b) };

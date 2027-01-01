@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
 const bundles = @import("../bundles.zig");
@@ -33,7 +34,7 @@ const IrTreeAndType = core.IrTreeAndType;
 const TypeKey = core.TypeKey;
 const Unwrap = ops.Unwrap;
 const Error = core.Error;
-const rdi_format = rstd.rdi.format;
+const rdi_format = riptide.debug.rdi.format;
 
 /// `E_IdentifierResolutionPath`.
 pub const Path = enum {

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const info = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const producer = @import("../producer.zig");
@@ -10,7 +11,7 @@ const producer = @import("../producer.zig");
 const testing = std.testing;
 const Io = std.Io;
 const Key = info.Key;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const Harness = harness.Harness;
 const mtime = harness.mtime;
 const expectMain = harness.expectMain;
@@ -160,7 +161,7 @@ test "info: a search and a match find main" {
 
     const m = try info.match.matchFromString(h.di, h.arena(), &access, "main", 0, 0, .{ .procedures = true }, key);
     try testing.expect(m.key.eql(key));
-    try testing.expectEqual(rstd.rdi.SectionKind.procedures, m.section_kind);
+    try testing.expectEqual(riptide.debug.rdi.SectionKind.procedures, m.section_kind);
     try testing.expectEqualStrings("main", p.nameFromProcedure(p.element(.procedures, m.idx)));
     const none = try info.match.matchFromString(h.di, h.arena(), &access, "no_such_procedure", 0, 0, .all_symbols, key);
     try testing.expectEqual(0, none.idx);

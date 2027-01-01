@@ -11,6 +11,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const exception_codes = @import("exception_codes.zig");
 const kernel_wait = @import("kernel_wait.zig");
 const leaving = @import("leaving.zig");
@@ -21,11 +22,11 @@ const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
+const Arch = riptide.debug.arch.Arch;
 const Handle = types.Handle;
 const Msg = types.Msg;
-const RegBlock = rstd.arch.x64.RegBlock;
-const demon = rstd.demon;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
+const demon = riptide.debug.demon;
 
 /// A number, an enumerator or an address, in the low bytes of `value`.
 pub const Arg = struct { value: u64, size: u8, is_float: bool = false };

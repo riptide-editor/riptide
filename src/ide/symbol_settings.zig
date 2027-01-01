@@ -8,7 +8,7 @@
 //! reference's servers, and Microsoft's server alone without either.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const settings_text = @import("settings_text.zig");
 const symbols = @import("../debug/__root__.zig").info.symbols;
 

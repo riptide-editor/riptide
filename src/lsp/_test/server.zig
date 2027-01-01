@@ -5,7 +5,7 @@ const std = @import("std");
 const build_options = @import("build_options");
 const diagnostics = @import("../diagnostics.zig");
 const Server = @import("../Server.zig");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 const Problem = @import("../../project/problems.zig").Problem;
 
 const testing = std.testing;

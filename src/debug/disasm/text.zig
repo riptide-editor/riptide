@@ -10,11 +10,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const inst_mod = @import("inst.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
-const rdi = rstd.rdi;
+const Arch = riptide.debug.arch.Arch;
+const rdi = riptide.debug.rdi;
 const Syntax = inst_mod.Syntax;
 const Namer = @import("../namer.zig").Namer;
 

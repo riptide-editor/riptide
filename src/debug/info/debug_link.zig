@@ -5,12 +5,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Mapped = @import("../Mapped.zig");
 const split_dwarf = @import("split_dwarf.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const debug_link = rstd.dwarf.debug_link;
+const debug_link = riptide.debug.dwarf.debug_link;
 
 /// What an image's debug file is.
 pub const Found = struct {
@@ -31,7 +32,7 @@ pub fn find(gpa: Allocator, io: Io, image_path: []const u8, image: []const u8) A
             continue;
         };
         // an image may be named as its own
-        if (try rstd.rdi.fromdwarf.hasDwarf(gpa, m.bytes) and link.matches(m.bytes)) return .{ .path = path, .mapped = m };
+        if (try riptide.debug.rdi.fromdwarf.hasDwarf(gpa, m.bytes) and link.matches(m.bytes)) return .{ .path = path, .mapped = m };
         m.close(io);
         gpa.free(path);
     }
@@ -43,7 +44,7 @@ pub fn find(gpa: Allocator, io: Io, image_path: []const u8, image: []const u8) A
 pub fn changedAfter(arena: Allocator, io: Io, image_path: []const u8, time: Io.Timestamp) Allocator.Error!bool {
     var image = Mapped.open(io, image_path) orelse return false;
     defer image.close(io);
-    if (try rstd.rdi.fromdwarf.hasDwarf(arena, image.bytes)) return false;
+    if (try riptide.debug.rdi.fromdwarf.hasDwarf(arena, image.bytes)) return false;
     var found = try find(arena, io, image_path, image.bytes) orelse return false;
     defer found.mapped.close(io);
     const st = found.mapped.file.stat(io) catch return false;

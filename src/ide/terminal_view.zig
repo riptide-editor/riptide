@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const agents_mod = @import("agents/__root__.zig");
 const input = @import("terminal/input.zig");
 const text_view = @import("text_view.zig");
@@ -297,7 +298,7 @@ fn openLink(fr: *Frame, session: *Terminals.Session, at: vt.Selection.Point, are
     // opening it may take its time
     session.letGo();
     defer session.hold();
-    if (try rstd.lsp.types.pathFromUri(arena, uri)) |path| return fr.queue.push("find_code_location", .{ .string = path });
+    if (try riptide.lsp.types.pathFromUri(arena, uri)) |path| return fr.queue.push("find_code_location", .{ .string = path });
     const web = std.ascii.startsWithIgnoreCase(uri, "https://") or std.ascii.startsWithIgnoreCase(uri, "http://");
     if (!web) return fr.setStatus("Only links to files and web pages are followed");
     const sh = fr.shell orelse return fr.setStatus("The shell cannot be reached here");

@@ -28,7 +28,7 @@ const rstd = @import("rstd");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Value = std.json.Value;
-const jsonrpc = rstd.lsp.jsonrpc;
+const jsonrpc = rstd.jsonrpc;
 const types = rstd.acp.types;
 
 const added = "a line the fake agent added\n";

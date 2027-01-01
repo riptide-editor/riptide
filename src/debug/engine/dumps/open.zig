@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 const thrown = @import("../thrown.zig");
 const next_event = @import("../next_event.zig");
@@ -21,7 +22,7 @@ const Mapped = @import("../../Mapped.zig");
 const Store = @import("Store.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const pe = rstd.pe;
 const Event = types.Event;
 const Msg = types.Msg;
@@ -109,7 +110,7 @@ fn add(c: *Ctrl, arena: Allocator, m: *const Msg) !?[]const u8 {
 
 /// Why and where the process was stopped when the dump was written; its
 /// first thread where the dump does not say.
-fn stopOf(o: *const Store.Open, dump: *const rstd.minidump.Dump, msg_id: types.MsgId) Event {
+fn stopOf(o: *const Store.Open, dump: *const riptide.debug.minidump.Dump, msg_id: types.MsgId) Event {
     var ev: Event = .{ .kind = .stopped, .cause = .finished, .msg_id = msg_id, .parent = o.process() };
     if (o.dump.threads != 0) {
         ev.entity = o.thread(0);
@@ -142,7 +143,7 @@ fn stopOf(o: *const Store.Open, dump: *const rstd.minidump.Dump, msg_id: types.M
 }
 
 /// The stop of a machine, at the processor that made the bug check.
-fn bugCheckStop(o: *const Store.Open, dump: *const rstd.kerneldump.Dump, arena: Allocator, msg_id: types.MsgId) Allocator.Error!Event {
+fn bugCheckStop(o: *const Store.Open, dump: *const riptide.debug.kerneldump.Dump, arena: Allocator, msg_id: types.MsgId) Allocator.Error!Event {
     const text = try o.dump.bugCheck(arena);
     return .{
         .kind = .stopped,

@@ -9,6 +9,7 @@
 const std = @import("std");
 const debug = @import("../../debug/__root__.zig");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../../debug/eval/__root__.zig");
 const dap_link = @import("dap_link.zig");
 const Engine = @import("Engine.zig");
@@ -17,7 +18,7 @@ const watch_views = @import("watch/views.zig");
 const Frame = @import("../Frame.zig");
 
 const Allocator = std.mem.Allocator;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// Of one expression.
 const max_calls = 16;

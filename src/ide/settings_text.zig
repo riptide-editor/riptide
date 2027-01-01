@@ -3,7 +3,7 @@
 //! Debugger's user and project files keep them.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 
 const Allocator = std.mem.Allocator;
 const Node = metadesk.Node;

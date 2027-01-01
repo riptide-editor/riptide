@@ -1,11 +1,12 @@
 //! One connection to a gdb remote server and the target behind it: its one
 //! process, the threads (a guest's processors), the image it runs, and the
-//! traps put there. RIPTIDE's own (#820); the protocol is `rstd.gdbremote`.
+//! traps put there. RIPTIDE's own (#820); the protocol is `riptide.debug.gdbremote`.
 //! The control thread's but for `readRegs`, `writeRegs`, `read` and
 //! `write`, which `Remote.zig` lets others call while it stands still.
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 const TrapSet = @import("traps.zig").Set;
 const Wire = @import("wire.zig").Wire;
@@ -15,10 +16,10 @@ const Start = @import("Start.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const net = Io.net;
-const demon = rstd.demon;
-const gdb = rstd.gdbremote;
+const demon = riptide.debug.demon;
+const gdb = riptide.debug.gdbremote;
 const Handle = types.Handle;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Conn = @This();
 
 pub const Params = struct {
@@ -189,7 +190,7 @@ fn readImage(c: *Conn, arena: Allocator, p: Params, why: *[]const u8) error{ Out
         why.* = try arena.print("{s} is no ELF image of 64 bits, which a gdb target runs", .{name});
         return error.Failed;
     };
-    const range = file.range() orelse rstd.unwind.Range{ .min = 0, .max = 0 };
+    const range = file.range() orelse riptide.debug.unwind.Range{ .min = 0, .max = 0 };
     if (file.header.machine != .X86_64 or range.max <= range.min) {
         why.* = try arena.print("{s} has no x86-64 code", .{name});
         return error.Failed;

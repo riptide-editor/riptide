@@ -5,17 +5,18 @@
 //! Tools), for x64 threads, and x86 ones here too. The unwinding itself is rstd's `unwind`.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const info = @import("../info/__root__.zig");
 const Ctrl = @import("Ctrl.zig");
 const memory = @import("memory.zig");
 
 const Allocator = std.mem.Allocator;
-const uw = rstd.unwind;
-const Arch = rstd.arch.Arch;
-const RegBlock = rstd.arch.x64.RegBlock;
+const uw = riptide.debug.unwind;
+const Arch = riptide.debug.arch.Arch;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Handle = types.Handle;
-const Range = rstd.demon.Range;
+const Range = riptide.debug.demon.Range;
 
 /// What an unwind reads of the entities, copied so that it runs without
 /// their lock.
@@ -100,7 +101,7 @@ pub fn fromThread(c: *Ctrl, arena: Allocator, snap: Snapshot, max_steps: usize) 
         var regs = try c.regBlock(snap.thread);
         try frames.append(arena, .{ .regs = regs });
         out.failed = false;
-        var access: rstd.artifact.Access = .init(c.gpa);
+        var access: riptide.artifact.Access = .init(c.gpa);
         defer access.close(c.io);
         const images = try scratch.alloc(uw.Range, if (snap.arch == .x86) snap.modules.len else 0);
         for (images, snap.modules[0..images.len]) |*o, m| o.* = .{ .min = m.vaddr_range.min, .max = m.vaddr_range.max };
@@ -131,7 +132,7 @@ pub fn fromThread(c: *Ctrl, arena: Allocator, snap: Snapshot, max_steps: usize) 
                 module_info.pdata = if (mi.pdatas.len != 0) mi.pdatas else null;
                 tls_vaddr = c.moduleTlsVaddr(snap.thread, m.handle) orelse 0;
                 if ((snap.arch == .x86 or elf) and !m.dbgi_key.isZero()) {
-                    if (try c.di.rdiFromKey(&access, m.dbgi_key, true, 0)) |p| module_info.frames = rstd.rdi.frames.table(p);
+                    if (try c.di.rdiFromKey(&access, m.dbgi_key, true, 0)) |p| module_info.frames = riptide.debug.rdi.frames.table(p);
                 }
             }
 

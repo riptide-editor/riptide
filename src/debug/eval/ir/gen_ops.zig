@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const build = @import("builder.zig");
 const gen = @import("gen.zig");
@@ -19,7 +20,7 @@ const IrTreeAndType = core.IrTreeAndType;
 const TypeKey = core.TypeKey;
 const Unwrap = ops.Unwrap;
 const Error = core.Error;
-const rdi_eval = rstd.rdi.eval;
+const rdi_eval = riptide.debug.rdi.eval;
 
 /// The `deref` case.
 pub fn deref(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
@@ -167,9 +168,9 @@ pub fn symbolof(g: *gen.Gen, expr: *Expr, result: *IrTreeAndType) Error!void {
         if (p.name_string_idx != 0) {
             type_idx = p.type_idx;
             new_vaddr = m.vaddr_range.min + rdi.firstVoffFromProcedure(p);
-        } else if (gv.name_string_idx != 0 and rstd.rdi.location.kind(gv.location) == .module_off) {
+        } else if (gv.name_string_idx != 0 and riptide.debug.rdi.location.kind(gv.location) == .module_off) {
             type_idx = gv.type_idx;
-            new_vaddr = m.vaddr_range.min + rstd.rdi.location.voff(gv.location);
+            new_vaddr = m.vaddr_range.min + riptide.debug.rdi.location.voff(gv.location);
         }
         if (type_idx != 0) {
             const t = rdi.element(.type_nodes, type_idx);

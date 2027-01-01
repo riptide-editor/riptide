@@ -1,13 +1,14 @@
 //! What a register held as the selected frame's function began, for a
 //! parameter whose register was used again (#617, #622): computed in the
 //! caller's frame, by what the table of call sites in the caller's debug
-//! information says of the call (`rstd.rdi.call_sites`). Where that says
+//! information says of the call (`riptide.debug.rdi.call_sites`). Where that says
 //! nothing, as for a PDB, it is inferred from the code of both functions
-//! (#632; `rstd.unwind.entry`). RIPTIDE's own; the RAD Debugger's
+//! (#632; `riptide.debug.unwind.entry`). RIPTIDE's own; the RAD Debugger's
 //! evaluator fails on such a value.
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const keys = @import("types/keys.zig");
 const effects = @import("../disasm/effects.zig");
@@ -15,11 +16,11 @@ const interpret_ = @import("interpret.zig");
 
 const Allocator = std.mem.Allocator;
 const Ctx = @import("Ctx.zig");
-const entry = rstd.unwind.entry;
-const call_sites = rstd.rdi.call_sites;
-const location = rstd.rdi.location;
-const encodeRegReadParam = rstd.rdi.eval.encodeRegReadParam;
-const rcx = @backingInt(rstd.rdi.regs.RegCodeX64.rcx);
+const entry = riptide.debug.unwind.entry;
+const call_sites = riptide.debug.rdi.call_sites;
+const location = riptide.debug.rdi.location;
+const encodeRegReadParam = riptide.debug.rdi.eval.encodeRegReadParam;
+const rcx = @backingInt(riptide.debug.rdi.regs.RegCodeX64.rcx);
 
 /// A frame of the thread's stack: the selected one, then those it was
 /// called from, without the inlined ones.
@@ -95,9 +96,9 @@ fn parameterReg(reg_code: u8) ?entry.Reg {
 /// value it had as the function began, where the function's code is seen to
 /// have kept it for as long as it was somewhere. Null where it is not, or
 /// that value is not known.
-pub fn keptParameter(c: *Ctx, rdi: *const rstd.rdi.Parsed, local: *const rstd.rdi.format.Symbol) Allocator.Error!?[]const u8 {
+pub fn keptParameter(c: *Ctx, rdi: *const riptide.debug.rdi.Parsed, local: *const riptide.debug.rdi.format.Symbol) Allocator.Error!?[]const u8 {
     const frames = c.interp.frames;
-    if (!c.interp.infer or frames.len == 0 or local.symbol_flags & rstd.rdi.format.SymbolFlags.is_param == 0) return null;
+    if (!c.interp.infer or frames.len == 0 or local.symbol_flags & riptide.debug.rdi.format.SymbolFlags.is_param == 0) return null;
     // with a table of calls, a parameter that was not changed says so
     if (call_sites.Table.init(rdi).sites.len != 0) return null;
     const f = try functionAt(c, frames[0]) orelse return null;
@@ -121,8 +122,8 @@ pub fn keptParameter(c: *Ctx, rdi: *const rstd.rdi.Parsed, local: *const rstd.rd
 
 /// Whether `loc` of `rdi` is of what a register held as the function
 /// began, and that is not known.
-pub fn isUnknown(c: *Ctx, rdi: *const rstd.rdi.Parsed, loc: rstd.rdi.location.Location) Allocator.Error!bool {
-    if (rstd.rdi.location.kind(loc) != .val_bytecode_stream and rstd.rdi.location.kind(loc) != .addr_bytecode_stream) return false;
+pub fn isUnknown(c: *Ctx, rdi: *const riptide.debug.rdi.Parsed, loc: riptide.debug.rdi.location.Location) Allocator.Error!bool {
+    if (riptide.debug.rdi.location.kind(loc) != .val_bytecode_stream and riptide.debug.rdi.location.kind(loc) != .addr_bytecode_stream) return false;
     const code = codeOf(rdi, loc);
     var off: usize = 0;
     while (off < code.len) {
@@ -134,9 +135,9 @@ pub fn isUnknown(c: *Ctx, rdi: *const rstd.rdi.Parsed, loc: rstd.rdi.location.Lo
     return false;
 }
 
-fn codeOf(rdi: *const rstd.rdi.Parsed, loc: rstd.rdi.location.Location) []const u8 {
+fn codeOf(rdi: *const riptide.debug.rdi.Parsed, loc: riptide.debug.rdi.location.Location) []const u8 {
     const all = rdi.table(.locations_bytecode_data).data;
-    return all[@intCast(@min(rstd.rdi.location.bytecodeDataOff(loc), all.len))..];
+    return all[@intCast(@min(riptide.debug.rdi.location.bytecodeDataOff(loc), all.len))..];
 }
 
 /// What the table of the caller's debug information says of the call
@@ -146,7 +147,7 @@ fn fromTable(c: *Ctx, caller: Frame, reg_code: u8) Allocator.Error!?Held {
     const rdi = c.dbgInfoFromModule(module).rdi;
     const table: call_sites.Table = .init(rdi);
     const loc = table.find(caller.ip_vaddr - module.vaddr_range.min, reg_code) orelse return null;
-    if (rstd.rdi.location.kind(loc) != .val_bytecode_stream) return null;
+    if (riptide.debug.rdi.location.kind(loc) != .val_bytecode_stream) return null;
     const saved = c.interp;
     defer c.interp = saved;
     c.interp = inCaller(saved, module);
@@ -279,7 +280,7 @@ fn mayResume(c: *Ctx, frame: Frame) Allocator.Error!bool {
     if (!got.found_existing) got.value_ptr.* = try pdataOf(c, module);
     const pdata = got.value_ptr.* orelse return true;
     // a function without an entry calls nothing
-    const e = rstd.unwind.pe_x64.pdataFromVoff(pdata, frame.codeVaddr() - base) orelse return true;
+    const e = riptide.debug.unwind.pe_x64.pdataFromVoff(pdata, frame.codeVaddr() - base) orelse return true;
     const info = readInt(c, base + e.voff_unwind_info, 1) orelse return true;
     const flags = rstd.pe.unwind_codes.UnwindInfoFlag;
     // the version is in the low 3 bits; the handler of cleanups alone does

@@ -5,12 +5,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const maps = @import("maps.zig");
 
 const Allocator = std.mem.Allocator;
 const Ctx = @import("Ctx.zig");
-const Parsed = rstd.rdi.Parsed;
+const Parsed = riptide.debug.rdi.Parsed;
 const NumMap = maps.NumMap;
 
 /// `e_push_locals_map_from_rdi_voff`: each local's index plus one, by
@@ -56,7 +57,7 @@ pub fn membersFromRdiVoff(a: Allocator, rdi: *const Parsed, voff: u64) Allocator
     const udt = rdi.containerUdtFromProcedure(procedure);
     const map = try a.create(NumMap);
     map.* = .{};
-    if (udt.flags & rstd.rdi.types.UdtFlags.enum_members == 0) {
+    if (udt.flags & riptide.debug.rdi.types.UdtFlags.enum_members == 0) {
         var num: u64 = 1;
         var member_idx = udt.member_first;
         while (member_idx < udt.member_first +| udt.member_count) : (member_idx += 1) {

@@ -138,7 +138,7 @@ test "gui interface: a font that cannot be read is said, with a project opened a
 }
 
 test "gui interface: nothing that lasts keeps an error, whose number is each compilation's own" {
-    const layout = rstd.layout;
+    const layout = rstd.debug.layout;
     const nodes = try layout.reach(testing.allocator, &.{ layout.of(line.Table), layout.of(line.Start), layout.of(line.Made), layout.of(Interface) });
     defer testing.allocator.free(nodes);
     var errors: usize = 0;

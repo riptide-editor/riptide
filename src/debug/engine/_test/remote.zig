@@ -4,13 +4,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const Guest = @import("guest.zig").Guest;
 
 const testing = std.testing;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const Harness = harness.Harness;
 const Cause = engine.EventCause;
 
@@ -227,7 +228,7 @@ test "engine remote: a target ended, by itself and by the user" {
         _ = try h.run(&.{});
         try testing.expectEqual(2, h.countSeen(.new_proc));
         s.h.deinit();
-        try testing.expectEqual(@as(rstd.gdbremote.Server.End, if (itself) .gone else .killed), try s.guest.finish());
+        try testing.expectEqual(@as(riptide.debug.gdbremote.Server.End, if (itself) .gone else .killed), try s.guest.finish());
     }
 }
 

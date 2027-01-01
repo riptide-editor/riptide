@@ -3,12 +3,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Console = @import("../../../stub/Console.zig");
 const Target = @import("../../../stub/Target.zig");
 
 const testing = std.testing;
 const Io = std.Io;
-const link = rstd.demon.link;
+const link = riptide.debug.demon.link;
 
 pub const secret: link.handshake.Secret = .{ .bytes = @splat(7) };
 const file_name = "stub.txt";

@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const paths = @import("paths.zig");
 const dumps = @import("dumps/open.zig");
@@ -20,7 +21,7 @@ const Launcher = @import("Launcher.zig");
 const Stub = @import("stub/Stub.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const kernel32 = rstd.win32.kernel32;
 
 const Msg = types.Msg;

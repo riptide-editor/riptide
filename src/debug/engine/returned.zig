@@ -13,16 +13,17 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 const memory = @import("memory.zig");
 const uses = @import("../disasm/uses.zig");
 
 const Allocator = std.mem.Allocator;
-const Arch = rstd.arch.Arch;
+const Arch = riptide.debug.arch.Arch;
 const Handle = types.Handle;
-const RegBlock = rstd.arch.x64.RegBlock;
-const rdi = rstd.rdi;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
+const rdi = riptide.debug.rdi;
 
 /// How a value is returned.
 pub const How = enum {
@@ -137,7 +138,7 @@ pub fn at(c: *Ctrl, arena: Allocator, e: *const Expected, regs: *const RegBlock)
     const place: Place = switch (e.result.how) {
         .integer, .integer_pair, .float => .{ .value = valueOf(regs, e.arch, e.result.how, e.result.size) orelse return null },
         .float_x87 => if (e.result.size > 8)
-            .{ .register = if (hasX87(regs)) offsetOf(rstd.arch.infoFromArch(e.arch), "st0") else return null }
+            .{ .register = if (hasX87(regs)) offsetOf(riptide.debug.arch.infoFromArch(e.arch), "st0") else return null }
         else
             .{ .value = valueOf(regs, e.arch, .float_x87, e.result.size) orelse return null },
         .object => .{ .memory = if (e.arch == .x86) regs.rax & 0xffff_ffff else regs.rax },
@@ -153,7 +154,7 @@ pub fn at(c: *Ctrl, arena: Allocator, e: *const Expected, regs: *const RegBlock)
 /// The value of up to 8 bytes that `regs` have where a function returns one
 /// as `how` says, which is no object; null where they have none.
 pub fn valueOf(regs: *const RegBlock, arch: Arch, how: How, size: u32) ?u64 {
-    const info = rstd.arch.infoFromArch(arch);
+    const info = riptide.debug.arch.infoFromArch(arch);
     return switch (how) {
         .integer => low(regs.rax, size),
         .integer_pair => regs.rdx << 32 | (regs.rax & 0xffff_ffff),
@@ -183,8 +184,8 @@ fn low(v: u64, size: u32) u64 {
     return if (size >= 8) v else v & (@as(u64, 1) << @intCast(size * 8)) - 1;
 }
 
-fn offsetOf(info: *const rstd.arch.Info, name: []const u8) u16 {
-    return info.ranges[rstd.arch.regCodeFromName(info, name)].min;
+fn offsetOf(info: *const riptide.debug.arch.Info, name: []const u8) u16 {
+    return info.ranges[riptide.debug.arch.regCodeFromName(info, name)].min;
 }
 
 /// Whether the caller reads the result next.

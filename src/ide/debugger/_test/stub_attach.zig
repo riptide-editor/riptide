@@ -5,6 +5,7 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const dbg_test = @import("debugger.zig");
 const frame_test = @import("../../_test/frame.zig");
 const popup = @import("../../popup.zig");
@@ -102,7 +103,7 @@ test "ide debugger: Attach lists a stub's processes and attaches to one" {
     try fr.queue.push("attach", .{ .string = rows[0].string });
     try dbg_test.stepUntil(&f, &woke, asks);
     try f.step();
-    var buf: [rstd.demon.link.handshake.Secret.text_size]u8 = undefined;
+    var buf: [riptide.debug.demon.link.handshake.Secret.text_size]u8 = undefined;
     try f.typeText(stub_host.secret.text(&buf));
     try f.popupKey(.@"return");
     try dbg_test.stepUntil(&f, &woke, listed);

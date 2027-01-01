@@ -2,10 +2,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const Arch = rstd.arch.Arch;
+const Arch = riptide.debug.arch.Arch;
 
 /// Of the image at `path`; null where that is no image that can be read, or
 /// of a processor not known.

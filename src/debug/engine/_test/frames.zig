@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const crash_dump = @import("crash_dump.zig");
@@ -15,7 +16,7 @@ const programs = [_]harness.Program{ harness.frames_program, harness.frames_dwar
 
 /// The names of the program's functions on the stack of `ev`, up to `main`.
 fn names(h: *Harness, ev: engine.Event) ![]const []const u8 {
-    var access: rstd.artifact.Access = .init(testing.allocator);
+    var access: riptide.artifact.Access = .init(testing.allocator);
     defer access.close(testing.io);
     const cs = try engine.call_stack.fromThread(h.ctrl, &access, ev.entity, true, true, h.ctrl.cache.nowUs() + harness.deadline_ms * 1000);
     var out: std.ArrayList([]const u8) = .empty;

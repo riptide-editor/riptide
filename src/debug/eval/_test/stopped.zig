@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../__root__.zig");
 const Fixture = @import("fixture.zig").Fixture;
 const Process = @import("process.zig").Process;
@@ -70,8 +71,8 @@ pub fn ipIn(f: *Fixture, name: []const u8) !u64 {
     const start = f.parsed.firstVoffFromProcedure(proc) + 8;
     const scope = f.parsed.element(.scopes, proc.root_scope_idx);
     const loc = f.parsed.element(.local_variables, scope.local_first).location;
-    if (scope.local_count == 0 or rstd.rdi.location.kind(loc) != .set) return module_base + start;
-    const first = f.parsed.element(.locations_set_elements, rstd.rdi.location.setFirstIndex(loc));
+    if (scope.local_count == 0 or riptide.debug.rdi.location.kind(loc) != .set) return module_base + start;
+    const first = f.parsed.element(.locations_set_elements, riptide.debug.rdi.location.setFirstIndex(loc));
     return module_base + @max(start, first.voff_first);
 }
 
@@ -79,7 +80,7 @@ pub fn ipIn(f: *Fixture, name: []const u8) !u64 {
 pub fn globalAddr(f: *Fixture, name: []const u8) !u64 {
     const m = f.c.matchName(name, 0, 0, eval.match.Flag.global_vars, f.c.base.primary_dbg_info);
     if (m.section_kind != .global_variables) return error.NoSuchGlobal;
-    return module_base + rstd.rdi.location.voff(f.parsed.element(.global_variables, m.idx).location);
+    return module_base + riptide.debug.rdi.location.voff(f.parsed.element(.global_variables, m.idx).location);
 }
 
 /// `f`'s program stopped at `ip` in the process `p`, through the

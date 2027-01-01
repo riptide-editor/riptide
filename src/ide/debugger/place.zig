@@ -8,13 +8,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../debug/__root__.zig");
 const path_maps = @import("../../project/path_maps.zig");
 const Engine = @import("Engine.zig");
 
 const Allocator = std.mem.Allocator;
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const Handle = debug.engine.Handle;
 
 pub const Place = struct {

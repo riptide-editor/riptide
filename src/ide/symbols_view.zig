@@ -13,7 +13,7 @@ const Frame = @import("Frame.zig");
 
 const core = ui.core;
 const flag = core.box_flag;
-const nav = @import("rstd").lsp.navigation;
+const nav = @import("riptide").lsp.navigation;
 const Context = ui.panels.View.Context;
 
 pub const name = "symbols";

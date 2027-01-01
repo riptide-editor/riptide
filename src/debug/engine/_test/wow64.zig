@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const crash_dump = @import("crash_dump.zig");
@@ -21,8 +22,8 @@ fn stopIn(h: *Harness, p: harness.Program, mark: []const u8) !engine.Event {
     try h.launch(p);
     const stop = try h.run(&.{.{ .file_path = try h.absolute(program.src), .line = try markedLine(program.src, mark) }});
     try testing.expectEqual(engine.EventCause.user_breakpoint, stop.cause);
-    try testing.expectEqual(rstd.arch.Arch.x86, h.ctrl.archOf(stop.parent));
-    try testing.expectEqual(rstd.arch.Arch.x86, h.ctrl.archOf(stop.entity));
+    try testing.expectEqual(riptide.debug.arch.Arch.x86, h.ctrl.archOf(stop.parent));
+    try testing.expectEqual(riptide.debug.arch.Arch.x86, h.ctrl.archOf(stop.entity));
     return stop;
 }
 
@@ -40,16 +41,16 @@ fn finish(h: *Harness) !void {
 }
 
 const Stack = struct {
-    access: rstd.artifact.Access,
+    access: riptide.artifact.Access,
     cs: engine.CallStack,
 
-    fn regs(s: *const Stack, i: usize) !rstd.arch.x64.RegBlock {
+    fn regs(s: *const Stack, i: usize) !riptide.debug.arch.x64.RegBlock {
         return if (i < s.cs.concrete.len) s.cs.frames[s.cs.concrete[i]].regs.* else error.NoFrame;
     }
 };
 
 fn stackOf(h: *Harness, ev: engine.Event) !Stack {
-    var access: rstd.artifact.Access = .init(testing.allocator);
+    var access: riptide.artifact.Access = .init(testing.allocator);
     errdefer access.close(testing.io);
     const cs = try engine.call_stack.fromThread(h.ctrl, &access, ev.entity, true, true, h.ctrl.cache.nowUs() + harness.deadline_ms * 1000);
     return .{ .access = access, .cs = cs };

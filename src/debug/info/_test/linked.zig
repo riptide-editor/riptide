@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
 const pe = rstd.pe;
@@ -32,7 +33,7 @@ pub fn stripped(arena: Allocator, whole: []const u8, name: []const u8) ![]u8 {
             @memcpy(out[header..][0..8], "gone\x00\x00\x00\x00");
         }
     }
-    const link = rstd.dwarf.debug_link.section_name ++ "\x00";
+    const link = riptide.debug.dwarf.debug_link.section_name ++ "\x00";
     const start = strings.ptr - out.ptr + at;
     @memcpy(out[start..][0..link.len], link);
     return out;

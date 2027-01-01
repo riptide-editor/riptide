@@ -3,9 +3,10 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Io = std.Io;
-const link = rstd.demon.link;
+const link = riptide.debug.demon.link;
 const Console = @This();
 
 io: Io,

@@ -3,14 +3,15 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const info = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const split_dwarf = @import("../split_dwarf.zig");
 
 const testing = std.testing;
 const Io = std.Io;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 
 test "split dwarf: a file beside the image, of this image alone" {
     var tmp = testing.tmpDir(.{});
@@ -19,7 +20,7 @@ test "split dwarf: a file beside the image, of this image alone" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const image = try arena.print(".zig-cache/tmp/{s}/prog.exe", .{tmp.sub_path});
-    const named = (try rstd.rdi.fromdwarf.splitFiles(arena, bins.split5_image))[0];
+    const named = (try riptide.debug.rdi.fromdwarf.splitFiles(arena, bins.split5_image))[0];
     const moved: @TypeOf(named) = .{ .path = "C:/no/such/folder\\part.dwo", .id = named.id };
     try testing.expectEqual(null, try split_dwarf.read(arena, testing.io, image, moved, null));
     // one of another build
@@ -34,7 +35,7 @@ test "split dwarf: converted with the image, and again once the file is newer" {
     var h: harness.Harness = undefined;
     try h.init();
     defer h.deinit();
-    const named = (try rstd.rdi.fromdwarf.splitFiles(h.arena(), bins.split5_image))[0];
+    const named = (try riptide.debug.rdi.fromdwarf.splitFiles(h.arena(), bins.split5_image))[0];
     const name = Io.Dir.path.basenameWindows(named.path);
     try h.tmp.dir.writeFile(testing.io, .{ .sub_path = "prog.exe", .data = bins.split5_image });
     try h.tmp.dir.writeFile(testing.io, .{ .sub_path = name, .data = bins.split5_dwo });
@@ -57,7 +58,7 @@ test "split dwarf: converted with the image, and again once the file is newer" {
         const p = try h.load(&access, key);
         try testing.expectEqual(conversions, h.count(try h.di.takeEvents(h.arena()), .conversion_started));
         // what the image alone does not have
-        const proc = rstd.rdi.lookup.procedureFromName(p, "dw_split");
+        const proc = riptide.debug.rdi.lookup.procedureFromName(p, "dw_split");
         const scope = p.element(.scopes, proc.root_scope_idx);
         try testing.expect(scope.local_count != 0);
     }

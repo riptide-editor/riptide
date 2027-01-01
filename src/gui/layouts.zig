@@ -1,8 +1,8 @@
 //! What the two sides of the line compare before a DLL is gone over to
-//! (#785): the hashes of the layouts of what they share (`rstd.layout`).
+//! (#785): the hashes of the layouts of what they share (`rstd.debug.layout`).
 
 const std = @import("std");
-const layout = @import("rstd").layout;
+const layout = @import("rstd").debug.layout;
 const line = @import("table.zig");
 const Endpoint = @import("../ide/agents/Endpoint.zig");
 const Process = @import("../project/Process.zig");

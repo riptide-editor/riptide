@@ -5,13 +5,14 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 const paths = @import("../paths.zig");
 const Ctrl = @import("../Ctrl.zig");
 const stub_dump = @import("stub_dump.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const Handle = types.Handle;
 const Msg = types.Msg;
 

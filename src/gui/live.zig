@@ -15,7 +15,7 @@ const over = @import("over.zig").over;
 const win32 = rstd.win32.everything;
 
 const Allocator = std.mem.Allocator;
-const reload = rstd.reload;
+const reload = rstd.debug.reload;
 
 const Live = @This();
 

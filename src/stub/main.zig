@@ -6,10 +6,11 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Console = @import("Console.zig");
 const Target = @import("Target.zig");
 
-const link = rstd.demon.link;
+const link = riptide.debug.demon.link;
 const kernel32 = rstd.win32.kernel32;
 const Host = link.Host;
 

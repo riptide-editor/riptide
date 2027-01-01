@@ -6,6 +6,7 @@
 //! both record) at d33d0a49 (MIT; Epic Games Tools).
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const exception_codes = @import("exception_codes.zig");
 const types = @import("types.zig");
 const hits = @import("hits.zig");
@@ -15,7 +16,7 @@ const next_event = @import("next_event.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const Msg = types.Msg;
 const Handle = types.Handle;
 const EventCause = types.EventCause;

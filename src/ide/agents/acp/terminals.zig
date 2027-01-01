@@ -108,7 +108,7 @@ pub fn allowed(fr: *const Frame, c: *const Connection) bool {
     return c.commands_allowed or trust.commandsAllowed(fr, c);
 }
 
-fn request(fr: *Frame, gpa: Allocator, c: *Connection, id: rstd.lsp.jsonrpc.Id, term: []const u8, asked: Client.TerminalAsk, arena: Allocator) Allocator.Error!?[]u8 {
+fn request(fr: *Frame, gpa: Allocator, c: *Connection, id: rstd.jsonrpc.Id, term: []const u8, asked: Client.TerminalAsk, arena: Allocator) Allocator.Error!?[]u8 {
     const t = c.terminalOf(term) orelse return try Client.answerError(gpa, id, Client.resource_not_found, "No terminal has that ID.");
     const s = fr.terminals.of(t.tab);
     // a wait asked before the release is still answered

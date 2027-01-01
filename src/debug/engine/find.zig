@@ -4,7 +4,7 @@
 //! reference's, which has no such search.
 
 const std = @import("std");
-const demon = @import("rstd").demon;
+const demon = @import("riptide").debug.demon;
 
 const Allocator = std.mem.Allocator;
 pub const Range = demon.Range;

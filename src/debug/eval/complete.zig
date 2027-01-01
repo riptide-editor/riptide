@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const maps = @import("maps.zig");
 const token = @import("token.zig");
@@ -17,7 +18,7 @@ const Ctx = @import("Ctx.zig");
 
 const Allocator = std.mem.Allocator;
 const fuzzy = rstd.rgl.drawlist.fuzzy;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// The most names given.
 pub const max_items = 200;

@@ -6,12 +6,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const z = @import("zydis");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const net = Io.net;
-const gdb = rstd.gdbremote;
+const gdb = riptide.debug.gdbremote;
 const Server = gdb.Server;
 
 const stack_size = 0x4000;

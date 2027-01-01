@@ -49,7 +49,7 @@ test "instructions: the targets of calls, jumps and branches" {
 test "instructions: what they write and read" {
     // mov [rbp-8], rax: rbp written at -8
     const store = try expectInst(&.{ 0x48, 0x89, 0x45, 0xf8 }, "mov [rbp-0x08], rax", .{ .non_flow = true });
-    try testing.expectEqual(@as(u8, @backingInt(@import("rstd").arch.x64.RegCode.rbp)), store.dst_reg_code);
+    try testing.expectEqual(@as(u8, @backingInt(@import("riptide").debug.arch.x64.RegCode.rbp)), store.dst_reg_code);
     try testing.expectEqual(@as(i64, -8), store.dst_reg_off);
 }
 

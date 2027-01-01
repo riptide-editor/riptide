@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const language_servers = @import("../language_servers.zig");
 const lsp = @import("../../lsp/__root__.zig");
 const own = @import("own.zig").own;
@@ -16,7 +17,7 @@ const Process = @import("../../project/Process.zig");
 const Allocator = std.mem.Allocator;
 const Language = @import("../../project/__root__.zig").Settings.Language;
 const Server = lsp.Server;
-const types = rstd.lsp.types;
+const types = riptide.lsp.types;
 
 pub const Doc = struct { path: []const u8 = "", uri: []const u8 = "", version: i64 = 1, seen: u64 = 0, text: []const u8 = "", saves: ?u64 = null, since_save: []const Move = &.{} };
 pub const File = struct { path: []const u8 = "", list: []const types.Diagnostic = &.{}, given: []const Server.FileDiagnostics.Given = &.{} };

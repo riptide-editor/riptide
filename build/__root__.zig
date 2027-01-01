@@ -8,8 +8,10 @@ const examples = @import("examples.zig");
 const carried_fonts = @import("carried_fonts.zig");
 const hot_reload = @import("hot_reload.zig");
 const icon_font = @import("icon_font.zig");
+const library = @import("library.zig");
 const move_aside = @import("move_aside.zig");
 const standard_tests = @import("standard_tests.zig");
+const testbins = @import("testbins.zig");
 const tree_sitter = @import("tree_sitter.zig");
 const zydis = @import("zydis.zig");
 
@@ -28,11 +30,14 @@ pub fn build(b: *std.Build) !void {
     // every C file the build compiles is added to it, for clangd
     const commands: CompileCommands = .init(b);
 
+    // RIPTIDE's library (src/lib), which other programs may take (docs/design.md)
+    const lib_mod = library.module(b, rstd_mod);
+
     // reads forms (src/code) and the editor's files (src/syntax), with the grammars' queries
     // and disassembles the debuggees' code (src/debug/disasm)
     // and draws its icons with a font it makes from chasingdaylight/fonts (src/ui/icons),
     // and its text, and what the user's fonts lack, with fonts from there (src/ide/font_settings.zig, src/ide/fallback_fonts.zig)
-    const imports: Imports = .{ .rstd = rstd_mod, .tree_sitter = tree_sitter.module(b, target, optimize, commands), .queries = tree_sitter.queriesModule(b), .zydis = zydis.module(b, target, optimize, commands), .icon_font = try icon_font.module(b), .carried_fonts = carried_fonts.module(b) };
+    const imports: Imports = .{ .rstd = rstd_mod, .riptide = lib_mod, .tree_sitter = tree_sitter.module(b, target, optimize, commands), .queries = tree_sitter.queriesModule(b), .zydis = zydis.module(b, target, optimize, commands), .icon_font = try icon_font.module(b), .carried_fonts = carried_fonts.module(b) };
 
     // a host and the interface as a DLL, for work on RIPTIDE itself (#785)
     const hot = hot_reload.enabled(b);
@@ -54,6 +59,7 @@ pub fn build(b: *std.Build) !void {
     const stub_mod = b.createModule(.{ .root_source_file = b.path("src/__stub__.zig"), .target = target, .optimize = optimize });
     stub_mod.addOptions("build_options", commonOptions(b, false, false));
     rstd_mod.addImportToModule(stub_mod);
+    stub_mod.addImport("riptide", lib_mod);
     b.installArtifact(b.addExecutable(.{ .name = "riptide-stub", .root_module = stub_mod }));
 
     const run_cmd = b.addRunArtifact(exe);
@@ -64,6 +70,7 @@ pub fn build(b: *std.Build) !void {
     // a language server for the tests of the LSP client
     const fake_mod = b.createModule(.{ .root_source_file = b.path("src/lsp/_test/fake_server.zig"), .target = target, .optimize = optimize });
     rstd_mod.addImportToModule(fake_mod);
+    fake_mod.addImport("riptide", lib_mod);
     const fake_lsp = b.addExecutable(.{ .name = "fake-lsp", .root_module = fake_mod });
     const test_options = commonOptions(b, false, false);
     test_options.addOptionPath("fake_lsp_exe", fake_lsp.getEmittedBin());
@@ -80,12 +87,14 @@ pub fn build(b: *std.Build) !void {
     // a debug adapter for the tests of the Debug Adapter Protocol's client
     const fake_dap_mod = b.createModule(.{ .root_source_file = b.path("src/debug/dap/_test/fake_adapter.zig"), .target = target, .optimize = optimize });
     rstd_mod.addImportToModule(fake_dap_mod);
+    fake_dap_mod.addImport("riptide", lib_mod);
     const fake_dap = b.addExecutable(.{ .name = "fake-lldb-dap", .root_module = fake_dap_mod });
     test_options.addOptionPath("fake_dap_exe", fake_dap.getEmittedBin());
 
     // `riptide rdi` alone, the converter the debug-info cache's tests start
     const rdi_command_mod = b.createModule(.{ .root_source_file = b.path("src/debug/rdi_command.zig"), .target = target, .optimize = optimize });
     rstd_mod.addImportToModule(rdi_command_mod);
+    rdi_command_mod.addImport("riptide", lib_mod);
     const converter_mod = b.createModule(.{ .root_source_file = b.path("src/debug/_test/converter.zig"), .target = target, .optimize = optimize });
     converter_mod.addImport("rdi_command", rdi_command_mod);
     const converter = b.addExecutable(.{ .name = "test-converter", .root_module = converter_mod });
@@ -93,6 +102,7 @@ pub fn build(b: *std.Build) !void {
     // `riptide dap` alone, the adapter on Windows's Debugger Engine
     const dap_command_mod = b.createModule(.{ .root_source_file = b.path("src/debug/dap_command.zig"), .target = target, .optimize = optimize });
     rstd_mod.addImportToModule(dap_command_mod);
+    dap_command_mod.addImport("riptide", lib_mod);
     const own_dap_mod = b.createModule(.{ .root_source_file = b.path("src/debug/dap/_test/own_adapter.zig"), .target = target, .optimize = optimize });
     own_dap_mod.addImport("dap_command", dap_command_mod);
     const own_dap = b.addExecutable(.{ .name = "own-dap", .root_module = own_dap_mod });
@@ -106,7 +116,8 @@ pub fn build(b: *std.Build) !void {
         test_mod.addAnonymousImport(path, .{ .root_source_file = b.path(path) });
     }
     // the C and Zig programs whose PDBs the tests of `riptide rdi` convert (never run)
-    if (rstd_mod.dep) |dep| test_mod.addImport("rstd_test_bins", try rstd.buildroot.testbins.module(dep.builder));
+    const test_bins = try testbins.module(b, (rstd_mod.dep orelse @panic("rstd is no dependency")).builder, commands);
+    test_mod.addImport("test_bins", test_bins);
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names hold this") orelse &.{};
     const tests = b.addTest(.{ .name = "riptide-test", .root_module = test_mod, .filters = filters });
     const run_tests = b.addRunArtifact(tests);
@@ -115,6 +126,7 @@ pub fn build(b: *std.Build) !void {
     const test_step = b.step("test", "Run riptide's unit tests and the standard files' tests");
     test_step.dependOn(&run_tests.step);
     standard_tests.add(b, test_step, target, optimize, rstd_mod, commands);
+    library.addTests(b, test_step, target, optimize, rstd_mod, test_bins, filters, commands);
 
     // the window's frames timed off screen (`src/ide/_test/frame_bench.zig`)
     const bench = b.addTest(.{ .name = "riptide-bench", .root_module = test_mod, .filters = &.{"frame bench"} });
@@ -142,7 +154,7 @@ fn commonOptions(b: *std.Build, hot: bool, faults: bool) *std.Build.Step.Options
 }
 
 /// What RIPTIDE's module imports besides its options.
-const Imports = struct { rstd: rstdbuild.DepModule, tree_sitter: *std.Build.Module, queries: *std.Build.Module, zydis: *std.Build.Module, icon_font: *std.Build.Module, carried_fonts: *std.Build.Module };
+const Imports = struct { rstd: rstdbuild.DepModule, riptide: *std.Build.Module, tree_sitter: *std.Build.Module, queries: *std.Build.Module, zydis: *std.Build.Module, icon_font: *std.Build.Module, carried_fonts: *std.Build.Module };
 
 /// RIPTIDE's module of `root`, with `options` as its `build_options`.
 fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, imports: Imports, options: *std.Build.Step.Options) *std.Build.Module {
@@ -153,6 +165,7 @@ fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, opt
     });
     mod.addOptions("build_options", options);
     imports.rstd.addImportToModule(mod);
+    mod.addImport("riptide", imports.riptide);
     mod.addImport("tree_sitter", imports.tree_sitter);
     mod.addImport("tree_sitter_queries", imports.queries);
     mod.addImport("zydis", imports.zydis);

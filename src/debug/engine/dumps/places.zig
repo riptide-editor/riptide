@@ -3,15 +3,16 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const info = @import("../../info/__root__.zig");
 const Dump = @import("Dump.zig");
 
 const Allocator = std.mem.Allocator;
 const path = std.Io.Dir.path;
-const kernel_path = rstd.windows.kernel_path;
+const kernel_path = riptide.windows.kernel_path;
 
 /// The files to look at for `module`, the first that is its image taken;
-/// `path` is `rstd.windows.kernel_path.toProgram`'s.
+/// `path` is `riptide.windows.kernel_path.toProgram`'s.
 pub fn images(a: Allocator, dump: *const Dump, module: *const Dump.Module, local: []const u8, folder: []const u8, symbols: ?*info.symbols.Symbols) Allocator.Error![]const []const u8 {
     const name = path.basenameWindows(module.path);
     var out: std.ArrayList([]const u8) = .empty;

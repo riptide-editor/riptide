@@ -15,6 +15,7 @@
 const std = @import("std");
 const path_maps = @import("../../../project/path_maps.zig");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../../debug/__root__.zig");
 const eval = @import("../../../debug/eval/__root__.zig");
 const ui = @import("../../../ui/__root__.zig");
@@ -41,7 +42,7 @@ const Click = ui.editor.debug_margins.Click;
 const Info = debug.disasm.text.Info;
 const Mark = ui.editor.debug_margins.Mark;
 const Range = layout.Range;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const core = ui.core;
 const editor = ui.editor;
 const flag = core.box_flag;
@@ -134,7 +135,7 @@ pub fn build(ctx: Context) core.Error!void {
     const mod = if (engine) |e| try place_mod.moduleOf(e, a, stopped.process, range.min) else null;
     var access: ?artifact.Access = if (engine) |e| .init(e.ctrl.gpa) else null;
     defer if (access) |*x| if (engine) |e| x.close(e.ctrl.io);
-    var rdi: ?*const rstd.rdi.Parsed = null;
+    var rdi: ?*const riptide.debug.rdi.Parsed = null;
     if (engine) |e| if (access) |*x| if (mod) |m| if (!m.key.isZero()) {
         rdi = try e.di.rdiFromKey(x, m.key, true, 0);
     };

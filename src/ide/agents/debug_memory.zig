@@ -3,6 +3,7 @@
 //! read from the engine's caches, or a debug adapter's, without waiting.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../debug/__root__.zig");
 const memory_view = @import("../debugger/memory/view.zig");
 const place = @import("../debugger/place.zig");
@@ -125,9 +126,9 @@ pub fn disassemble(fr: *Frame, arena: Allocator, last: bool, address: ?[]const u
         try addressOf(fr, expr) orelse return notAddress(arena, expr)
     else if (d.stack.selectedRow()) |r| r.vaddr else s.vaddr;
     const mod = if (engine) |e| try place.moduleOf(e, arena, s.process, at) else null;
-    var access: ?rstd.artifact.Access = if (engine) |e| .init(e.ctrl.gpa) else null;
+    var access: ?riptide.artifact.Access = if (engine) |e| .init(e.ctrl.gpa) else null;
     defer if (access) |*x| if (engine) |e| x.close(e.ctrl.io);
-    var rdi: ?*const rstd.rdi.Parsed = null;
+    var rdi: ?*const riptide.debug.rdi.Parsed = null;
     var waits = false;
     if (engine) |e| if (access) |*x| if (mod) |md| if (!md.key.isZero()) {
         rdi = try e.di.rdiFromKey(x, md.key, false, 0);
@@ -164,7 +165,7 @@ pub fn disassemble(fr: *Frame, arena: Allocator, last: bool, address: ?[]const u
 /// Where the instructions before `at` are decoded from: its procedure's
 /// start, where the debug info has it and it is near; else `at` itself, as
 /// the bytes before it may not be instructions that lead to it.
-fn leadStart(r: ?*const rstd.rdi.Parsed, base: u64, at: u64) u64 {
+fn leadStart(r: ?*const riptide.debug.rdi.Parsed, base: u64, at: u64) u64 {
     const p = r orelse return at;
     if (at < base) return at;
     const voff = at - base;

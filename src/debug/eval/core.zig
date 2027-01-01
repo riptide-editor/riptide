@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const tables = @import("tables.zig");
 const Namer = @import("../namer.zig").Namer;
 
@@ -19,9 +20,9 @@ pub const TypeKind = tables.TypeKind;
 pub const ExprKind = tables.ExprKind;
 pub const TokenKind = tables.TokenKind;
 pub const InterpretationCode = tables.InterpretationCode;
-pub const EvalOp = rstd.rdi.eval.EvalOp;
-pub const EvalTypeGroup = rstd.rdi.eval.EvalTypeGroup;
-pub const Arch = rstd.arch.Arch;
+pub const EvalOp = riptide.debug.rdi.eval.EvalOp;
+pub const EvalTypeGroup = riptide.debug.rdi.eval.EvalTypeGroup;
+pub const Arch = riptide.debug.arch.Arch;
 
 /// `Rng1U64`: `[min, max)`.
 pub const Range = struct {
@@ -460,12 +461,12 @@ pub const ConsTypeParams = struct {
 
 /// `E_DbgInfo`: one module's debug information.
 pub const DbgInfo = struct {
-    rdi: *const rstd.rdi.Parsed = &rdi_nil,
+    rdi: *const riptide.debug.rdi.Parsed = &rdi_nil,
     name: []const u8 = "",
 };
 
 /// `rdi_parsed_nil`: no debug information.
-pub const rdi_nil: rstd.rdi.Parsed = .{};
+pub const rdi_nil: riptide.debug.rdi.Parsed = .{};
 
 /// `E_Module`: a module loaded into the process.
 pub const Module = struct {

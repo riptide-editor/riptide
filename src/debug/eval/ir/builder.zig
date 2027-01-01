@@ -21,7 +21,7 @@ const OpList = core.OpList;
 const Value = core.Value;
 const TypeKey = core.TypeKey;
 const IrExtKind = core.IrExtKind;
-const conversionKind = @import("rstd").rdi.eval.conversionKind;
+const conversionKind = @import("riptide").debug.rdi.eval.conversionKind;
 
 fn pushOpNode(a: Allocator, list: *OpList, op: Op, size: u64) Allocator.Error!void {
     const n = try a.create(Op);

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug_link = @import("../info/debug_link.zig");
 const Mapped = @import("../Mapped.zig");
 
@@ -14,7 +15,7 @@ const Allocator = std.mem.Allocator;
 pub fn hasDwarf(gpa: Allocator, io: Io, path: []const u8) Allocator.Error!bool {
     var image = Mapped.open(io, path) orelse return false;
     defer image.close(io);
-    return rstd.rdi.fromdwarf.hasDwarf(gpa, image.bytes);
+    return riptide.debug.rdi.fromdwarf.hasDwarf(gpa, image.bytes);
 }
 
 /// Whether the image at `path` names a file with its DWARF that is there

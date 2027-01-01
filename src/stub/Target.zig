@@ -1,20 +1,21 @@
-//! What a stub debugs for the debugger connected to it: `rstd.demon` on this
+//! What a stub debugs for the debugger connected to it: `riptide.debug.demon` on this
 //! machine, new for each connection, with the programs started in jobs of
 //! their own. When the connection ends, those attached to are let go and
 //! those started are ended, as the engine does when RIPTIDE closes.
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Console = @import("Console.zig");
 const Launcher = @import("../debug/engine/Launcher.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const link = demon.link;
 const Demon = demon.Demon;
 const Handle = demon.Handle;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Server = link.Server;
 const Target = @This();
 

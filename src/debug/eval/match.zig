@@ -8,10 +8,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const Ctx = @import("Ctx.zig");
 
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 const SectionKind = rdi.SectionKind;
 
 /// `DI_MatchFlags`.

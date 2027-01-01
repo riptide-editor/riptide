@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const engine = @import("../engine/__root__.zig");
 const image_arch = @import("../info/image_arch.zig");
 const Process = @import("../../project/Process.zig");
@@ -13,7 +14,7 @@ const Session = @import("Session.zig");
 const Values = @import("Values.zig");
 const scopes = @import("scopes.zig");
 
-const dap = rstd.dap;
+const dap = riptide.dap;
 const Allocator = std.mem.Allocator;
 const Client = dap.Client;
 
@@ -191,7 +192,7 @@ fn sayBegun(s: *Session) Allocator.Error!void {
 }
 
 /// The reason that RIPTIDE's adapter gives for a kernel dump's stop.
-const bug_check = rstd.windows.dbgeng.Adapter.bug_check;
+const bug_check = riptide.windows.dbgeng.Adapter.bug_check;
 
 /// The engine's stop event of the session's stop.
 pub fn stoppedEvent(s: *const Session) engine.Event {

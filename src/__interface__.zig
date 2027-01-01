@@ -3,7 +3,7 @@
 //! looks for a new one while it runs (`gui/live.zig`).
 
 const std = @import("std");
-const layout = @import("rstd").layout;
+const layout = @import("rstd").debug.layout;
 const Interface = @import("gui/Interface.zig");
 const layouts = @import("gui/layouts.zig");
 const line = @import("gui/table.zig");

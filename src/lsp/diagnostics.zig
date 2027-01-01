@@ -13,7 +13,7 @@
 //! before they first came.
 
 const std = @import("std");
-const types = @import("rstd").lsp.types;
+const types = @import("riptide").lsp.types;
 const analysis = @import("../project/analysis.zig");
 const samePath = @import("../project/CompileCommands.zig").samePath;
 const Problem = @import("../project/problems.zig").Problem;

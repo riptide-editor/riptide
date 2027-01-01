@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../debug/__root__.zig");
 const eval = @import("../../debug/eval/__root__.zig");
 const project = @import("../../project/__root__.zig");
@@ -31,10 +32,10 @@ const spaces = @import("spaces.zig");
 const viz_views = @import("viz_views/__root__.zig");
 
 const Allocator = std.mem.Allocator;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const core = eval.core;
 const Handle = debug.engine.Handle;
-pub const RegBlock = rstd.arch.x64.RegBlock;
+pub const RegBlock = riptide.debug.arch.x64.RegBlock;
 
 const Evaluator = @This();
 
@@ -104,7 +105,7 @@ pub const Input = struct {
     /// of them (`dap_sets.zig`).
     dap: ?*debug.dap.Values = null,
     /// What the code it debugs is for.
-    dap_arch: rstd.arch.Arch = .x64,
+    dap_arch: riptide.debug.arch.Arch = .x64,
     /// And the memory it reads.
     dap_memory: ?*debug.dap.Memory = null,
 };

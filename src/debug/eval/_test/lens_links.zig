@@ -3,7 +3,7 @@
 //! link and whose `weight` is the value.
 
 const std = @import("std");
-const bins = @import("rstd_test_bins");
+const bins = @import("test_bins");
 const eval = @import("../__root__.zig");
 const Fixture = @import("fixture.zig").Fixture;
 const Process = @import("process.zig").Process;

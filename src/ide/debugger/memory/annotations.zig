@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../../debug/__root__.zig");
 const eval = @import("../../../debug/eval/__root__.zig");
 const frames = @import("../frames.zig");
@@ -16,7 +17,7 @@ const frames = @import("../frames.zig");
 const Allocator = std.mem.Allocator;
 const Range = eval.core.Range;
 const keys = eval.types.keys;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// A mark over a range of bytes.
 pub const Annotation = struct {

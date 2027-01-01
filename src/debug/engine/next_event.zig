@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const embedded = @import("embedded.zig");
 const exception_codes = @import("exception_codes.zig");
 const types = @import("types.zig");
@@ -21,7 +22,7 @@ const info = @import("../info/__root__.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const Event = types.Event;
 const Msg = types.Msg;
 

@@ -3,7 +3,7 @@
 //! names, `function` or `file`. The RAD Debugger has no such list.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const patterns = @import("../debug/engine/step_past.zig");
 const settings_text = @import("../ide/settings_text.zig");
 

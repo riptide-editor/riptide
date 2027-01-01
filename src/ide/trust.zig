@@ -13,7 +13,7 @@
 //! always; the settings in User Settings.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const popup = @import("popup.zig");
 const samePath = @import("../project/__root__.zig").CompileCommands.samePath;
 const settings_text = @import("settings_text.zig");

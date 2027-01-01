@@ -6,7 +6,7 @@
 //! agent named as a found one takes its place.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../../../metadesk/__root__.zig");
 const detect = @import("../../terminal/detect.zig");
 const settings_text = @import("../../settings_text.zig");
 

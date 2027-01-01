@@ -2,6 +2,7 @@
 //! RIPTIDE's own, over Zydis.
 
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const c = @import("zydis");
 
 /// The register a function returns a value in: `rax` or `eax`, or `xmm0`.
@@ -12,7 +13,7 @@ const max_instructions = 12;
 
 /// Whether `code` reads the register before anything writes it, up to the
 /// next call, jump or return: then it holds what the call returned.
-pub fn readsResult(arch: rstd.arch.Arch, code: []const u8, result: Result) bool {
+pub fn readsResult(arch: riptide.debug.arch.Arch, code: []const u8, result: Result) bool {
     const mode: c.ZydisMachineMode, const width: c.ZydisStackWidth = switch (arch) {
         .x64 => .{ c.ZYDIS_MACHINE_MODE_LONG_64, c.ZYDIS_STACK_WIDTH_64 },
         .x86 => .{ c.ZYDIS_MACHINE_MODE_LEGACY_32, c.ZYDIS_STACK_WIDTH_32 },

@@ -1,7 +1,7 @@
 //! Tests: a document's changes as one replacement, applied back.
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 const apply = @import("apply.zig").apply;
 const sync = @import("../sync.zig");
 

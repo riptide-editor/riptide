@@ -5,6 +5,7 @@
 //! `executeCode`, for notebooks, is not offered.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const Frame = @import("../Frame.zig");
 const editor_tools = @import("editor_tools.zig");
 const ide_diffs = @import("ide_diffs.zig");
@@ -18,7 +19,7 @@ const Allocator = std.mem.Allocator;
 const Server = rstd.mcp.Server;
 const Tool = Server.Tool;
 const Reply = tools.Reply;
-const fileUri = rstd.lsp.types.fileUri;
+const fileUri = riptide.lsp.types.fileUri;
 const path = std.Io.Dir.path;
 
 const file_path_schema =
@@ -144,7 +145,7 @@ fn pathOf(fr: *Frame, arena: Allocator, uri: []const u8) Allocator.Error!?[]cons
     const has_scheme = std.ascii.startsWithIgnoreCase(uri, file_scheme);
     const rest = if (has_scheme) uri[file_scheme.len..] else uri;
     if (rest.len > 1 and std.ascii.isAlphabetic(rest[0]) and rest[1] == ':') return rest;
-    if (has_scheme) return rstd.lsp.types.pathFromUri(arena, uri);
+    if (has_scheme) return riptide.lsp.types.pathFromUri(arena, uri);
     if (uri.len == 0 or std.mem.find(u8, uri, "://") != null) return null;
     if (path.isAbsolute(uri)) return uri;
     const p = if (fr.projects.current) |*p| p else return uri;

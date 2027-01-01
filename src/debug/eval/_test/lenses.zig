@@ -3,7 +3,7 @@
 //! `sequence`, type views, and the debug log, over the made-up process.
 
 const std = @import("std");
-const bins = @import("rstd_test_bins");
+const bins = @import("test_bins");
 const eval = @import("../__root__.zig");
 const Fixture = @import("fixture.zig").Fixture;
 const Process = @import("process.zig").Process;

@@ -6,7 +6,7 @@
 //! expensive are not asked for. A watch's value is its evaluation's.
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const dap = @import("riptide").dap;
 const Session = @import("Session.zig");
 const Values = @import("Values.zig");
 

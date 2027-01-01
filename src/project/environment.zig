@@ -6,7 +6,7 @@
 //! spaces outside quotes, a quote in a value written twice.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 
 const Allocator = std.mem.Allocator;
 const Node = metadesk.Node;

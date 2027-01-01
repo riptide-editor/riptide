@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../debug/__root__.zig");
 const own = @import("own.zig").own;
 const running = @import("running.zig");
@@ -12,7 +13,7 @@ const dap_group = @import("../debugger/dap_group.zig");
 const Process = @import("../../project/Process.zig");
 
 const Allocator = std.mem.Allocator;
-const Client = rstd.dap.Client;
+const Client = riptide.dap.Client;
 const Link = dap_group.Link;
 const Session = debug.dap.Session;
 const Memory = @FieldType(Session, "memory");
@@ -97,7 +98,7 @@ pub const One = struct {
     attached: bool = false,
     dump: bool = false,
     process_id: u32 = 0,
-    arch: rstd.arch.Arch = .x64,
+    arch: riptide.debug.arch.Arch = .x64,
     killed: bool = false,
     let_go: bool = false,
     asked: []const Item(Session, "asked") = &.{},

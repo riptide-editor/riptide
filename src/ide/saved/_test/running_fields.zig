@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const agents = @import("../../agents/__root__.zig");
 const expectFields = @import("fields.zig").expect;
 const debug = @import("../../../debug/__root__.zig");
@@ -106,7 +107,7 @@ test "ide saved running: every field of a debug adapter's sessions is written or
         "disconnect_asked", "values", "memory", "step_targets", "step_targets_new", "stops",    "watch_texts",        "modules",
     }, &.{ "gpa", "io", "launch_arena", "purpose_arena", "events_arena", "stop_arena", "module_arena" });
     try expectFields(debug.dap.Adapter, &.{ "process", "client", "reader", "log", "heard", "end", "broken" }, &.{ "gpa", "io", "output" });
-    try expectFields(rstd.dap.Client, &.{ "next_seq", "pending" }, &.{"gpa"});
+    try expectFields(riptide.dap.Client, &.{ "next_seq", "pending" }, &.{"gpa"});
     try expectFields(@FieldType(Session, "bps"), &.{ "list", "files", "functions_sent", "addresses_sent", "ids" }, &.{ "gpa", "arena" });
     try expectFields(@FieldType(Session, "values"), &.{ "gen", "entries", "locals", "registers", "watches", "scopes", "hovers", "set_variable", "set_expression", "wanted" }, &.{"arena"});
     // the pages are asked for again

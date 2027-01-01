@@ -5,6 +5,7 @@
 //! not known is kept beside each value, one bit for a byte.
 
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 
 const Value = core.Value;
@@ -28,7 +29,7 @@ pub fn take(c: *Composite, stack: []Value, unknown: []u64, bits: u64, from: u64)
         c.at = null;
         return stack.len;
     }
-    const nowhere = from == rstd.rdi.eval.unknown_piece;
+    const nowhere = from == riptide.debug.rdi.eval.unknown_piece;
     if (stack.len == 0 or bits > 512 or (from > 512 - bits and !nowhere)) return null;
     const top = stack[stack.len - 1];
     const top_unknown = unknown[stack.len - 1];

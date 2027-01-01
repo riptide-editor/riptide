@@ -7,6 +7,7 @@
 //! from any thread.
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 const unwind = @import("unwind.zig");
@@ -18,8 +19,8 @@ const step_past = @import("step_past.zig");
 const disasm = @import("../disasm/__root__.zig");
 
 const Allocator = std.mem.Allocator;
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const Handle = types.Handle;
 const Trap = types.Trap;
 const TrapFlags = types.TrapFlags;

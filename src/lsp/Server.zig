@@ -13,7 +13,7 @@
 //! wait in `asked` for the caller to make them and answer (`answerEdit`).
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 const Process = @import("../project/Process.zig");
 const sync = @import("sync.zig");
 const diagnostics_mod = @import("diagnostics.zig");
@@ -24,7 +24,7 @@ const answers = @import("answers.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Value = std.json.Value;
-const jsonrpc = lsp.jsonrpc;
+const jsonrpc = @import("rstd").jsonrpc;
 const types = lsp.types;
 
 const Server = @This();

@@ -4,12 +4,12 @@
 //! kept in `Server.asked` for the caller to make and answer.
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 const Server = @import("Server.zig");
 
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
-const jsonrpc = lsp.jsonrpc;
+const jsonrpc = @import("rstd").jsonrpc;
 
 /// Answers request `id`, or keeps its edits; whether `arena`, which holds
 /// the message, is kept with them.

@@ -1,4 +1,4 @@
-//! One connection to a stub and what is debugged through it: `rstd.demon.link`'s
+//! One connection to a stub and what is debugged through it: `riptide.debug.demon.link`'s
 //! client with handles that say whose they are, and the processes, threads
 //! and modules there are, which a lost connection ends as if they had ended.
 //! The control thread's but for what asks about memory and registers.
@@ -6,17 +6,18 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 const Output = @import("../Output.zig");
 const address_text = @import("../remote/address.zig");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const demon = rstd.demon;
+const demon = riptide.debug.demon;
 const link = demon.link;
 const Client = link.Client;
 const Handle = types.Handle;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const Conn = @This();
 
 /// Where a stub is reached, `HOST:PORT` of this machine, and its secret,

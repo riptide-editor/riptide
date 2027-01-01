@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 
@@ -112,7 +113,7 @@ fn msvc(m: Memory, params: []const u64) Allocator.Error!?Thrown {
         const ty = plus(m.offset(plus(catchable, 4 + 4 * i)), base);
         const descriptor = plus(m.offset(plus(ty, 4)), base);
         const raw = try m.textAt(plus(descriptor, 2 * @as(u64, m.pointer_size))) orelse break;
-        if (i == 0) out.type_name = try rstd.windows.undecorate.typeName(m.arena, raw) orelse raw;
+        if (i == 0) out.type_name = try riptide.windows.undecorate.typeName(m.arena, raw) orelse raw;
         if (!std.mem.eql(u8, raw, ".?AVexception@std@@")) continue;
         const off = m.int(i32, plus(ty, 8)) orelse break;
         const virtual = m.int(i32, plus(ty, 12)) orelse break;
@@ -143,7 +144,7 @@ fn gnu(m: Memory, params: []const u64) Allocator.Error!?Thrown {
     const is_clang = class >> 32 == 0x434c4e47;
     var out: Thrown = .{ .object = if (!is_again) header +% 64 else if (is_clang) m.pointer(header -% 88) else null };
     const raw = try m.textAt(m.pointer(ty +% 8)) orelse return null;
-    out.type_name = try rstd.itanium.typeName(m.arena, raw) orelse raw;
+    out.type_name = try riptide.debug.itanium.typeName(m.arena, raw) orelse raw;
     const object = out.object orelse return out;
     var left: u32 = max_bases;
     // a pointer to the text after the table of its methods

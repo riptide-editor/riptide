@@ -3,7 +3,7 @@
 //! past (#867).
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const step_past = @import("step_past.zig");
 const type_views = @import("type_views.zig");
 

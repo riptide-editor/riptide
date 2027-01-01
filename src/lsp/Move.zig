@@ -2,7 +2,7 @@
 //! server said of the text before the change stays on its text.
 
 const std = @import("std");
-const types = @import("rstd").lsp.types;
+const types = @import("riptide").lsp.types;
 
 const Move = @This();
 

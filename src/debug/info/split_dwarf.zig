@@ -4,10 +4,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const SplitFile = rstd.rdi.fromdwarf.SplitFile;
+const SplitFile = riptide.debug.rdi.fromdwarf.SplitFile;
 
 /// The bytes of `file`, named by the image at `image_path`; null where
 /// there is none of this image. Only one changed after `newer_than` is
@@ -38,7 +39,7 @@ pub fn changedAfter(arena: Allocator, io: Io, image_path: []const u8, time: Io.T
     if (size == 0) return false;
     var map = file.createMemoryMap(io, .{ .len = size, .protection = .{ .read = true, .write = false }, .populate = false }) catch return false;
     defer map.destroy(io);
-    for (try rstd.rdi.fromdwarf.splitFiles(arena, map.memory[0..size])) |f| {
+    for (try riptide.debug.rdi.fromdwarf.splitFiles(arena, map.memory[0..size])) |f| {
         if (try read(arena, io, image_path, f, time) != null) return true;
     }
     return false;

@@ -7,7 +7,7 @@
 //! commands where there is one).
 
 const std = @import("std");
-const lsp = @import("rstd").lsp;
+const lsp = @import("riptide").lsp;
 
 const Allocator = std.mem.Allocator;
 const Position = lsp.types.Position;

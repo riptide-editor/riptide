@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../__root__.zig");
 
 const core = eval.core;
@@ -13,7 +14,7 @@ pub const Process = struct {
     pub const Region = struct { addr: u64, bytes: []u8 };
 
     regions: std.ArrayList(Region) = .empty,
-    regs: [@sizeOf(rstd.arch.x64.RegBlock)]u8 = @splat(0),
+    regs: [@sizeOf(riptide.debug.arch.x64.RegBlock)]u8 = @splat(0),
     gen: u64 = 1,
 
     pub const memory: core.Space = .{ .kind = core.SpaceKind.first_user_defined, .u64s = .{ 1, 0, 0 } };
@@ -35,11 +36,11 @@ pub const Process = struct {
     /// The register named `name` set to `v` (its low bytes where it is
     /// narrower).
     pub fn setReg(p: *Process, name: []const u8, v: u64) void {
-        const info = rstd.arch.infoFromArch(.x64);
-        const code = rstd.arch.regCodeFromName(info, name);
+        const info = riptide.debug.arch.infoFromArch(.x64);
+        const code = riptide.debug.arch.regCodeFromName(info, name);
         var buf: [8]u8 = undefined;
         std.mem.writeInt(u64, &buf, v, .little);
-        _ = rstd.arch.writeRange(info, &p.regs, info.ranges[code], &buf);
+        _ = riptide.debug.arch.writeRange(info, &p.regs, info.ranges[code], &buf);
         p.gen += 1;
     }
 

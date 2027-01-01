@@ -2,10 +2,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const effects = @import("../effects.zig");
 
 const testing = std.testing;
-const entry = rstd.unwind.entry;
+const entry = riptide.debug.unwind.entry;
 const Inst = entry.Inst;
 const Source = entry.Source;
 

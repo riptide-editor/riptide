@@ -6,7 +6,7 @@
 //! the session asks the adapter for.
 
 const std = @import("std");
-const dap = @import("rstd").dap;
+const dap = @import("riptide").dap;
 
 const Allocator = std.mem.Allocator;
 

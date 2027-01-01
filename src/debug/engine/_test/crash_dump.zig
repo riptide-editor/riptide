@@ -3,17 +3,18 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const build_options = @import("build_options");
 const engine = @import("../__root__.zig");
 const harness = @import("harness.zig");
 const fake = @import("../../info/_test/fake_symbol_server.zig");
 
 const testing = std.testing;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const Harness = harness.Harness;
 const Event = engine.Event;
-const Demon = rstd.demon.Demon;
-const RegBlock = rstd.arch.x64.RegBlock;
+const Demon = riptide.debug.demon.Demon;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 
 const null_read: harness.Program = .{ .exe = build_options.debuggee_exceptions_exe, .src = build_options.debuggee_exceptions_src };
 

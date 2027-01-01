@@ -1,5 +1,5 @@
 const std = @import("std");
-const bins = @import("rstd_test_bins");
+const bins = @import("test_bins");
 
 const rdi_command = @import("../rdi_command.zig");
 

@@ -5,12 +5,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const resolve = @import("resolve.zig");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 
 const Allocator = std.mem.Allocator;
-const Trap = rstd.demon.Trap;
+const Trap = riptide.debug.demon.Trap;
 
 /// The debug registers for addresses.
 pub const max = 4;

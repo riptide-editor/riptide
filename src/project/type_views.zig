@@ -5,7 +5,7 @@
 //! MIT, Copyright (c) Epic Games Tools.
 
 const std = @import("std");
-const metadesk = @import("rstd").metadesk;
+const metadesk = @import("../metadesk/__root__.zig");
 const lenses = @import("../debug/eval/lenses.zig");
 const settings_text = @import("../ide/settings_text.zig");
 

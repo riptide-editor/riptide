@@ -5,6 +5,7 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const dbg_test = @import("debugger.zig");
 const frame_test = @import("../../_test/frame.zig");
 const popup = @import("../../popup.zig");
@@ -107,8 +108,8 @@ test "ide debugger: a target's stub is asked for its secret, and the program deb
     try f.typeText("abc");
     try f.popupKey(.@"return");
     try testing.expect(asks(&f));
-    var buf: [rstd.demon.link.handshake.Secret.text_size]u8 = undefined;
-    const wrong: rstd.demon.link.handshake.Secret = .{ .bytes = @splat(9) };
+    var buf: [riptide.debug.demon.link.handshake.Secret.text_size]u8 = undefined;
+    const wrong: riptide.debug.demon.link.handshake.Secret = .{ .bytes = @splat(9) };
     try f.key(.a, modifier.ctrl);
     try f.typeText(wrong.text(&buf));
     try f.popupKey(.@"return");

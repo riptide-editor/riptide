@@ -4,10 +4,11 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const Ctrl = @import("Ctrl.zig");
 
-const Arch = rstd.arch.Arch;
+const Arch = riptide.debug.arch.Arch;
 
 /// Whether the thread of `process` with its instruction pointer at `ip`
 /// is, or has just been, in one.

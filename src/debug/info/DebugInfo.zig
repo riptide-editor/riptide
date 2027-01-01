@@ -10,12 +10,13 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("types.zig");
 const load = @import("load.zig");
 const symbols_mod = @import("symbols.zig");
 
-const artifact = rstd.artifact;
-const rdi = rstd.rdi;
+const artifact = riptide.artifact;
+const rdi = riptide.debug.rdi;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const Atomic = std.atomic.Value;

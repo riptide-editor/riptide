@@ -4,11 +4,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const eval = @import("../__root__.zig");
 
 const testing = std.testing;
 const core = eval.core;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 pub const Fixture = struct {
     file: []u8,

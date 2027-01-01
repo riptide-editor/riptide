@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const find = @import("../find.zig");
-const demon = @import("rstd").demon;
+const demon = @import("riptide").debug.demon;
 
 const testing = std.testing;
 const Range = demon.Range;

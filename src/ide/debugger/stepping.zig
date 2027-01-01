@@ -8,17 +8,18 @@
 const std = @import("std");
 const path_maps = @import("../../project/path_maps.zig");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const debug = @import("../../debug/__root__.zig");
 const place = @import("place.zig");
 const Engine = @import("Engine.zig");
 const Debugger = @import("Debugger.zig");
 
 const Allocator = std.mem.Allocator;
-const artifact = rstd.artifact;
+const artifact = riptide.artifact;
 const dbg_engine = debug.engine;
 const trap_net = dbg_engine.trap_net;
 const Cmd = Debugger.Cmd;
-const RegBlock = rstd.arch.x64.RegBlock;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
 const StepPast = dbg_engine.step_past.StepPast;
 
 /// The run a command asks for: `D_RunKind`, its flags and its traps.
@@ -130,7 +131,7 @@ pub fn goPast(d: *Debugger, arena: Allocator, past: []const StepPast) Allocator.
     return if (i.leaving) .step_out else .step_into_line;
 }
 
-const InfoAt = struct { rdi: *const rstd.rdi.Parsed, voff: u64, line: ?LineAt };
+const InfoAt = struct { rdi: *const riptide.debug.rdi.Parsed, voff: u64, line: ?LineAt };
 
 /// The debug information at `vaddr`, kept until `access` closes.
 fn infoAt(e: *Engine, arena: Allocator, access: *artifact.Access, process: dbg_engine.Handle, vaddr: u64) Allocator.Error!?InfoAt {

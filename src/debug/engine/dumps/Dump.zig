@@ -1,17 +1,18 @@
-//! A crash dump as the engine's store reads it: a program's (`rstd.minidump`)
+//! A crash dump as the engine's store reads it: a program's (`riptide.debug.minidump`)
 //! or a machine's, whose one process is the kernel and whose threads are the
-//! processors (`rstd.kerneldump`; #767). Not the reference's, which opens
+//! processors (`riptide.debug.kerneldump`; #767). Not the reference's, which opens
 //! those of programs only.
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const types = @import("../types.zig");
 
 const Allocator = std.mem.Allocator;
-const Range = rstd.demon.Range;
-const RegBlock = rstd.arch.x64.RegBlock;
-const minidump = rstd.minidump;
-const kerneldump = rstd.kerneldump;
+const Range = riptide.debug.demon.Range;
+const RegBlock = riptide.debug.arch.x64.RegBlock;
+const minidump = riptide.debug.minidump;
+const kerneldump = riptide.debug.kerneldump;
 const Dump = @This();
 
 pub const Module = minidump.Dump.Module;
@@ -42,7 +43,7 @@ pub fn isKernel(d: *const Dump) bool {
 }
 
 /// What the program's code is for.
-pub fn programArch(d: *const Dump) rstd.arch.Arch {
+pub fn programArch(d: *const Dump) riptide.debug.arch.Arch {
     return switch (d.of) {
         .program => |*p| p.programArch(),
         .kernel => .x64,

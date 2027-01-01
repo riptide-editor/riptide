@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const kinds = @import("kinds.zig");
 const keys = @import("keys.zig");
@@ -14,7 +15,7 @@ const Allocator = std.mem.Allocator;
 const TypeKey = core.TypeKey;
 const Type = core.Type;
 const Member = core.Member;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 /// `e_push_type_from_key`: the type `key` names, made in `a`; `Type.nil`
 /// where it names none.
@@ -86,7 +87,7 @@ fn extType(c: *Ctx, a: Allocator, key: TypeKey) core.Error!*const Type {
     const idx = key.u32s[1];
     const num = key.u32s[2];
     const p = c.rdiFromNum(num) orelse return &Type.nil;
-    const arch = rstd.arch.fromRdiArch(p.element(.top_level_info, 0).arch);
+    const arch = riptide.debug.arch.fromRdiArch(p.element(.top_level_info, 0).arch);
     const ptr_size = arch.bitSize() / 8;
     const node = p.element(.type_nodes, idx);
     if (node.kind == .null) return &Type.nil;
@@ -193,7 +194,7 @@ fn extType(c: *Ctx, a: Allocator, key: TypeKey) core.Error!*const Type {
 /// arrays of each lane width that divides it.
 fn regType(c: *Ctx, a: Allocator, key: TypeKey) core.Error!*const Type {
     const arch: core.Arch = @fromBackingInt(@intCast(key.u32s[0]));
-    const info = rstd.arch.infoFromArch(arch);
+    const info = riptide.debug.arch.infoFromArch(arch);
     const code = key.u32s[1];
     const n: u64 = if (code < info.ranges.len) info.ranges[code].len() else 0;
     const t = try a.create(Type);

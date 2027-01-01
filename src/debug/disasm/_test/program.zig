@@ -4,11 +4,12 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
-const bins = @import("rstd_test_bins");
+const riptide = @import("riptide");
+const bins = @import("test_bins");
 const disasm = @import("../__root__.zig");
 
 const testing = std.testing;
-const rdi = rstd.rdi;
+const rdi = riptide.debug.rdi;
 
 const module_base: u64 = 0x1_4000_0000;
 

@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("core.zig");
 const maps = @import("maps.zig");
 const scope_maps = @import("scope_maps.zig");
@@ -29,7 +30,7 @@ pub const Module = struct {
     name: []const u8 = "",
     /// Its debug information's path.
     dbg_info_path: []const u8 = "",
-    rdi: *const rstd.rdi.Parsed = &core.rdi_nil,
+    rdi: *const riptide.debug.rdi.Parsed = &core.rdi_nil,
     /// The space of the process it is loaded into.
     space: core.Space = .{},
     namer: ?Namer = null,
@@ -87,7 +88,7 @@ fn skipLastSlash(s: []const u8) []const u8 {
 pub fn regsMapFromArch(a: Allocator, arch: core.Arch) Allocator.Error!*maps.NumMap {
     const m = try a.create(maps.NumMap);
     m.* = .{};
-    const info = rstd.arch.infoFromArch(arch);
+    const info = riptide.debug.arch.infoFromArch(arch);
     for (info.names, 0..) |name, code| {
         if (code == 0 or name.len == 0) continue;
         try m.insert(a, name, code);

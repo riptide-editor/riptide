@@ -290,7 +290,7 @@ fn callOf(self: *Mcp, arena: Allocator, w: Waiting) Allocator.Error!?Server.Call
 }
 
 /// The call of `id` that `conn` canceled, not answered.
-fn drop(self: *Mcp, arena: Allocator, conn: u32, id: rstd.lsp.jsonrpc.Id) Allocator.Error!void {
+fn drop(self: *Mcp, arena: Allocator, conn: u32, id: rstd.jsonrpc.Id) Allocator.Error!void {
     for (self.waiting.items, 0..) |w, i| {
         if (w.conn != conn) continue;
         const c = try self.callOf(arena, w) orelse continue;

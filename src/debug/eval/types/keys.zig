@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const rstd = @import("rstd");
+const riptide = @import("riptide");
 const core = @import("../core.zig");
 const kinds = @import("kinds.zig");
 const expr_ = @import("../expr.zig");
@@ -32,7 +33,7 @@ pub fn ext(kind: TypeKind, type_idx: u32, rdi_num: u32) TypeKey {
 }
 
 /// `e_type_key_reg`: the type of register `code` of `arch`.
-pub fn reg(arch: core.Arch, code: rstd.arch.RegCode) TypeKey {
+pub fn reg(arch: core.Arch, code: riptide.debug.arch.RegCode) TypeKey {
     return .{ .kind = .reg, .u32s = .{ @backingInt(arch), code, 0 } };
 }
 
